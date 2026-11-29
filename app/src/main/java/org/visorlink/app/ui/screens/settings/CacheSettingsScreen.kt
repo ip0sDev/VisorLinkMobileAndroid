@@ -25,6 +25,8 @@ import org.visorlink.app.ui.components.VlAmbientGlow
 import org.visorlink.app.ui.components.VlSurface
 import org.visorlink.app.ui.components.VlSwitch
 import org.visorlink.app.ui.components.VlTopAppBar
+import org.visorlink.app.ui.components.chat.InteractiveLinkSticker
+import org.visorlink.app.ui.components.chat.LinkStickerPose
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.rememberLiquidJellyState
@@ -122,13 +124,21 @@ fun CacheSettingsScreen(
             ) {
                 Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 8.dp))
 
+                // ── Компаньон Линк («покормить кэшем») ───────────────────────────
+                LinkCacheBanner(
+                    sizes = state.sizes,
+                    isClearing = state.isClearing,
+                    justCleared = state.successMessageRes != null,
+                    modifier = Modifier.liquidPillCardSlideOut(index = 0)
+                )
+
                 // ── Использование кэша ────────────────────────────────────────────
                 SectionHeader(stringResource(R.string.cache_section_usage))
 
                 CacheUsageCard(
                     sizes           = state.sizes,
                     isLoading       = state.isLoading,
-                    modifier        = Modifier.liquidPillCardSlideOut(index = 0)
+                    modifier        = Modifier.liquidPillCardSlideOut(index = 1)
                 )
 
                 // ── Очистка ───────────────────────────────────────────────────────
@@ -158,6 +168,62 @@ fun CacheSettingsScreen(
                 )
 
                 Spacer(modifier = Modifier.height(padding.calculateBottomPadding() + 32.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkCacheBanner(
+    sizes: CacheSizeInfo?,
+    isClearing: Boolean,
+    justCleared: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val totalMb = sizes?.totalMb ?: 0f
+    val pose = when {
+        isClearing -> LinkStickerPose.EAT_CACHE
+        justCleared -> LinkStickerPose.PARTY
+        totalMb >= 40f -> LinkStickerPose.CURIOUS
+        else -> LinkStickerPose.SIT
+    }
+    val line = when {
+        isClearing -> stringResource(R.string.link_cache_eating)
+        justCleared -> stringResource(R.string.link_cache_fed)
+        totalMb >= 40f -> stringResource(R.string.link_cache_hungry, formatMb(totalMb))
+        else -> stringResource(R.string.link_cache_clean)
+    }
+
+    VlSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        customRadius = 28.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            InteractiveLinkSticker(
+                pose = pose,
+                size = 86.dp,
+                animate = true,
+                interactive = true
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.link_step_name),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }

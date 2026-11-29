@@ -731,8 +731,9 @@ object StickerFormat {
     const val WEBM = "webm"
     const val LOTTIE = "lottie"
     const val LED = "led"
+    const val LINK = "link"
 
-    private val KNOWN = setOf(STATIC, WEBP, GIF, WEBM, LOTTIE, LED)
+    private val KNOWN = setOf(STATIC, WEBP, GIF, WEBM, LOTTIE, LED, LINK)
 
     /** Явный `format` важнее расширения; без него старые .json/.gif по-прежнему распознаются. */
     fun resolve(format: String?, url: String?): String {
@@ -740,6 +741,7 @@ object StickerFormat {
         if (f != null && f in KNOWN) return f
         if (f != null) return STATIC
         if (url?.startsWith("led:") == true || url?.startsWith("led_") == true) return LED
+        if (url?.startsWith("link:") == true || url?.startsWith("link_") == true) return LINK
         val path = url?.substringBefore("?")?.lowercase() ?: return STATIC
         return when {
             path.endsWith(".json") || path.endsWith(".lottie") -> LOTTIE

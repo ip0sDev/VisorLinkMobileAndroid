@@ -2,6 +2,7 @@ package org.visorlink.app.data.remote.flags
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import android.util.Log
 import org.visorlink.app.BuildConfig
@@ -33,14 +34,25 @@ class HermesKeyManager {
             if (!keyStore.containsAlias(ALIAS)) {
                 if (BuildConfig.DEBUG) Log.d("HermesKey", "Alias $ALIAS not found, generating new key pair...")
                 val kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEYSTORE)
-                val parameterSpec = KeyGenParameterSpec.Builder(
+                fun buildSpec(strongBox: Boolean) = KeyGenParameterSpec.Builder(
                     ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
                 ).setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                     .setDigests(KeyProperties.DIGEST_SHA256)
+                    .setIsStrongBoxBacked(strongBox)
                     .build()
 
-                kpg.initialize(parameterSpec)
-                kpg.generateKeyPair()
+                try {
+                    kpg.initialize(buildSpec(strongBox = true))
+                    kpg.generateKeyPair()
+                } catch (e: StrongBoxUnavailableException) {
+                    if (BuildConfig.DEBUG) Log.i("HermesKey", "StrongBox unavailable, falling back to TEE", e)
+                    kpg.initialize(buildSpec(strongBox = false))
+                    kpg.generateKeyPair()
+                } catch (e: java.security.ProviderException) {
+                    if (BuildConfig.DEBUG) Log.i("HermesKey", "StrongBox provider error, falling back to TEE", e)
+                    kpg.initialize(buildSpec(strongBox = false))
+                    kpg.generateKeyPair()
+                }
                 if (BuildConfig.DEBUG) Log.d("HermesKey", "Key pair generated successfully.")
             }
 

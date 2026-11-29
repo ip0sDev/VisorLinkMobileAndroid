@@ -1,8 +1,10 @@
 package org.visorlink.app.data.activity
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -35,14 +37,21 @@ class StepReportWorker(appContext: Context, params: WorkerParameters) :
     companion object {
         const val UNIQUE_NAME = "step_report_periodic"
         private const val MAX_ATTEMPTS = 5
-        private val NO_RETRY_REASONS = setOf("bad-signature", "device-unknown", "rebind-wait", "not-paired")
+        private val NO_RETRY_REASONS = setOf(
+            "bad-signature", "device-unknown", "rebind-wait", "not-paired", "device-in-use", "rate-limit", "emulator-sensor"
+        )
 
         /** Идемпотентно включить воркер (KEEP). Вызывать при согласии пользователя и на старте приложения. */
         fun ensureScheduled(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<StepReportWorker>(30, TimeUnit.MINUTES).build()
+                PeriodicWorkRequestBuilder<StepReportWorker>(30, TimeUnit.MINUTES)
+                    .setConstraints(constraints)
+                    .build()
             )
         }
 

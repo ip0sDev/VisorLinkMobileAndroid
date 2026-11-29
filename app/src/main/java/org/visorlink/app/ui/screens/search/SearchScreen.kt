@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.visorlink.app.R
+import org.visorlink.app.ui.components.chat.InteractiveLinkSticker
+import org.visorlink.app.ui.components.chat.LinkStickerPose
 import org.visorlink.app.ui.components.VlAmbientGlow
 import org.visorlink.app.ui.components.VlTextField
 import org.visorlink.app.ui.components.search.*
@@ -170,14 +172,44 @@ fun SearchScreen(
                                     }
                                 )
                             } else {
-                                Box(Modifier.fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Default.SearchOff, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f))
-                                        Spacer(Modifier.height(16.dp))
-                                        Text(stringResource(R.string.search_not_found),
+                                Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        InteractiveLinkSticker(
+                                            pose = LinkStickerPose.CONFUSED,
+                                            size = 128.dp,
+                                            animate = true,
+                                            interactive = true
+                                        )
+                                        Text(
+                                            stringResource(R.string.search_not_found),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
+                                }
+                            }
+                        }
+                    } else if (!uiState.isLoading && uiState.userResult == null && uiState.chatResult == null && uiState.error == null) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    InteractiveLinkSticker(
+                                        pose = LinkStickerPose.PEEK,
+                                        size = 120.dp,
+                                        animate = true,
+                                        interactive = true
+                                    )
+                                    Text(
+                                        stringResource(R.string.link_search_idle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }

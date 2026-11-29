@@ -1560,6 +1560,17 @@
     <string name="link_step_boop3">Осторожнее с визором, он новенький!</string>
     <string name="link_step_pet">*визор показывает сердечки* Ходи больше — и гладь почаще!</string>
 
+    <!-- Линк в других экранах (кэш, статус, поиск, баг-репорт) -->
+    <string name="link_cache_eating">Ням-ням… жую кэш!</string>
+    <string name="link_cache_fed">Вкусно! Память освобождена, спасибо!</string>
+    <string name="link_cache_hungry">Ого, %1$s вкусного кэша! Покорми меня?</string>
+    <string name="link_cache_clean">Кэш чистенький, я сыт и спокоен.</string>
+    <string name="link_status_ok">Все системы работают стабильно — я на посту!</string>
+    <string name="link_status_issue">Есть неполадки на линии — уже слежу за статусом!</string>
+    <string name="link_bug_intro">Что-то сломалось? Расскажи подробнее — отнесу разработчикам!</string>
+    <string name="link_bug_sent">Принял! Уже бегу передавать репорт команде.</string>
+    <string name="link_search_idle">Кого ищем? Введи @username, тег канала или инвайт.</string>
+
     <!-- Phase 2: Gifts & ID-Cards -->
     <string name="gift_user_title">Подарок</string>
     <string name="gift_action_send">Подарить</string>

@@ -24,6 +24,14 @@ data class StepReportResult(
     val trustDaysLeft: Long
 )
 
+/** Сырая телеметрия аппаратного шагомера для серверной сверки (античит Блок 3). */
+data class StepTelemetry(
+    val cumulative: Int,
+    val bootCount: Int,
+    val uptimeSec: Long,
+    val sensorMeta: String
+)
+
 /** Документ дня users/{uid}/activity/{date} — серверное «шаги и начислено сегодня». */
 data class ActivityDay(
     val steps: Int = 0,
@@ -47,24 +55,56 @@ class ActivityRepository(
      * Отправить дневной тотал шагов. Бросает [EconomyException] при отказе сервера —
      * воркер решает, ретраить или нет.
      */
-    suspend fun report(todaySteps: Int, date: String): StepReportResult {
+    suspend fun report(todaySteps: Int, date: String, telemetry: StepTelemetry? = null): StepReportResult {
+        if (flagsRepository.getDeviceId() == null) {
+            runCatching { flagsRepository.pairIfNeeded() }
+        }
+        return try {
+            sendReport(todaySteps, date, telemetry)
+        } catch (e: EconomyException) {
+            when (e.reason) {
+                // Если сервер ещё на старой версии без telemetry (v2), откатываемся на v1 подпись
+                "bad-signature" if telemetry != null -> sendReport(todaySteps, date, telemetry = null)
+                // Если ключ устройства потерян/удалён в Hermes — пере-паримся один раз и повторяем
+                "device-unknown" -> {
+                    flagsRepository.fetchFlags()
+                    sendReport(todaySteps, date, telemetry)
+                }
+                else -> throw e
+            }
+        }
+    }
+
+    private suspend fun sendReport(todaySteps: Int, date: String, telemetry: StepTelemetry?): StepReportResult {
         val deviceId = flagsRepository.getDeviceId()
             ?: throw EconomyException(reason = "not-paired", message = "Hermes device not paired")
         val timestamp = System.currentTimeMillis() / 1000
         val nonce = UUID.randomUUID().toString().replace("-", "")
-        val signature = keyManager.signString("$deviceId$timestamp$nonce$date$todaySteps")
+        val payload = if (telemetry != null) {
+            "$deviceId|$timestamp|$nonce|$date|$todaySteps|${telemetry.cumulative}|${telemetry.bootCount}|${telemetry.uptimeSec}|${telemetry.sensorMeta}"
+        } else {
+            "$deviceId$timestamp$nonce$date$todaySteps"
+        }
+        val signature = keyManager.signString(payload)
 
-        val res = EconomyCaller.callEconomy(
-            "activityReport",
-            mapOf(
-                "device_id" to deviceId,
-                "timestamp" to timestamp,
-                "nonce" to nonce,
-                "signature" to signature,
-                "date" to date,
-                "steps" to todaySteps
-            )
+        val body = mutableMapOf<String, Any?>(
+            "device_id" to deviceId,
+            "timestamp" to timestamp,
+            "nonce" to nonce,
+            "signature" to signature,
+            "date" to date,
+            "steps" to todaySteps
         )
+        if (telemetry != null) {
+            body["telemetry"] = mapOf(
+                "cumulative" to telemetry.cumulative,
+                "boot_count" to telemetry.bootCount,
+                "uptime_sec" to telemetry.uptimeSec,
+                "sensor_meta" to telemetry.sensorMeta
+            )
+        }
+
+        val res = EconomyCaller.callEconomy("activityReport", body)
         val trust = res["trust"] as? Map<*, *>
         return StepReportResult(
             steps = (res["steps"] as? Number)?.toInt() ?: todaySteps,

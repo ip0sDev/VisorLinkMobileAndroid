@@ -2,6 +2,7 @@ package org.visorlink.app.ui.screens.signal
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -22,7 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -634,15 +639,47 @@ private fun CalendarCard(
                     }
                 }
 
-                // Матрица колонок
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalAlignment = Alignment.Top
+                // Матрица колонок одним Canvas (вместо 180+ отдельных Box — без фризов при скролле)
+                val baseCell = cs.surfaceContainerHigh
+                val activeCell = cs.primary
+                val futureStroke = cs.outlineVariant.copy(alpha = 0.6f)
+                val rows = cal.columns.firstOrNull()?.size ?: 7
+                val matrixHeight = (rows * 14 + (rows - 1).coerceAtLeast(0) * 3).dp
+                Canvas(
+                    modifier = Modifier
+                        .width(width)
+                        .height(matrixHeight)
                 ) {
-                    for (col in cal.columns) {
-                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                            for (c in col) {
-                                ActivityCellWidget(level = c.level, future = c.future, size = 14)
+                    val cellPx = cell.toPx()
+                    val stepPx = (cell + gap).toPx()
+                    val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    val strokePx = 1.dp.toPx()
+                    cal.columns.forEachIndexed { colIdx, col ->
+                        val x = colIdx * stepPx
+                        col.forEachIndexed { rowIdx, c ->
+                            val y = rowIdx * stepPx
+                            if (c.future) {
+                                drawRoundRect(
+                                    color = futureStroke,
+                                    topLeft = Offset(x + strokePx / 2f, y + strokePx / 2f),
+                                    size = Size(cellPx - strokePx, cellPx - strokePx),
+                                    cornerRadius = corner,
+                                    style = Stroke(width = strokePx)
+                                )
+                            } else {
+                                val mix = when (c.level.coerceIn(0, 4)) {
+                                    1 -> 0.28f
+                                    2 -> 0.52f
+                                    3 -> 0.76f
+                                    4 -> 1.0f
+                                    else -> 0f
+                                }
+                                drawRoundRect(
+                                    color = androidx.compose.ui.graphics.lerp(baseCell, activeCell, mix),
+                                    topLeft = Offset(x, y),
+                                    size = Size(cellPx, cellPx),
+                                    cornerRadius = corner
+                                )
                             }
                         }
                     }

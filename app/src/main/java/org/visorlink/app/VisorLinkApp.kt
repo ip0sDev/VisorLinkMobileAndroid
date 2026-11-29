@@ -180,6 +180,12 @@ class VisorLinkApp : Application(), ImageLoaderFactory {
                 ActiveChatTracker.isAppInForeground = true
                 // Конфиг флагов — раз в 10 минут, пока приложение на экране
                 runCatching { GlobalContext.get().get<FlagsRepository>().startAutoRefresh(owner.lifecycleScope) }
+                // Точечный сэмпл шагов при возврате в приложение (троттлинг 5 мин внутри StepSampler)
+                if (FirebaseAuth.getInstance().currentUser != null) {
+                    owner.lifecycleScope.launch {
+                        runCatching { GlobalContext.get().get<org.visorlink.app.data.activity.StepSampler>().sampleIfStale() }
+                    }
+                }
             }
 
             override fun onStop(owner: LifecycleOwner) {
@@ -246,6 +252,8 @@ class VisorLinkApp : Application(), ImageLoaderFactory {
                 profileSyncJob = null
                 GlobalContext.getOrNull()?.get<org.visorlink.app.data.repository.SessionRepository>()?.stopWatching()
                 GlobalContext.getOrNull()?.get<org.visorlink.app.data.repository.BlockRepository>()?.stop()
+                runCatching { org.visorlink.app.data.activity.StepReportWorker.cancel(this@VisorLinkApp) }
+                runCatching { GlobalContext.getOrNull()?.get<org.visorlink.app.data.activity.StepPrefs>()?.clearAll() }
                 presenceManager?.detach()
                 presenceManager = null
                 try { org.visorlink.app.utils.AppCheckManager.onLogout(this@VisorLinkApp) } catch (_: Exception) {}

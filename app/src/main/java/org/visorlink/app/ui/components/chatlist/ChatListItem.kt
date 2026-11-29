@@ -169,7 +169,7 @@ fun ChatListItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .padding(vertical = 6.dp)
+            .padding(vertical = 3.dp)
             .graphicsLayer {
                 scaleX = itemScale
                 scaleY = itemScale
@@ -196,14 +196,14 @@ fun ChatListItem(
                         Modifier.background(Brush.verticalGradient(listOf(gTop, gBottom)))
                     } else Modifier
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(52.dp)) {
+            Box(modifier = Modifier.size(42.dp)) {
                 if (isInvites) {
-                    InvitesIcon(size = 52.dp)
+                    InvitesIcon(size = 42.dp)
                 } else if (isSavedMessages) {
-                    SavedMessagesIcon(size = 52.dp)
+                    SavedMessagesIcon(size = 42.dp)
                 } else {
                     when (chatType) {
                         ChatType.DIRECT, ChatType.EMERGENCY -> {
@@ -216,7 +216,7 @@ fun ChatListItem(
                                 avatarUrl = resolvedAvatarUrl,
                                 displayName = chat.otherDisplayName(currentUid),
                                 isOnline = otherProfile?.online ?: false,
-                                size = 52.dp,
+                                size = 42.dp,
                                 isFaultyWireBot = isFaulty
                             )
                         }
@@ -224,13 +224,13 @@ fun ChatListItem(
                             avatarUrl = chat.avatarUrl?.takeIf { it.isNotBlank() },
                             name = chat.name,
                             isChannel = chatType == ChatType.CHANNEL,
-                            size = 52.dp
+                            size = 42.dp
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(11.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -264,7 +264,7 @@ fun ChatListItem(
                                 chatType == ChatType.DIRECT -> chat.otherDisplayName(currentUid).ifEmpty { "@$otherUsername" }
                                 else -> chat.name
                             },
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                             maxLines = 1,
@@ -290,7 +290,7 @@ fun ChatListItem(
                         )
                     }
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(1.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically

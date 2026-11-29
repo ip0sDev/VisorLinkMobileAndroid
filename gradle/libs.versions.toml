@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 biometric = "1.2.0-alpha05"
 coilVideo = "2.7.0"
 json = "20260814"
@@ -8,25 +8,25 @@ coreKtx = "1.19.1"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
-lifecycleRuntimeKtx = "2.11.0"
-lifecycleProcess = "2.11.0"
+lifecycleRuntimeKtx = "2.11.1"
+lifecycleProcess = "2.11.1"
 workRuntime = "2.12.0"
 profileinstaller = "1.4.1"
 benchmark = "1.5.0"
 baselineprofile = "1.5.0"
 uiautomator = "2.4.1"
 activityCompose = "1.13.0"
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 media3Exoplayer = "1.11.1"
 media3Ui = "1.11.1"
 navigationCompose = "2.10.2"
 mediaVersion = "1.8.0"
-composeUi = "1.13.0-rc01"
-animation = "1.13.0-rc01"
-foundationLayout = "1.13.0-rc01"
+composeUi = "1.13.0"
+animation = "1.13.0"
+foundationLayout = "1.13.0"
 materialIconsExtended = "1.7.8"
-sentry-sdk = "8.63.0"
-sentry-plugin = "6.26.0"
+sentry-sdk = "8.65.0"
+sentry-plugin = "6.27.0"
 securityCrypto = "1.1.0"
 
 koin = "4.2.2"
@@ -37,11 +37,11 @@ accompanist = "0.37.3"
 retrofit = "3.0.0"
 okhttp = "5.5.1"
 jwtDecode = "2.1.0"
-serializationJson = "1.12.0"
+serializationJson = "1.13.0"
 lottie = "6.7.1"
 
 # Оставляем только одну версию Firebase
-firebaseBom = "35.1.0"
+firebaseBom = "35.2.0"
 playServicesAuth = "22.0.0"
 credentials = "1.6.0"
 googleId = "1.2.1"
@@ -51,12 +51,12 @@ playAppUpdate = "2.1.0"
 coroutinesTest = "1.11.0"
 mockitoKotlin = "6.4.0"
 mockitoCore = "5.24.0"
-uiText = "1.13.0-rc01"
-foundation = "1.13.0-rc01"
-uiGeometry = "1.13.0-rc01"
-cameraX = "1.6.2"
-robolectric = "4.17"
-roborazzi = "1.78.0"
+uiText = "1.13.0"
+foundation = "1.13.0"
+uiGeometry = "1.13.0"
+cameraX = "1.7.0"
+robolectric = "4.18.1"
+roborazzi = "1.79.0"
 
 [libraries]
 # --- AndroidX ---
@@ -160,6 +160,6 @@ android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-google-services = { id = "com.google.gms.google-services", version = "4.5.0" }
+google-services = { id = "com.google.gms.google-services", version = "4.6.0" }
 sentry-android = { id = "io.sentry.android.gradle", version.ref = "sentry-plugin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

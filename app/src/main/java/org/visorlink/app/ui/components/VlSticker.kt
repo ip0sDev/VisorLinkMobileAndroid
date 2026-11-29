@@ -74,6 +74,17 @@ fun VlSticker(
         return
     }
 
+    if (format == StickerFormat.LINK || url.startsWith("link:") || url.startsWith("link_")) {
+        val pose = org.visorlink.app.ui.components.chat.LinkStickerPose.fromUrl(url)
+        org.visorlink.app.ui.components.chat.InteractiveLinkSticker(
+            pose = pose,
+            modifier = semanticsModifier,
+            animate = animate,
+            interactive = false,
+        )
+        return
+    }
+
     // В сетке меню выбора или при выключенной анимации показываем легковесный постер/превью
     if (!animate) {
         val model = previewUrl?.takeIf { it.isNotBlank() } ?: url

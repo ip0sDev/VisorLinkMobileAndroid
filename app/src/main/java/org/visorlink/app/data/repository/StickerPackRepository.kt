@@ -56,11 +56,41 @@ class StickerPackRepository(
             isOfficial = true,
             stickers = forgeLedStickers,
         )
+        val linkProtogenStickers = listOf(
+            StickerItem(id = "link_happy", url = "link:happy", emoji = "😊", format = "link", sortOrder = 0),
+            StickerItem(id = "link_boop", url = "link:boop", emoji = "❤️", format = "link", sortOrder = 1),
+            StickerItem(id = "link_party", url = "link:party", emoji = "🎉", format = "link", sortOrder = 2),
+            StickerItem(id = "link_wave", url = "link:wave", emoji = "👋", format = "link", sortOrder = 3),
+            StickerItem(id = "link_peek", url = "link:peek", emoji = "👀", format = "link", sortOrder = 4),
+            StickerItem(id = "link_curious", url = "link:curious", emoji = "🤔", format = "link", sortOrder = 5),
+            StickerItem(id = "link_confused", url = "link:confused", emoji = "❓", format = "link", sortOrder = 6),
+            StickerItem(id = "link_concerned", url = "link:concerned", emoji = "❗", format = "link", sortOrder = 7),
+            StickerItem(id = "link_sad", url = "link:sad", emoji = "🥺", format = "link", sortOrder = 8),
+            StickerItem(id = "link_offended", url = "link:offended", emoji = "💢", format = "link", sortOrder = 9),
+            StickerItem(id = "link_sleepy", url = "link:sleepy", emoji = "💤", format = "link", sortOrder = 10),
+            StickerItem(id = "link_touch", url = "link:touch", emoji = "😖", format = "link", sortOrder = 11),
+            StickerItem(id = "link_sit", url = "link:sit", emoji = "😌", format = "link", sortOrder = 12),
+            StickerItem(id = "link_eat_cache", url = "link:eat_cache", emoji = "💾", format = "link", sortOrder = 13),
+            StickerItem(id = "link_heitrel", url = "link:heitrel", emoji = "⚡", format = "link", sortOrder = 14),
+        )
+
+        val builtinLinkPack = StickerPack(
+            id = "link_protogen",
+            name = "Линк",
+            emoji = "🦊",
+            authorId = "official",
+            authorName = "VisorLink",
+            stickerCount = linkProtogenStickers.size,
+            isOfficial = true,
+            stickers = linkProtogenStickers,
+        )
+
+        val builtinPacks = listOf(builtinLinkPack, builtinForgeLedPack)
     }
 
     private val currentUid get() = auth.currentUser?.uid ?: ""
     private val _storePacksFlow = MutableStateFlow<List<StickerPack>>(emptyList())
-    private val _userPacksFlow = MutableStateFlow<List<StickerPack>>(listOf(builtinForgeLedPack))
+    private val _userPacksFlow = MutableStateFlow<List<StickerPack>>(builtinPacks)
     private var listenerRegistration: com.google.firebase.firestore.ListenerRegistration? = null
 
     init {
@@ -73,7 +103,7 @@ class StickerPackRepository(
                     _storePacksFlow.value = cached.filter { it.isOfficial }
                     val userPackIds = ChatDataCache.loadProfile(context, uid)?.stickerPackIds ?: emptyList()
                     val loaded = cached.filter { it.id in userPackIds || (it.authorId == uid && !it.isOfficial) }
-                    _userPacksFlow.value = (listOf(builtinForgeLedPack) + loaded).distinctBy { it.id }
+                    _userPacksFlow.value = (builtinPacks + loaded).distinctBy { it.id }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to preload stickers from cache", e)
@@ -187,7 +217,7 @@ class StickerPackRepository(
                 async { fetchPackDetails(pId) }
             }.awaitAll().filterNotNull()
 
-            val updatedUserPacks = (listOf(builtinForgeLedPack) + officialOrAuthorPacks + existingUserPacks + extraPacks).distinctBy { it.id }
+            val updatedUserPacks = (builtinPacks + officialOrAuthorPacks + existingUserPacks + extraPacks).distinctBy { it.id }
             _userPacksFlow.value = updatedUserPacks
 
             val allKnownPacks = (packs + updatedUserPacks).distinctBy { it.id }

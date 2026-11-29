@@ -147,13 +147,24 @@ fun StickerPreviewDialog(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        VlSticker(
-                            url = sticker.url,
-                            format = sticker.effectiveFormat,
-                            previewUrl = sticker.previewUrl,
-                            contentDescription = sticker.emoji,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        val isLink = sticker.effectiveFormat == org.visorlink.app.data.model.StickerFormat.LINK ||
+                            sticker.url.startsWith("link:") || sticker.url.startsWith("link_")
+                        if (isLink) {
+                            InteractiveLinkSticker(
+                                pose = LinkStickerPose.fromUrl(sticker.url),
+                                animate = true,
+                                interactive = true,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            VlSticker(
+                                url = sticker.url,
+                                format = sticker.effectiveFormat,
+                                previewUrl = sticker.previewUrl,
+                                contentDescription = sticker.emoji,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
 
                     // Кнопка быстрой отправки стикера

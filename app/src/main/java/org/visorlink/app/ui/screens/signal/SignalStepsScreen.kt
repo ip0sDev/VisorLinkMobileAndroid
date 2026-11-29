@@ -13,8 +13,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,7 +138,13 @@ fun SignalStepsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (!ui.enabled) {
+                    if (ui.sensorMissing && !ui.enabled) {
+                        Text(
+                            text = stringResource(R.string.step_sensor_missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    } else if (!ui.enabled) {
                         Text(
                             text = stringResource(R.string.step_card_desc),
                             style = MaterialTheme.typography.bodySmall,
@@ -343,43 +351,50 @@ private fun LinkStepsCard(ui: StepsViewModel.UiState) {
             Box(
                 modifier = Modifier
                     .size(196.dp)
-                    .pointerInput(ui.enabled) {
-                        detectTapGestures(
-                            onPress = {
-                                isPressed = true
-                                tryAwaitRelease()
-                                isPressed = false
-                            },
-                            onTap = {
-                                haptic.perform(HapticType.REACTION, true)
-                                reaction = LinkReaction(
-                                    mood = LinkMood(LinkEmotion.HAPPY, VisorIcon.HEART, boopLines.random()),
-                                    isPet = false
-                                )
-                            }
-                        )
-                    }
                     .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                petAccumulator = 0f
-                                isDraggingPet = true
-                            },
-                            onDragEnd = { isDraggingPet = false },
-                            onDragCancel = { isDraggingPet = false },
-                            onHorizontalDrag = { change, dragAmount ->
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            isPressed = true
+                            var dragged = false
+                            petAccumulator = 0f
+
+                            val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                dragged = true
                                 change.consume()
-                                petAccumulator += abs(dragAmount)
-                                if (petAccumulator > 50f) {
-                                    petAccumulator = 0f
-                                    haptic.perform(HapticType.SELECTION, true)
+                            }
+
+                            if (dragStart != null && dragged) {
+                                isPressed = false
+                                isDraggingPet = true
+                                horizontalDrag(dragStart.id) { change ->
+                                    val dx = change.position.x - change.previousPosition.x
+                                    change.consume()
+                                    petAccumulator += abs(dx)
+                                    if (petAccumulator > 50f) {
+                                        petAccumulator = 0f
+                                        haptic.perform(HapticType.SELECTION, true)
+                                        reaction = LinkReaction(
+                                            mood = LinkMood(LinkEmotion.PARTY, VisorIcon.HEART, R.string.link_step_pet),
+                                            isPet = true
+                                        )
+                                    }
+                                }
+                                isDraggingPet = false
+                            } else {
+                                // awaitHorizontalTouchSlopOrCancellation возвращает null уже после отпускания или отмены
+                                isPressed = false
+                                val released = currentEvent.changes.any {
+                                    it.id == down.id && !it.pressed && !it.isConsumed
+                                }
+                                if (released) {
+                                    haptic.perform(HapticType.REACTION, true)
                                     reaction = LinkReaction(
-                                        mood = LinkMood(LinkEmotion.PARTY, VisorIcon.HEART, R.string.link_step_pet),
-                                        isPet = true
+                                        mood = LinkMood(LinkEmotion.HAPPY, VisorIcon.HEART, boopLines.random()),
+                                        isPet = false
                                     )
                                 }
                             }
-                        )
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {

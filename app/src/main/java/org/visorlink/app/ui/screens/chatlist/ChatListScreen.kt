@@ -258,12 +258,12 @@ fun ChatListScreen(
                                 unread = 0,
                                 online = isOnline,
                                 sync = syncState,
-                                compact = false,
+                                compact = true,
                                 gift = ionGiftAvailable,
                                 onGift = { showIonReveal = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)
                             )
                         } else {
                             org.visorlink.app.ui.idcard.IonGiftBanner(
@@ -378,12 +378,12 @@ fun ChatListScreen(
                                     unread = totalUnread,
                                     online = isOnline,
                                     sync = syncState,
-                                    compact = false,
+                                    compact = true,
                                     gift = ionGiftAvailable,
                                     onGift = { showIonReveal = true },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)
                                 )
                             }
                         } else {
@@ -433,7 +433,6 @@ fun ChatListScreen(
                                         onClick = { onOpenChat(savedChat.id, viewModel.currentUid) }
                                     )
                                 }
-                                Spacer(Modifier.height(8.dp))
                             }
                             itemsIndexed(
                                 items = entries,

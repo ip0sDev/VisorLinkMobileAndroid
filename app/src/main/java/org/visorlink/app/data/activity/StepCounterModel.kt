@@ -32,12 +32,13 @@ object StepCounterModel {
     val THRESHOLDS = listOf(1000, 3000, 6000, 10000)
     const val AWARD_BASE = 5
     const val AWARD_BOOST = 10
+    private const val STALE_DAY_GAP_MS = 36 * 60 * 60 * 1000L
 
     /**
      * Новый сэмпл.
      *
-     * @param bootCount  Settings.Global.BOOT_COUNT сейчас
-     * @param bootDayKey локальный день загрузки устройства (now - elapsedRealtime)
+     * @param bootCount  Settings.Global.BOOT_COUNT сейчас (-1, если не поддерживается прошивкой)
+     * @param bootDayKey локальный день загрузки устройства
      * @param cumulative текущее значение TYPE_STEP_COUNTER
      * @param dayKey     локальный день сейчас, 'YYYY-MM-DD'
      */
@@ -48,28 +49,43 @@ object StepCounterModel {
         cumulative: Int,
         nowMs: Long,
         dayKey: String
-    ): StepSample = when {
-        // Первый запуск: базы ещё нет — начинаем с текущего значения счётчика
-        saved.bootCount < 0 -> StepSample(
-            todaySteps = 0,
-            state = StepSampleState(cumulative, bootCount, dayKey, 0, nowMs)
-        )
-        // Ребут обнуляет счётчик: шаги до выключения теряются («шаги считаются, пока телефон включён»).
-        // Загрузка случилась сегодня — пост-бутовые шаги уже в cumulative; иначе начинаем день с нуля.
-        bootCount != saved.bootCount -> {
-            val today = if (bootDayKey == dayKey) cumulative.coerceAtLeast(0) else 0
-            StepSample(today, StepSampleState(cumulative, bootCount, dayKey, today, nowMs))
+    ): StepSample {
+        val safeCum = cumulative.coerceAtLeast(0)
+        // Первый запуск (используем lastDay == null, чтобы не застрять при bootCount == -1 на кастомных прошивках)
+        if (saved.lastDay == null && saved.bootCount < 0) {
+            return StepSample(
+                todaySteps = 0,
+                state = StepSampleState(safeCum, bootCount, dayKey, 0, nowMs)
+            )
         }
-        // Тот же день: дельта с прошлого сэмпла
-        saved.lastDay == dayKey -> {
-            val today = saved.lastSteps + (cumulative - saved.baseline).coerceAtLeast(0)
-            StepSample(today, StepSampleState(cumulative, bootCount, dayKey, today, nowMs))
+
+        val rebooted = bootCount >= 0 && saved.bootCount >= 0 && bootCount != saved.bootCount
+        if (rebooted) {
+            // При ребуте в тот же день сохраняем уже накопленные сегодня шаги и прибавляем пост-бутовые
+            val today = when {
+                saved.lastDay == dayKey -> saved.lastSteps + safeCum
+                bootDayKey == dayKey -> safeCum
+                else -> 0
+            }
+            return StepSample(today, StepSampleState(safeCum, bootCount, dayKey, today, nowMs))
         }
-        // Новый день: шаги с прошлого сэмпла (включая ночные) относим к новому дню
-        else -> {
-            val today = (cumulative - saved.baseline).coerceAtLeast(0)
-            StepSample(today, StepSampleState(cumulative, bootCount, dayKey, today, nowMs))
+
+        if (saved.lastDay == dayKey) {
+            // Защита от разового отката счётчика драйвером без ребута: не опускаем baseline
+            if (safeCum < saved.baseline) {
+                return StepSample(
+                    saved.lastSteps,
+                    saved.copy(bootCount = bootCount, lastSampleAt = nowMs)
+                )
+            }
+            val today = saved.lastSteps + (safeCum - saved.baseline)
+            return StepSample(today, StepSampleState(safeCum, bootCount, dayKey, today, nowMs))
         }
+
+        // Новый день: если с прошлого сэмпла прошло больше 36 ч, не сваливаем многодневный хвост в один день
+        val staleGap = saved.lastSampleAt > 0L && (nowMs - saved.lastSampleAt) > STALE_DAY_GAP_MS
+        val today = if (staleGap) 0 else (safeCum - saved.baseline).coerceAtLeast(0)
+        return StepSample(today, StepSampleState(safeCum, bootCount, dayKey, today, nowMs))
     }
 
     /** Следующий непройденный порог, null — все пройдены. */

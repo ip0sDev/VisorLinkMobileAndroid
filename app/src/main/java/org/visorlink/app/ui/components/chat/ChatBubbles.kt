@@ -986,25 +986,39 @@ internal fun StickerBubble(
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
     ) {
         val isLegacySticker = message.url?.contains("api.visorlink.org") == true || (message.url?.contains("/f/") == true && message.url.contains("googleusercontent.com") != true && message.url.contains("firebasestorage") != true)
+        val isLedSticker = message.url?.startsWith("led:") == true ||
+            message.url?.startsWith("led_") == true ||
+            message.stickerId?.startsWith("led_") == true
+        val isLinkSticker = message.stickerFormat == org.visorlink.app.data.model.StickerFormat.LINK ||
+            message.url?.startsWith("link:") == true ||
+            message.url?.startsWith("link_") == true ||
+            message.stickerId?.startsWith("link_") == true
+
         Box(
             modifier = Modifier.size(160.dp).messageGestures(
                 messageId = message.id, interactionSource = interactionSource,
-                onTap = { onStickerClick?.invoke(message.packId, message.stickerId) },
+                onTap = if (isLedSticker || isLinkSticker) null else {
+                    { onStickerClick?.invoke(message.packId, message.stickerId) }
+                },
                 onDoubleTap = currentDoubleTap,
                 hapticEnabled = hapticEnabled,
                 onLongPressStart = onLongPressStart, onLongPressDrag = onLongPressDrag, onLongPressEnd = onLongPressEnd
             ),
             contentAlignment = Alignment.Center
         ) {
-            val isLedSticker = message.url?.startsWith("led:") == true ||
-                message.url?.startsWith("led_") == true ||
-                message.stickerId?.startsWith("led_") == true
-
             if (isLedSticker) {
                 val expr = VlLedExpression.fromUrl(message.url ?: message.stickerId)
                 InteractiveLedSticker(
                     expression = expr,
                     size = 150.dp,
+                    interactive = true,
+                )
+            } else if (isLinkSticker) {
+                val pose = LinkStickerPose.fromUrl(message.url ?: message.stickerId)
+                InteractiveLinkSticker(
+                    pose = pose,
+                    size = 156.dp,
+                    animate = true,
                     interactive = true,
                 )
             } else if (isLegacySticker || message.url.isNullOrBlank()) {

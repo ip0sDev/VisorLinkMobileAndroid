@@ -150,11 +150,13 @@ fun StickerPackBottomSheet(
                                     .padding(4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CachedImage(
-                                    model = item.url,
-                                    contentDescription = null,
+                                org.visorlink.app.ui.components.VlSticker(
+                                    url = item.url,
+                                    format = item.effectiveFormat,
+                                    previewUrl = item.previewUrl,
+                                    contentDescription = item.emoji,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
+                                    animate = false
                                 )
                             }
                         }

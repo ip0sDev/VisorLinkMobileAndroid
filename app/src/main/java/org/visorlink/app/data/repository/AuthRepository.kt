@@ -131,7 +131,26 @@ class AuthRepository(
     }
 
     // ── Login ─────────────────────────────────────────────────────────────────
+    /** Запрашивает одноразовый тикет входа (защищено App Check) для Identity Platform beforeUserSignedIn. */
+    private suspend fun requestMobileLoginTicket() {
+        try {
+            functions.getHttpsCallable("requestMobileLoginTicket").call().await()
+        } catch (e: Exception) {
+            throw mapFunctionsError(e)
+        }
+    }
+
+    /** Запрашивает тикет повторной аутентификации для уже вошедшего пользователя. */
+    private suspend fun issueReauthLoginTicket() {
+        try {
+            functions.getHttpsCallable("issueReauthLoginTicket").call().await()
+        } catch (e: Exception) {
+            throw mapFunctionsError(e)
+        }
+    }
+
     suspend fun login(email: String, password: String) {
+        requestMobileLoginTicket()
         auth.signInWithEmailAndPassword(email, password).await()
     }
 
@@ -154,6 +173,7 @@ class AuthRepository(
      * у нового Google-аккаунта ещё нет профиля — регистрацию завершает [completeGoogleProfile].
      */
     suspend fun signInWithGoogle(idToken: String): Boolean {
+        requestMobileLoginTicket()
         val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
         return result.additionalUserInfo?.isNewUser == true
     }
@@ -209,6 +229,7 @@ class AuthRepository(
         } catch (e: FirebaseAuthRecentLoginRequiredException) {
             if (!hasGoogle) throw e
             val token = googleIdToken()
+            issueReauthLoginTicket()
             keepSession {
                 val user = auth.currentUser ?: error("Not authenticated")
                 user.reauthenticate(GoogleAuthProvider.getCredential(token, null)).await()
@@ -221,6 +242,7 @@ class AuthRepository(
     suspend fun changePassword(currentPassword: String, newPassword: String) {
         val user = auth.currentUser ?: error("Not authenticated")
         val email = user.email ?: error("No email")
+        issueReauthLoginTicket()
         keepSession {
             user.reauthenticate(EmailAuthProvider.getCredential(email, currentPassword)).await()
             (auth.currentUser ?: user).updatePassword(newPassword).await()
@@ -430,6 +452,7 @@ class AuthRepository(
         val email = user.email ?: throw IllegalStateException("У пользователя отсутствует email")
 
         // 1. Повторная аутентификация пользователя для подтверждения намерения
+        issueReauthLoginTicket()
         val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password)
         user.reauthenticate(credential).await()
 

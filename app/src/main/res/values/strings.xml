@@ -1554,6 +1554,17 @@
     <string name="link_step_boop3">Careful with the visor, it\'s brand new!</string>
     <string name="link_step_pet">*visor shows hearts* Keep walking — and pet me more often!</string>
 
+    <!-- Link in other screens (cache, status, search, bug report) -->
+    <string name="link_cache_eating">Nom-nom… chewing through the cache!</string>
+    <string name="link_cache_fed">Yummy! Storage freed, thank you!</string>
+    <string name="link_cache_hungry">Whoa, %1$s of tasty cache! Care to feed me?</string>
+    <string name="link_cache_clean">Cache is spotless, I\'m full and comfy.</string>
+    <string name="link_status_ok">All systems nominal — I\'m on watch!</string>
+    <string name="link_status_issue">Spotted an issue on the line — keeping an eye on it!</string>
+    <string name="link_bug_intro">Something broke? Tell me the details — I\'ll take it to the devs!</string>
+    <string name="link_bug_sent">Got it! Running off to deliver your report to the team.</string>
+    <string name="link_search_idle">Who are we looking for? Enter a @username, channel tag, or invite.</string>
+
     <!-- Phase 2: Gifts & ID-Cards -->
     <string name="gift_user_title">Gift</string>
     <string name="gift_action_send">Send</string>

@@ -33,6 +33,8 @@ import org.visorlink.app.R
 import org.visorlink.app.ui.components.CachedImage
 import org.visorlink.app.ui.components.VlSwitch
 import org.visorlink.app.ui.components.VlTextField
+import org.visorlink.app.ui.components.chat.InteractiveLinkSticker
+import org.visorlink.app.ui.components.chat.LinkStickerPose
 import org.visorlink.app.ui.theme.VlTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -111,25 +113,23 @@ fun BugReportSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Surface(
-                        shape = VlTheme.tokens.shapes.adapt(CircleShape),
-                        color = cs.primaryContainer,
-                        modifier = Modifier.size(72.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = cs.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                    }
+                    InteractiveLinkSticker(
+                        pose = LinkStickerPose.PARTY,
+                        size = 120.dp,
+                        animate = true,
+                        interactive = true
+                    )
 
                     Text(
                         text = stringResource(R.string.bug_report_success_title, uiState.successReport?.number ?: 0L),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = stringResource(R.string.link_bug_sent),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.primary
                     )
 
                     Text(
@@ -153,6 +153,28 @@ fun BugReportSheet(
                     }
                 }
             } else {
+                // Компаньон Линк на форме баг-репорта
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    InteractiveLinkSticker(
+                        pose = LinkStickerPose.CONFUSED,
+                        size = 72.dp,
+                        animate = true,
+                        interactive = true
+                    )
+                    Text(
+                        text = stringResource(R.string.link_bug_intro),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 // Form
                 Text(
                     text = stringResource(R.string.bug_report_field_title),

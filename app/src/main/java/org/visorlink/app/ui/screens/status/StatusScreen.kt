@@ -30,6 +30,8 @@ import org.visorlink.app.ui.components.VlCard
 import org.visorlink.app.ui.components.VlAmbientGlow
 import org.visorlink.app.ui.components.VlLiveDot
 import org.visorlink.app.ui.components.VlTopAppBar
+import org.visorlink.app.ui.components.chat.InteractiveLinkSticker
+import org.visorlink.app.ui.components.chat.LinkStickerPose
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.rememberLiquidJellyState
@@ -99,6 +101,37 @@ fun StatusScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item {
+                    VlCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            InteractiveLinkSticker(
+                                pose = if (isAllSystemsUp) LinkStickerPose.SIT else LinkStickerPose.CONCERNED,
+                                size = 80.dp,
+                                animate = true,
+                                interactive = true
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.link_step_name),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary
+                                )
+                                Text(
+                                    text = stringResource(if (isAllSystemsUp) R.string.link_status_ok else R.string.link_status_issue),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = cs.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
