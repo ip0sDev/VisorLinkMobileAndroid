@@ -79,12 +79,15 @@ enum class IdPattern(val id: String, val edition: IdEdition) {
 
     // PRO-карты (Aurum, Noir): эпические, в прокрутку не попадают, носятся только с активным PRO и не передаются
     VL_PRO_AURUM("vl-pro-aurum", IdEdition.EPIC),
-    VL_PRO_NOIR("vl-pro-noir", IdEdition.EPIC);
+    VL_PRO_NOIR("vl-pro-noir", IdEdition.EPIC),
+
+    // Новогодняя лимитка VL Frost (20 декабря — 1 января, флаг vl_frost_claim): эпическая, один раз на человека
+    VL_FROST("vl-frost", IdEdition.EPIC);
 
     val isVl: Boolean get() = id.startsWith("vl-")
     val isSingle: Boolean get() = this == ROOT
     val isPro: Boolean get() = this == VL_PRO_AURUM || this == VL_PRO_NOIR
-    val hasArt: Boolean get() = this == NEKO || this == ROOT || isPro || (isVl && edition != IdEdition.EPIC)
+    val hasArt: Boolean get() = this == NEKO || this == ROOT || isPro || this == VL_FROST || (isVl && edition != IdEdition.EPIC)
 
     companion object {
         fun of(id: Any?): IdPattern? = entries.firstOrNull { it.id == id }

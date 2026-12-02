@@ -291,7 +291,7 @@ fun VlLedScreen(
  * Выражение LED-мордочки.
  */
 enum class VlLedExpression {
-    HAPPY, BOOP, HEART, WIDE, SLEEPY, SCAN, CAT, COOL, GLITCH, CRY, ANGRY;
+    HAPPY, BOOP, HEART, WIDE, SLEEPY, SCAN, CAT, COOL, GLITCH, CRY, ANGRY, FROST, PARTY;
 
     companion object {
         fun fromUrl(url: String?): VlLedExpression {
@@ -317,6 +317,8 @@ private val Eyes = mapOf(
     VlLedExpression.GLITCH to listOf("#.#.#.#", ".#.#.#.", "###.###", ".#.#.#.", "#.#.#.#", "......."),
     VlLedExpression.CRY to listOf(".......", "....###", "..####.", "####...", "##.....", "......."),
     VlLedExpression.ANGRY to listOf("#......", ".##....", "..#####", ".######", "..####.", "......."),
+    VlLedExpression.FROST to listOf("...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#."),
+    VlLedExpression.PARTY to listOf("...#...", "..###..", "#######", ".#####.", "..#.#..", ".#...#."),
 )
 
 private val BlinkEye = listOf(".......", ".......", ".......", ".#####.", ".......", ".......")
@@ -484,6 +486,8 @@ fun vlLedFaceHaptic(e: VlLedExpression): HapticType? = when (e) {
     VlLedExpression.GLITCH -> HapticType.THUD
     VlLedExpression.CRY -> HapticType.SIGH
     VlLedExpression.ANGRY -> HapticType.THUD
+    VlLedExpression.FROST -> HapticType.CLICK
+    VlLedExpression.PARTY -> HapticType.POP
 }
 
 /**

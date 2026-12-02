@@ -1611,6 +1611,13 @@
     <string name="idcard_ion_claim">Claim</string>
     <string name="idcard_ion_desc">A new Forge-style card: porcelain and a warm orange LED. One per person, lands in your inventory.</string>
     <string name="idcard_ion_done">VL Ion is in your inventory — equip it from the list below.</string>
+    <string name="idcard_frost_kicker">New Year 2027</string>
+    <string name="idcard_frost_title">New Year Gift: VL Frost</string>
+    <string name="idcard_frost_banner_hint">Dec 20 – Jan 1 · Tap to open</string>
+    <string name="idcard_frost_opening">Unwrapping your winter gift…</string>
+    <string name="idcard_frost_claim">Claim</string>
+    <string name="idcard_frost_desc">Limited winter edition card: frosted crystal engraving, starlight sparks and aurora edge. Available Dec 20 – Jan 1.</string>
+    <string name="idcard_frost_done">VL Frost is in your inventory — equip it from the list below.</string>
 
     <!-- Additional ID Skin Anti-Farm Error Strings -->
     <string name="idskin_err_trust_age">Trading unlocks in %1$s: the account must be 30 days old.</string>

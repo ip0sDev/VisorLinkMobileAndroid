@@ -1,5 +1,4 @@
-# Disable aggressive R8 method/constructor inlining and bytecode rewrites that break reflection
--dontoptimize
+# R8 оптимизация включена (используется proguard-android-optimize.txt в build.gradle.kts)
 
 # ─── Firebase Firestore & Data Models ───────────────────────────────────────
 # Keep all data model classes, subclasses, constructors, fields, and methods
@@ -38,8 +37,8 @@
     @com.google.firebase.firestore.IgnoreExtraProperties <methods>;
 }
 
-# Preserve all constructors for Kotlin reflection / Firestore toObject(...)
--keepclassmembers class * {
+# Сохраняем конструкторы классов приложения для Kotlin reflection / Firestore toObject(...)
+-keepclassmembers class org.visorlink.app.** {
     <init>(...);
 }
 

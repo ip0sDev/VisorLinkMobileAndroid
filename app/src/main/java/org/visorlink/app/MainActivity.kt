@@ -252,6 +252,7 @@ class MainActivity : AppCompatActivity() {
                                     // force_update_min_version > versionCode — обновление обязательно
                                     val flagsRepository: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
                                     val appFlags by flagsRepository.flags.collectAsState()
+                                    org.visorlink.app.ui.components.WinterOverlay(enabled = appFlags.winterTheme)
                                     org.visorlink.app.utils.UpdateManager.UpdateHost(force = appFlags.forceUpdateRequired())
                                 }
                             }

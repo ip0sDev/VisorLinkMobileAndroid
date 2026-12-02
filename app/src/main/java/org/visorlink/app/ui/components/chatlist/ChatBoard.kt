@@ -7,31 +7,70 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import org.koin.compose.koinInject
 import org.visorlink.app.data.model.SyncState
+import org.visorlink.app.data.repository.FlagsRepository
 import org.visorlink.app.ui.components.led.*
 import org.visorlink.app.ui.theme.VlTheme
+import java.util.Calendar
+
+/** Праздничное поздравление Линка по дате: 25 дек и 7 янв — Рождество, 31 дек — 1 янв — Новый год. */
+data class HolidayGreeting(
+    val text: String,
+    val expression: VlLedExpression,
+)
+
+fun holidayGreeting(
+    monthZeroBased: Int,
+    dayOfMonth: Int,
+    language: String = "ru",
+): HolidayGreeting? {
+    val en = language.equals("en", ignoreCase = true)
+    return when {
+        (monthZeroBased == Calendar.DECEMBER && dayOfMonth == 25) ||
+            (monthZeroBased == Calendar.JANUARY && dayOfMonth == 7) ->
+            HolidayGreeting(if (en) "MERRY CHRISTMAS!" else "С РОЖДЕСТВОМ!", VlLedExpression.PARTY)
+        (monthZeroBased == Calendar.DECEMBER && dayOfMonth == 31) ||
+            (monthZeroBased == Calendar.JANUARY && dayOfMonth == 1) ->
+            HolidayGreeting(if (en) "HAPPY NEW YEAR!" else "С НОВЫМ ГОДОМ!", VlLedExpression.PARTY)
+        else -> null
+    }
+}
 
 /**
  * Выражение мордочки по состоянию связи: нет сети — спит, синхронизация — глаза бегают.
  */
-fun chatBoardExpression(online: Boolean, sync: SyncState): VlLedExpression {
+fun chatBoardExpression(
+    online: Boolean,
+    sync: SyncState,
+    holiday: HolidayGreeting? = null,
+    winterTheme: Boolean = false,
+): VlLedExpression {
     if (!online) return VlLedExpression.SLEEPY
     if (sync != SyncState.SYNCED) return VlLedExpression.SCAN
-    return VlLedExpression.HAPPY
+    return holiday?.expression ?: if (winterTheme) VlLedExpression.FROST else VlLedExpression.HAPPY
 }
 
 /**
  * Сегменты бегущей строки табло.
  */
-fun chatBoardSegments(unread: Int, online: Boolean, sync: SyncState): List<String> = buildList {
+fun chatBoardSegments(
+    unread: Int,
+    online: Boolean,
+    sync: SyncState,
+    holiday: HolidayGreeting? = null,
+): List<String> = buildList {
+    if (holiday != null) add(holiday.text)
     if (!online) add("ОФЛАЙН")
     add(if (unread > 0) "$unread НОВЫХ" else "НЕТ НОВЫХ")
     add(
@@ -122,9 +161,18 @@ fun ChatBoardView(
     gift: Boolean = false,
     onGift: (() -> Unit)? = null,
     face: VlLedFaceController? = null,
+    flagsRepository: FlagsRepository = koinInject(),
 ) {
-    val expression = chatBoardExpression(online = online, sync = sync)
-    val status = chatBoardSegments(unread = unread, online = online, sync = sync).joinToString(" · ")
+    val flags by flagsRepository.flags.collectAsStateWithLifecycle()
+    val winterTheme = flags.winterTheme
+    val lang = LocalConfiguration.current.locales[0].language
+    val holiday = remember(lang) {
+        val cal = Calendar.getInstance()
+        holidayGreeting(cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH), lang)
+    }
+
+    val expression = chatBoardExpression(online = online, sync = sync, holiday = holiday, winterTheme = winterTheme)
+    val status = chatBoardSegments(unread = unread, online = online, sync = sync, holiday = holiday).joinToString(" · ")
     val giftStatus = listOf("VL ION", "НАЖМИ, ЧТОБЫ ОТКРЫТЬ").joinToString(" · ")
 
     val localFace = rememberLedFaceController()
@@ -139,7 +187,8 @@ fun ChatBoardView(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = {
-                effectiveFace.flash(VlLedExpression.BOOP, durationMs = 1200L)
+                val clickExpr = if (holiday != null || winterTheme) VlLedExpression.FROST else VlLedExpression.BOOP
+                effectiveFace.flash(clickExpr, durationMs = 1200L)
             }
         )
 

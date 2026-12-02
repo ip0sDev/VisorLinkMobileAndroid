@@ -216,6 +216,24 @@ class IdCardRepository(
     }
 
     /**
+     * Новогодний подарок VL Frost (20 декабря — 1 января, флаг `vl_frost_claim`): `true` — флаг включён,
+     * календарное окно активно (или режим `force`) и карта ещё не получена.
+     */
+    suspend fun frostGiftAvailable(): Boolean = try {
+        val res = call(INVENTORY, mapOf("action" to "frostStatus"))
+        res["available"] == true
+    } catch (e: Exception) {
+        if (BuildConfig.DEBUG) Log.w(TAG, "frostStatus failed", e)
+        false
+    }
+
+    /** Забрать новогоднюю карту VL Frost: один раз на человека, падает в инвентарь (+1 слот бесплатно при нехватке). */
+    suspend fun claimFrostGift(): IdSkin {
+        val raw = call(INVENTORY, mapOf("action" to "claimFrost"))["skin"] as? Map<*, *>
+        return raw?.let { IdSkin.parse(it["id"] as? String ?: "", it) } ?: throw IdCardException(null, 0, "Empty skin", null)
+    }
+
+    /**
      * Легендарная прокрутка: −2 000 Bits, тираж «редкий» и выше, нужен свободный слот; без недельного лимита
      * и не трогает `rolledAt` / `rolledPrevAt`. Ошибки: `no-slot`, `not-enough-bits`.
      */

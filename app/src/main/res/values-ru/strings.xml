@@ -1617,6 +1617,13 @@
     <string name="idcard_ion_claim">Забрать</string>
     <string name="idcard_ion_desc">Новая карта в стиле Forge: фарфор и тёплый оранжевый LED. Один раз на человека, падает в инвентарь.</string>
     <string name="idcard_ion_done">VL Ion в инвентаре — наденьте его из списка ниже.</string>
+    <string name="idcard_frost_kicker">Новый год 2027</string>
+    <string name="idcard_frost_title">Новогодний подарок: VL Frost</string>
+    <string name="idcard_frost_banner_hint">20 дек — 1 янв · Нажмите, чтобы открыть</string>
+    <string name="idcard_frost_opening">Открываем новогодний подарок…</string>
+    <string name="idcard_frost_claim">Забрать</string>
+    <string name="idcard_frost_desc">Лимитированная зимняя карта: гравировка снежинки, звёздные искры и северное сияние. Доступна с 20 декабря по 1 января.</string>
+    <string name="idcard_frost_done">VL Frost в инвентаре — наденьте её из списка ниже.</string>
 
     <!-- Additional ID Skin Anti-Farm Error Strings -->
     <string name="idskin_err_trust_age">Обмен откроется через %1$s: аккаунту нужно 30 дней.</string>

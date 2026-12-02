@@ -69,6 +69,9 @@ data class AppFlags(
     /** Заработок Bits за шаги: карточка во «Сигнале» и сэмплирование счётчика. */
     val stepActivities: Boolean get() = isEnabled(STEP_ACTIVITIES)
 
+    /** Новогодняя тема оформления (снег, северное сияние, зимний Линк и Shake-to-Snowglobe). */
+    val winterTheme: Boolean get() = isEnabled(WINTER_THEME)
+
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
         if (canonical(key) == AEGIS_DEBUG) AEGIS_DEBUG_ALIASES.any { serverClaims[it] == true }
@@ -116,6 +119,7 @@ data class AppFlags(
         const val PROFILE_NAVBAR = "enable_profile_navbar"
         const val SIGNAL_TAB = "enable_signal_tab"
         const val STEP_ACTIVITIES = "enable_step_activities"
+        const val WINTER_THEME = "winter_theme_enabled"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
@@ -130,6 +134,7 @@ data class AppFlags(
             PROFILE_NAVBAR,
             SIGNAL_TAB,
             STEP_ACTIVITIES,
+            WINTER_THEME,
             AEGIS_DEBUG,
         )
 

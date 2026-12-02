@@ -95,6 +95,7 @@ fun ChatListScreen(
     var showFabMenu by remember { mutableStateOf(false) }
     BackHandler(enabled = showFabMenu) { showFabMenu = false }
     var showIonReveal by remember { mutableStateOf(false) }
+    var showFrostReveal by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val isScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -271,6 +272,10 @@ fun ChatListScreen(
                                 onOpenReveal = { showIonReveal = true }
                             )
                         }
+                        org.visorlink.app.ui.idcard.FrostGiftBanner(
+                            uid = viewModel.currentUid,
+                            onOpenReveal = { showFrostReveal = true }
+                        )
                         if (currentUser?.isPro == true && (folders.isNotEmpty() || activeFolderId != null)) {
                             org.visorlink.app.ui.components.chatlist.FolderTabs(
                                 folders = folders,
@@ -393,6 +398,12 @@ fun ChatListScreen(
                                     onOpenReveal = { showIonReveal = true }
                                 )
                             }
+                        }
+                        item(key = "frost_gift_banner") {
+                            org.visorlink.app.ui.idcard.FrostGiftBanner(
+                                uid = viewModel.currentUid,
+                                onOpenReveal = { showFrostReveal = true }
+                            )
                         }
                         if (currentUser?.isPro == true && (folders.isNotEmpty() || activeFolderId != null)) {
                             item(key = "chat_folder_tabs") {
@@ -523,6 +534,12 @@ fun ChatListScreen(
         org.visorlink.app.ui.idcard.IonGiftReveal(
             uid = viewModel.currentUid,
             onDismiss = { showIonReveal = false }
+        )
+    }
+    if (showFrostReveal) {
+        org.visorlink.app.ui.idcard.FrostGiftReveal(
+            uid = viewModel.currentUid,
+            onDismiss = { showFrostReveal = false }
         )
     }
 }

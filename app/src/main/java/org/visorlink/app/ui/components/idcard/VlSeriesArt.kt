@@ -157,6 +157,17 @@ internal fun vlPalette(pattern: IdPattern): CardPalette {
             band = Color(0xFFE2B65A), bandInk = Color(0xFF0B0A09), neon = Color(0xFFE2B65A), neon2 = Color(0xFFF5E6C4), stamp = Color(0xFFE2B65A),
             edge = rgba(226, 182, 90, 0.36f), photoBg = Color(0xFF1C1913), core = Color(0xFFD9C9A6)
         )
+        IdPattern.VL_FROST -> CardPalette(
+            tone = CardTone.DARK,
+            base = listOf(
+                BaseLayer.Radial(0.75f, 0.75f, 0.84f, 0.18f, listOf(0f to rgba(107, 230, 255, 0.2f), 0.58f to Color.Transparent)),
+                BaseLayer.Radial(0.65f, 0.65f, 0.16f, 1.02f, listOf(0f to rgba(255, 209, 102, 0.14f), 0.56f to Color.Transparent)),
+                BaseLayer.Linear(150f, listOf(0f to Color(0xFF132234), 0.58f to Color(0xFF09111B), 1f to Color(0xFF0E1B2B)))
+            ),
+            ink = Color(0xFFEEF7FF), muted = Color(0xFF8CA8C0), line = rgba(107, 230, 255, 0.26f), line2 = rgba(255, 209, 102, 0.26f),
+            band = Color(0xFF6BE6FF), bandInk = Color(0xFF06141F), neon = Color(0xFF6BE6FF), neon2 = Color(0xFFFFD166), stamp = Color(0xFFFFD166),
+            edge = rgba(170, 236, 255, 0.42f), photoBg = Color(0xFF152536), core = Color(0xFFD5ECFA)
+        )
         else -> pal( // VL_ION
             tone = CardTone.LIGHT,
             base = listOf(
@@ -193,6 +204,7 @@ internal fun vlVariant(seed: Long): VlVariant {
 internal fun vlLedColor(pattern: IdPattern, variant: VlVariant): Color = when (pattern) {
     IdPattern.VL_PRO_AURUM -> Color(0xFFFFB23D)
     IdPattern.VL_PRO_NOIR -> Color(0xFFE2B65A)
+    IdPattern.VL_FROST -> Color(0xFF6BE6FF)
     else -> variant.led ?: vlNativeLed(pattern)
 }
 
@@ -200,6 +212,7 @@ private fun vlNativeLed(pattern: IdPattern): Color = when (pattern) {
     IdPattern.VL_ION -> Color(0xFFFF5A1F)
     IdPattern.VL_PULSE -> Color(0xFFFF3D9A)
     IdPattern.VL_LUMEN -> Color(0xFFFFB23D)
+    IdPattern.VL_FROST -> Color(0xFF6BE6FF)
     else -> Color(0xFF3DF2FF)
 }
 
@@ -482,6 +495,31 @@ internal fun DrawScope.drawVlBackdrop(pattern: IdPattern, rot: Float) {
             drawVlGlow(Offset(w * 0.5f, 0f), w * 1.2f, h * 0.9f, rgba(255, 255, 255, 0.05f), 0.6f)
             drawVlInsetBand(emPx * 0.66f, rgba(226, 182, 90, 0.4f))
         }
+        IdPattern.VL_FROST -> {
+            // Новогодняя VL Frost: верхнее морозное свечение, тонкие рамки и гравировка 6-лучевого кристалла
+            val emPx = w / EM_W_ART
+            drawVlGlow(Offset(w * 0.5f, 0f), w * 0.95f, h * 0.85f, rgba(165, 232, 255, 0.1f), 0.58f)
+            drawVlInsetBand(emPx * 0.82f, rgba(255, 209, 102, 0.22f))
+            drawVlInsetBand(emPx * 0.61f, rgba(107, 230, 255, 0.28f))
+            val cx = 708f
+            val cy = 316f
+            val flake = buildSnowflakePath(cx, cy, 215f)
+            scale(w / ART_W, h / ART_H, pivot = Offset.Zero) {
+                rotate(rot, pivot = Offset(cx, cy)) {
+                    drawPath(flake, rgba(107, 230, 255, 0.26f), style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    translate(1.2f, 1.4f) {
+                        drawPath(flake, rgba(235, 250, 255, 0.42f), style = Stroke(1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+                val starColor = rgba(255, 217, 128, 0.58f)
+                listOf(
+                    Triple(112f, 116f, 2.6f), Triple(386f, 94f, 2.1f), Triple(510f, 158f, 2.8f),
+                    Triple(448f, 456f, 2.2f), Triple(602f, 482f, 2.6f), Triple(798f, 126f, 2.4f),
+                ).forEach { (sx, sy, sr) ->
+                    drawCircle(starColor, radius = sr, center = Offset(sx, sy))
+                }
+            }
+        }
         else -> {
             drawVlGlow(Offset(w * 0.5f, h * 0.5f), w * 0.7f, h * 0.6f, rgba(255, 255, 255, 0.03f), 0.7f)
         }
@@ -676,6 +714,29 @@ internal fun DrawScope.drawVlFx(pattern: IdPattern, tilt: CardTiltState, rot: Fl
                 )
             }
         }
+        IdPattern.VL_FROST -> {
+            // Ледяное и тёплое золотое свечение уходит против наклона + северное сияние по верхней кромке
+            val a = 0.36f + 0.55f * mag
+            translate(-fx * 0.07f * w * 1.2f, fy * 0.05f * h * 1.2f) {
+                drawVlGlow(Offset(w * 0.74f, h * 0.58f), 0.44f * w, 0.40f * h, rgba(107, 230, 255, 0.38f * a), 0.68f)
+                drawVlGlow(Offset(w * 0.24f, h * 0.84f), 0.32f * w, 0.28f * h, rgba(255, 209, 102, 0.30f * a), 0.7f)
+            }
+            val edge = (mag * 1.7f - 0.18f).coerceIn(0f, 1f)
+            if (edge > 0f) {
+                drawRect(
+                    Brush.verticalGradient(listOf(rgba(107, 230, 255, 0.45f * edge), Color.Transparent), startY = 0f, endY = emPx * 0.72f),
+                    topLeft = Offset(0f, 0f), size = Size(w, (emPx * 0.68f).coerceAtMost(h)),
+                )
+                drawRect(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent, 0.26f to rgba(107, 230, 255, edge),
+                        0.52f to rgba(255, 209, 102, edge), 0.76f to rgba(165, 180, 252, edge),
+                        1f to Color.Transparent,
+                    ),
+                    topLeft = Offset(0f, 0f), size = Size(w, emPx * 0.16f),
+                )
+            }
+        }
         IdPattern.VL_PULSE -> {
             val box = Size(w * 2.2f, h * 2.2f)
             val origin = Offset(-w * 0.6f - fx * 0.16f * box.width, -h * 0.6f - fy * 0.13f * box.height)
@@ -857,9 +918,41 @@ internal fun vlHoloMask(pattern: IdPattern): Path = when (pattern) {
         // Diamond
         moveTo(50f, 2f); lineTo(98f, 50f); lineTo(50f, 98f); lineTo(2f, 50f); close()
     }
+    IdPattern.VL_FROST -> Path().apply {
+        // 6-угольный кристалл льда
+        moveTo(50f, 2f); lineTo(93f, 26f); lineTo(93f, 74f); lineTo(50f, 98f); lineTo(7f, 74f); lineTo(7f, 26f); close()
+    }
     else -> Path().apply { // VL_ION, VL_LUMEN
         addOval(Rect(2f, 2f, 98f, 98f))
     }
+}
+
+/** Кристалл 6-лучевой снежинки с двойными ветвями и внутренним гексагоном (веб: vlStyle.snowflakePath). */
+private fun buildSnowflakePath(cx: Float, cy: Float, radius: Float): Path = Path().apply {
+    val tau = PI.toFloat() * 2f
+    val hexR = radius * 0.28f
+    for (i in 0 until 6) {
+        val a = (i.toFloat() / 6f) * tau - (PI.toFloat() / 2f)
+        moveTo(cx, cy)
+        lineTo(cx + radius * cos(a), cy + radius * sin(a))
+        for ((frac, lenFrac) in listOf(0.48f to 0.26f, 0.74f to 0.18f)) {
+            val bx = cx + radius * frac * cos(a)
+            val by = cy + radius * frac * sin(a)
+            val bl = radius * lenFrac
+            for (sgn in listOf(-1f, 1f)) {
+                val ba = a + sgn * 0.92f
+                moveTo(bx, by)
+                lineTo(bx + bl * cos(ba), by + bl * sin(ba))
+            }
+        }
+    }
+    for (i in 0 until 6) {
+        val a = (i.toFloat() / 6f) * tau - (PI.toFloat() / 2f)
+        val hx = cx + hexR * cos(a)
+        val hy = cy + hexR * sin(a)
+        if (i == 0) moveTo(hx, hy) else lineTo(hx, hy)
+    }
+    close()
 }
 
 internal fun vlEmblem(pattern: IdPattern): Path = when (pattern) {
@@ -869,6 +962,7 @@ internal fun vlEmblem(pattern: IdPattern): Path = when (pattern) {
     IdPattern.VL_BUDDY -> svgPath("M24 46H34M66 46H76M38 64Q50 74 62 64")
     IdPattern.VL_PRO_AURUM -> svgPath("M22 66L18 34L36 50L50 26L64 50L82 34L78 66ZM22 76H78M50 40V44")
     IdPattern.VL_PRO_NOIR -> svgPath("M50 14L86 50L50 86L14 50ZM50 30L70 50L50 70L30 50ZM50 42V58M42 50H58")
+    IdPattern.VL_FROST -> buildSnowflakePath(50f, 50f, 34f)
     IdPattern.VL_LUMEN -> Path().apply {
         addOval(Rect(Offset(50f, 50f), 14f))
         for (i in 0 until 12) {
@@ -932,6 +1026,14 @@ internal fun vlHoloStyle(pattern: IdPattern): VlHoloStyle = when (pattern) {
         base = listOf(0f to Color(0xFF3A2A12), 1f to Color(0xFF120D08)),
         rainbow = listOf(0f to Color(0xFFFFB23D), 0.05f to Color(0xFFFFE9A8), 0.10f to Color(0xFFFF4F6B), 0.16f to Color(0xFFFFB23D)),
         rainbowAlpha = 0.8f, light = rgba(255, 244, 214, 0.95f), darkAlpha = 0.5f
+    )
+    IdPattern.VL_FROST -> VlHoloStyle(
+        base = listOf(0f to Color(0xFF1F3952), 0.52f to Color(0xFF09131F), 1f to Color(0xFF18324A)),
+        rainbow = listOf(
+            0f to Color(0xFF6BE6FF), 0.045f to Color(0xFFFFFFFF), 0.09f to Color(0xFFFFD166),
+            0.135f to Color(0xFFA5B4FC), 0.18f to Color(0xFF6BE6FF)
+        ),
+        rainbowAlpha = 0.84f, light = rgba(235, 250, 255, 0.96f), darkAlpha = 0.62f
     )
     else -> VlHoloStyle( // VL_ION
         base = listOf(0f to Color(0xFFFFF6EE), 0.45f to Color(0xFFE9DCCF), 0.6f to Color(0xFFFFFFFF), 1f to Color(0xFFD8CBBD)),

@@ -978,7 +978,7 @@ private fun BoxScope.FrontContent(
 
     val lensColor = if (vl) {
         val pat = card.pattern!!
-        if (pat.isPro) pal.neon else vlVariant(traits.seed).led ?: pal.neon
+        if (pat.isPro || pat == IdPattern.VL_FROST) pal.neon else vlVariant(traits.seed).led ?: pal.neon
     } else null
     Photo(mode, person, name, pal, em, traits.tilt.toFloat(), p, lens = lensColor)
 
@@ -990,7 +990,11 @@ private fun BoxScope.FrontContent(
     if (vl) {
         val pat = card.pattern!!
         val username = person.username ?: "user"
-        val text = if (pat.isPro) "VISORLINK PRO * $username * ${card.serial}" else "${card.serial} * VISORLINK * $username"
+        val text = when {
+            pat == IdPattern.VL_FROST -> "HAPPY NEW YEAR * 2027 * $username * ${card.serial}"
+            pat.isPro -> "VISORLINK PRO * $username * ${card.serial}"
+            else -> "${card.serial} * VISORLINK * $username"
+        }
         val variant = vlVariant(traits.seed)
         val led = vlLedColor(pat, variant)
         val yPos = if (mode == IdMode.STANDARD) 13.0f else if (mode == IdMode.PROTOGEN) 16.2f else 14.7f
