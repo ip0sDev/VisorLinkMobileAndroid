@@ -24,6 +24,8 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     private val KEY_MUSIC_ENABLED = "music_enabled"
     private val KEY_ONBOARDING_VER = "onboarding_version"
     private val KEY_DEBUG_SHOW_IDS = "debug_show_ids"
+    private val KEY_WINTER_THEME_USER = "winter_theme_user_enabled"
+    private val KEY_WINTER_POPUP_SEEN = "winter_theme_popup_seen_v3_2027"
     private val CURRENT_ONBOARDING_VERSION = 1
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -65,6 +67,12 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     private val _showDebugIds = MutableStateFlow(prefs.getBoolean(KEY_DEBUG_SHOW_IDS, false))
     val showDebugIds: StateFlow<Boolean> = _showDebugIds.asStateFlow()
 
+    private val _winterThemeEnabled = MutableStateFlow(prefs.getBoolean(KEY_WINTER_THEME_USER, true))
+    val winterThemeEnabled: StateFlow<Boolean> = _winterThemeEnabled.asStateFlow()
+
+    private val _winterPopupSeen = MutableStateFlow(prefs.getBoolean(KEY_WINTER_POPUP_SEEN, false))
+    val winterPopupSeen: StateFlow<Boolean> = _winterPopupSeen.asStateFlow()
+
     init {
         prefs.registerOnSharedPreferenceChangeListener(this)
         LocaleHelper.applyLanguage(_language.value)
@@ -86,6 +94,8 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
             KEY_MUSIC_ENABLED -> _musicEnabled.value = sharedPreferences.getBoolean(KEY_MUSIC_ENABLED, true)
             KEY_ONBOARDING_VER -> _showOnboarding.value = sharedPreferences.getInt(KEY_ONBOARDING_VER, 0) < CURRENT_ONBOARDING_VERSION
             KEY_DEBUG_SHOW_IDS -> _showDebugIds.value = sharedPreferences.getBoolean(KEY_DEBUG_SHOW_IDS, false)
+            KEY_WINTER_THEME_USER -> _winterThemeEnabled.value = sharedPreferences.getBoolean(KEY_WINTER_THEME_USER, true)
+            KEY_WINTER_POPUP_SEEN -> _winterPopupSeen.value = sharedPreferences.getBoolean(KEY_WINTER_POPUP_SEEN, false)
             KEY_LANGUAGE -> {
                 val langStr = sharedPreferences.getString(KEY_LANGUAGE, null)
                 if (langStr != null) _language.value = AppLanguage.fromCode(langStr)
@@ -104,6 +114,14 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     fun setShowDebugIds(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DEBUG_SHOW_IDS, enabled).apply()
         _showDebugIds.value = enabled
+    }
+    fun setWinterThemeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WINTER_THEME_USER, enabled).apply()
+        _winterThemeEnabled.value = enabled
+    }
+    fun markWinterPopupSeen() {
+        prefs.edit().putBoolean(KEY_WINTER_POPUP_SEEN, true).apply()
+        _winterPopupSeen.value = true
     }
     fun completeOnboarding() = prefs.edit().putInt(KEY_ONBOARDING_VER, CURRENT_ONBOARDING_VERSION).apply()
     fun setLanguage(language: AppLanguage) {

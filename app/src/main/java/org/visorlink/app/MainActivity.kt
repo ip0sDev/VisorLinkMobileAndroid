@@ -106,6 +106,13 @@ class MainActivity : AppCompatActivity() {
             val themeMode   by themeViewModel.themeMode.collectAsState()
             val colorPreset by themeViewModel.colorPreset.collectAsState()
             val showDebugIds by themeViewModel.showDebugIds.collectAsState()
+            val userWinterEnabled by themeViewModel.winterThemeEnabled.collectAsState()
+            val winterPopupSeen by themeViewModel.winterPopupSeen.collectAsState()
+
+            val flagsRepository: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
+            val appFlags by flagsRepository.flags.collectAsState()
+            // Новогодняя тема активна только пока включён серверный флаг И юзер не выключил её в настройках
+            val winterActive = appFlags.winterTheme && userWinterEnabled
 
             // Тема по режиму ID-карты (веб: ModeThemeSync): после входа её решает режим
             // (Biolume / Forge v2), а не выбор в настройках
@@ -151,13 +158,20 @@ class MainActivity : AppCompatActivity() {
                     appTheme = modeTheme.toAppTheme(),
                     // Forge теперь есть и светлая (Clean Room): особый режим больше не держит тёмную тему принудительно
                     themeMode = themeMode,
-                    colorPreset = colorPreset,
+                    colorPreset = if (winterActive) org.visorlink.app.data.model.ColorPreset.DEFAULT else colorPreset,
                     modeDriven = true,
-                    // Цвет профиля PRO — акцент всего интерфейса (Biolume и Forge v2)
-                    proAccent = effectiveProAccent,
+                    // При включённой новогодней теме игнорируем пользовательский PRO-акцент — рисуем зимнюю палитру
+                    proAccent = if (winterActive) null else effectiveProAccent,
+                    winterTheme = winterActive,
                 )
             } else {
-                org.visorlink.app.ui.theme.ViewerTheme(appTheme, themeMode, colorPreset, proAccent = effectiveProAccent)
+                org.visorlink.app.ui.theme.ViewerTheme(
+                    appTheme = appTheme,
+                    themeMode = themeMode,
+                    colorPreset = if (winterActive) org.visorlink.app.data.model.ColorPreset.DEFAULT else colorPreset,
+                    proAccent = if (winterActive) null else effectiveProAccent,
+                    winterTheme = winterActive,
+                )
             }
 
             LaunchedEffect(Unit) {
@@ -171,10 +185,10 @@ class MainActivity : AppCompatActivity() {
                 org.visorlink.app.utils.UpdateManager.onAppForegroundCheck(this@MainActivity)
             }
 
-            // Смена темы целиком (Biolume ↔ Forge, светлая ↔ тёмная) — растворением снимка
+            // Смена темы целиком (Biolume ↔ Forge, светлая ↔ тёмная, новогодняя ↔ обычная) — растворением снимка
             org.visorlink.app.ui.theme.ThemeCrossfade(
                 value = viewerTheme,
-                key = { Triple(it.appTheme, it.themeMode, it.proAccent) },
+                key = { listOf(it.appTheme, it.themeMode, it.proAccent, it.winterTheme) },
             ) { shownTheme ->
             VisorLinkTheme(
                 appTheme = shownTheme.appTheme,
@@ -183,6 +197,7 @@ class MainActivity : AppCompatActivity() {
                 showDebugIds = showDebugIds,
                 animateColors = idModeState.enabled,
                 proAccent = shownTheme.proAccent,
+                winterTheme = shownTheme.winterTheme,
             ) {
               androidx.compose.runtime.CompositionLocalProvider(
                   org.visorlink.app.ui.theme.LocalViewerTheme provides shownTheme,
@@ -213,6 +228,8 @@ class MainActivity : AppCompatActivity() {
                                         .fillMaxWidth()
                                         .consumeWindowInsets(WindowInsets.statusBars)
                                 ) {
+                                    // Голографический / северного сияния фон под интерфейсом (как на вебе)
+                                    org.visorlink.app.ui.components.WinterHolographicBackdrop(enabled = shownTheme.winterTheme)
                                     VisorLinkNavGraph(
                                         authViewModel = authViewModel,
                                         themeViewModel = themeViewModel,
@@ -250,9 +267,20 @@ class MainActivity : AppCompatActivity() {
                                     org.visorlink.app.ui.idcard.IdCardGate()
                                     FlagsOverlay()
                                     // force_update_min_version > versionCode — обновление обязательно
-                                    val flagsRepository: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
-                                    val appFlags by flagsRepository.flags.collectAsState()
-                                    org.visorlink.app.ui.components.WinterOverlay(enabled = appFlags.winterTheme)
+                                    org.visorlink.app.ui.components.WinterOverlay(enabled = shownTheme.winterTheme)
+                                    // Приветственный новогодний попап: показывается один раз, пока активен флаг
+                                    if (appFlags.winterTheme && myUid != null && !winterPopupSeen) {
+                                        org.visorlink.app.ui.components.WinterThemePromoDialog(
+                                            onEnable = {
+                                                themeViewModel.setWinterThemeEnabled(true)
+                                                themeViewModel.markWinterPopupSeen()
+                                            },
+                                            onDisable = {
+                                                themeViewModel.setWinterThemeEnabled(false)
+                                                themeViewModel.markWinterPopupSeen()
+                                            },
+                                        )
+                                    }
                                     org.visorlink.app.utils.UpdateManager.UpdateHost(force = appFlags.forceUpdateRequired())
                                 }
                             }

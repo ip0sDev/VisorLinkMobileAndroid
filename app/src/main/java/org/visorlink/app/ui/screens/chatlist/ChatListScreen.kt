@@ -508,6 +508,13 @@ fun ChatListScreen(
                 }
             }
 
+            org.visorlink.app.ui.components.WinterGarland(
+                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = padding.calculateTopPadding())
+            )
+
             // FAB Menu Overlay
             AnimatedVisibility(
                 visible = showFabMenu,

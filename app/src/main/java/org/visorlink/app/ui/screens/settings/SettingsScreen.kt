@@ -112,6 +112,7 @@ fun SettingsScreen(
     val currentLang by themeViewModel.language.collectAsStateWithLifecycle()
     val dynamicInput by themeViewModel.dynamicChatInput.collectAsStateWithLifecycle()
     val showDebugIds by themeViewModel.showDebugIds.collectAsStateWithLifecycle()
+    val winterThemeEnabled by themeViewModel.winterThemeEnabled.collectAsStateWithLifecycle()
 
     val profileFlow = remember(userRepository) { userRepository.currentUserFlow() }
     val profile by profileFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -396,6 +397,39 @@ fun SettingsScreen(
                                 onClick = onOpenSignal
                             )
                         }
+                    }
+                }
+
+                // Новогодняя тема: пользовательский переключатель доступен, пока активен серверный флаг
+                if (flags.winterTheme) {
+                    val isRuWinter = !androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language.equals("en", ignoreCase = true)
+                    VlSettingsSection(
+                        title = if (isRuWinter) "Сезонное оформление" else "Seasonal",
+                        modifier = Modifier.liquidPillCardSlideOut(index = 2),
+                    ) {
+                        VlSettingsItem(
+                            icon = Icons.Rounded.AcUnit,
+                            iconColor = Color(0xFF4FD8F7),
+                            title = if (isRuWinter) "Зимнее оформление" else "Winter Edition",
+                            subtitle = if (isRuWinter) {
+                                "Морозная палитра, северное сияние, снег и музыкальная гирлянда"
+                            } else {
+                                "Frosted palette, northern aurora, snowfall and musical garland"
+                            },
+                            trailing = {
+                                VlSwitch(
+                                    checked = winterThemeEnabled,
+                                    onCheckedChange = { enabled ->
+                                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                                        themeViewModel.setWinterThemeEnabled(enabled)
+                                        if (enabled) {
+                                            org.visorlink.app.ui.components.WinterSoundSynth.playFestiveChord()
+                                            org.visorlink.app.ui.components.WinterFxBus.triggerFireworks(count = 28)
+                                        }
+                                    }
+                                )
+                            }
+                        )
                     }
                 }
 

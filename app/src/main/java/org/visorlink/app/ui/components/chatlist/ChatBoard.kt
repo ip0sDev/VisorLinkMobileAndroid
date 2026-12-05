@@ -164,7 +164,7 @@ fun ChatBoardView(
     flagsRepository: FlagsRepository = koinInject(),
 ) {
     val flags by flagsRepository.flags.collectAsStateWithLifecycle()
-    val winterTheme = flags.winterTheme
+    val winterTheme = org.visorlink.app.ui.theme.LocalWinterThemeActive.current || (flags.winterTheme && org.visorlink.app.ui.theme.LocalViewerTheme.current == null)
     val lang = LocalConfiguration.current.locales[0].language
     val holiday = remember(lang) {
         val cal = Calendar.getInstance()
@@ -189,6 +189,10 @@ fun ChatBoardView(
             onClick = {
                 val clickExpr = if (holiday != null || winterTheme) VlLedExpression.FROST else VlLedExpression.BOOP
                 effectiveFace.flash(clickExpr, durationMs = 1200L)
+                if (winterTheme) {
+                    org.visorlink.app.ui.components.WinterSoundSynth.playBulbChime(2)
+                    org.visorlink.app.ui.components.WinterFxBus.triggerFireworks(count = 16)
+                }
             }
         )
 

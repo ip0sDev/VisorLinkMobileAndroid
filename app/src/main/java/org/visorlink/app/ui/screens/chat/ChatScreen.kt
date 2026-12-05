@@ -666,6 +666,13 @@ fun ChatScreen(
                         }
                     }
 
+                    org.visorlink.app.ui.components.WinterGarland(
+                        enabled = LocalWinterThemeActive.current,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = innerPadding.calculateTopPadding())
+                    )
+
                     val fabTokens = VlTheme.tokens
                     AnimatedVisibility(
                         visible = showScrollDown,

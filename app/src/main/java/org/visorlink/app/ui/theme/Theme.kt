@@ -122,6 +122,67 @@ private fun forgeV2Flavor(theme: AppTheme): ForgeV2.Flavor? = when (theme) {
  * @property proAccent цвет профиля PRO — акцент всего интерфейса ([ProAccent]): в Biolume, пока
  *   на устройстве выбран акцент «По умолчанию», в Forge — заменяет оттенок клавиш ([ForgeV2.Flavor.tintedBy]).
  */
+// ── Новогодняя палитра (порт winter.css: чистый Cryo-Forge и морозный Biolume) ──
+
+internal val WinterIceAccent = Color(0xFF4FD8F7)
+internal val WinterGoldAccent = Color(0xFFFFD166)
+
+internal val WinterDarkColorScheme = darkColorScheme(
+    primary = Color(0xFF4FD8F7),
+    onPrimary = Color(0xFF041E2B),
+    primaryContainer = Color(0xFF123244),
+    onPrimaryContainer = Color(0xFFD4F4FF),
+    secondary = Color(0xFFFFD166),
+    onSecondary = Color(0xFF2B1C00),
+    secondaryContainer = Color(0xFF362B14),
+    onSecondaryContainer = Color(0xFFFFEBB8),
+    tertiary = Color(0xFF5EEAD4),
+    onTertiary = Color(0xFF042F28),
+    tertiaryContainer = Color(0xFF113B35),
+    onTertiaryContainer = Color(0xFFCCFBF1),
+    background = Color(0xFF0A1016),
+    onBackground = Color(0xFFEAF4FC),
+    surface = Color(0xFF101820),
+    onSurface = Color(0xFFE6F1FA),
+    surfaceVariant = Color(0xFF18232E),
+    onSurfaceVariant = Color(0xFF96AFC4),
+    outline = Color(0xFF3A5268),
+    outlineVariant = Color(0xFF213140),
+    surfaceContainerLowest = Color(0xFF070C11),
+    surfaceContainerLow = Color(0xFF141E27),
+    surfaceContainer = Color(0xFF18232E),
+    surfaceContainerHigh = Color(0xFF1F2D3A),
+    surfaceContainerHighest = Color(0xFF273847),
+)
+
+internal val WinterLightColorScheme = lightColorScheme(
+    primary = Color(0xFF0B789E),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD0EEFA),
+    onPrimaryContainer = Color(0xFF002333),
+    secondary = Color(0xFFD97706),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFEF3C7),
+    onSecondaryContainer = Color(0xFF3B1D00),
+    tertiary = Color(0xFF0D9488),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFCCFBF1),
+    onTertiaryContainer = Color(0xFF042F2E),
+    background = Color(0xFFEDF3F8),
+    onBackground = Color(0xFF0F1D2A),
+    surface = Color(0xFFF7FAFD),
+    onSurface = Color(0xFF122130),
+    surfaceVariant = Color(0xFFE4EDF5),
+    onSurfaceVariant = Color(0xFF4A6278),
+    outline = Color(0xFF7B95AC),
+    outlineVariant = Color(0xFFCBD9E6),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFECF2F7),
+    surfaceContainer = Color(0xFFE4EDF5),
+    surfaceContainerHigh = Color(0xFFD8E5F1),
+    surfaceContainerHighest = Color(0xFFCCDCEB),
+)
+
 @Immutable
 data class ViewerTheme(
     val appTheme: AppTheme,
@@ -129,6 +190,7 @@ data class ViewerTheme(
     val colorPreset: ColorPreset,
     val modeDriven: Boolean = false,
     val proAccent: Color? = null,
+    val winterTheme: Boolean = false,
 )
 
 /**
@@ -138,6 +200,7 @@ data class ViewerTheme(
 fun UserProfile.proAccent(): Color? = ProAccent.of(this)
 
 val LocalViewerTheme = staticCompositionLocalOf<ViewerTheme?> { null }
+val LocalWinterThemeActive = compositionLocalOf { false }
 
 // ── User Profile Theme Wrapper ─────────────────────────────────────────────
 
@@ -163,6 +226,12 @@ fun UserProfileTheme(
     content: @Composable () -> Unit
 ) {
     val resolved = ProfileAppearance.resolve(owner = profile, viewer = currentUser)
+    val viewer = LocalViewerTheme.current ?: ViewerTheme(AppTheme.BIOLUME, ThemeMode.SYSTEM, ColorPreset.DEFAULT)
+    // При включённой новогодней теме игнорируем пользовательскую кастомизацию цветов — оставляем праздничную палитру
+    if (viewer.winterTheme) {
+        content()
+        return
+    }
     val appearance = if (applyAccentHex) resolved else resolved.copy(accentHex = null)
     // Цвет профиля владельца с PRO — акцент его профиля и чата (важнее акцента смотрящего),
     // если смотрящий видит чужое оформление
@@ -171,7 +240,6 @@ fun UserProfileTheme(
         ProfileAppearanceTheme(appearance = appearance, proAccent = ownerProAccent, content = content)
         return
     }
-    val viewer = LocalViewerTheme.current ?: ViewerTheme(AppTheme.BIOLUME, ThemeMode.SYSTEM, ColorPreset.DEFAULT)
     CompositionLocalProvider(
         // В гамме владельца — его акцент и стиль, но светлая/тёмная тема остаётся за зрителем
         LocalViewerTheme provides viewer.copy(
@@ -206,6 +274,10 @@ fun ProfileAppearanceTheme(
     val settingsPreset by themeVm.colorPreset.collectAsStateWithLifecycle()
     val showDebugIds by themeVm.showDebugIds.collectAsStateWithLifecycle()
     val viewer = LocalViewerTheme.current ?: ViewerTheme(settingsTheme, settingsMode, settingsPreset)
+    if (viewer.winterTheme) {
+        content()
+        return
+    }
 
     ProfileAppearanceTheme(
         // Тему решает режим ID-карты — выбор темы владельцем не читается (спека §7)
@@ -283,16 +355,18 @@ fun VisorLinkTheme(
      * важнее). Forge: заменяет оттенок клавиш ([ForgeV2.Flavor.tintedBy]), оставляя поверхности и LED.
      */
     proAccent: Color? = null,
+    /** Новогодняя тема активна — игнорирует пользовательские цвета кастомизации и рисует зимнюю палитру. */
+    winterTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val seed = accentOverride ?: colorPreset.seedColor
-    val effectiveForgeAccent = proAccent ?: seed
+    val seed = if (winterTheme) null else (accentOverride ?: colorPreset.seedColor)
+    val effectiveForgeAccent = if (winterTheme) WinterIceAccent else (proAccent ?: seed)
     val forgeV2 = remember(appTheme, effectiveForgeAccent) {
         forgeV2Flavor(appTheme)?.let { f -> if (effectiveForgeAccent != null) f.tintedBy(effectiveForgeAccent) else f }
     }
-    // Biolume: явно выбранный пресет (или акцент чата / профиля) важнее цвета профиля
-    val biolumePro = appTheme == AppTheme.BIOLUME && proAccent != null && accentOverride == null
+    // Biolume: явно выбранный пресет (или акцент чата / профиля) важнее цвета профиля; в новогодней теме не используется
+    val biolumePro = !winterTheme && appTheme == AppTheme.BIOLUME && proAccent != null && accentOverride == null
     // Forge: Clean Room (светлая) и Blackout LED (тёмная)
     val darkTheme = when (themeMode) {
         ThemeMode.DARK   -> true
@@ -312,7 +386,14 @@ fun VisorLinkTheme(
         ) == 0f
     }
 
-    val targetScheme = when (appTheme) {
+    val targetScheme = if (winterTheme) {
+        when (appTheme) {
+            // В Forge (Clean Room светлая и Blackout тёмная) сохраняем родные приборные поверхности,
+            // рельеф клавиш и контраст LED-табло — меняется только крио-акцент через forgeV2.tintedBy(WinterIceAccent)
+            AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> forgeV2ColorScheme(forgeV2!!, darkTheme)
+            else -> if (darkTheme) WinterDarkColorScheme else WinterLightColorScheme
+        }
+    } else when (appTheme) {
         AppTheme.BIOLUME -> {
             val base = if (darkTheme) AbyssColorScheme else TidepoolColorScheme
             if (biolumePro) base.withProAccent(proAccent, darkTheme) else base.withSignalAccent(seed, darkTheme)
@@ -417,7 +498,8 @@ fun VisorLinkTheme(
     CompositionLocalProvider(
         LocalVlTokens provides tokens,
         LocalSignalCounter provides remember { AtomicInteger(0) },
-        LocalShowDebugIds provides showDebugIds
+        LocalShowDebugIds provides showDebugIds,
+        LocalWinterThemeActive provides winterTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
