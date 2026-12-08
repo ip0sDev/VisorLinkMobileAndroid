@@ -905,6 +905,8 @@ class ChatViewModel(
         val sorted = if (isAlreadySorted) deduplicated else sortMessages(deduplicated)
         val result = ArrayList<MessageListItem>(sorted.size + 10)
         var lastDate: LocalDate? = null
+        // Защита от дублирования DateHeader в LazyColumn при нарушении порядка дат
+        val seenDates = HashSet<LocalDate>()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val yesterday = today.minusDays(1)
@@ -915,12 +917,14 @@ class ChatViewModel(
             val epochMilli = (createdAt.seconds * 1000L) + (createdAt.nanoseconds / 1_000_000L)
             val msgDate = Instant.ofEpochMilli(epochMilli).atZone(zone).toLocalDate()
             if (msgDate != lastDate) {
-                val label = when (msgDate) {
-                    today -> "Today"
-                    yesterday -> "Yesterday"
-                    else -> msgDate.format(dateFormatter)
+                if (seenDates.add(msgDate)) {
+                    val label = when (msgDate) {
+                        today -> "Today"
+                        yesterday -> "Yesterday"
+                        else -> msgDate.format(dateFormatter)
+                    }
+                    result.add(MessageListItem.DateHeader(label))
                 }
-                result.add(MessageListItem.DateHeader(label))
                 lastDate = msgDate
             }
             result.add(MessageListItem.MessageItem(message))
