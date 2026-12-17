@@ -109,6 +109,28 @@ fun ChatListScreen(
     val isOnline = syncState != SyncState.WAITING_FOR_NETWORK
 
     val idCardRepo: org.visorlink.app.data.repository.IdCardRepository = org.koin.compose.koinInject()
+    val flagsRepo: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
+    val wrappedRepo: org.visorlink.app.data.repository.WrappedRepository = org.koin.compose.koinInject()
+    val appFlags by flagsRepo.flags.collectAsStateWithLifecycle()
+
+    var wrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
+    var wrappedDismissed by remember(viewModel.currentUid) {
+        mutableStateOf(wrappedRepo.isBannerDismissed(viewModel.currentUid))
+    }
+    var showWrappedOverlay by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel.currentUid, appFlags.wrapped) {
+        if (!appFlags.wrapped || viewModel.currentUid.isBlank()) {
+            wrappedData = null
+            return@LaunchedEffect
+        }
+        wrappedData = try {
+            wrappedRepo.fetchWrapped(viewModel.currentUid)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     var ionGiftAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel.currentUid) {
         try {
@@ -240,6 +262,9 @@ fun ChatListScreen(
                 .vlHazeSource()
         ) {
             VlAmbientGlow()
+            org.visorlink.app.ui.components.WinterHolographicBackdrop(
+                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+            )
 
             LiquidPullRefreshLayout(
                 isRefreshing = isRefreshing,
@@ -276,6 +301,16 @@ fun ChatListScreen(
                             uid = viewModel.currentUid,
                             onOpenReveal = { showFrostReveal = true }
                         )
+                        if (appFlags.wrapped && wrappedData != null && !wrappedDismissed) {
+                            org.visorlink.app.ui.wrapped.WrappedEntryBanner(
+                                year = wrappedData?.year ?: org.visorlink.app.data.model.WRAPPED_YEAR,
+                                onOpen = { showWrappedOverlay = true },
+                                onDismiss = {
+                                    wrappedRepo.dismissBanner(viewModel.currentUid)
+                                    wrappedDismissed = true
+                                },
+                            )
+                        }
                         if (currentUser?.isPro == true && (folders.isNotEmpty() || activeFolderId != null)) {
                             org.visorlink.app.ui.components.chatlist.FolderTabs(
                                 folders = folders,
@@ -404,6 +439,18 @@ fun ChatListScreen(
                                 uid = viewModel.currentUid,
                                 onOpenReveal = { showFrostReveal = true }
                             )
+                        }
+                        if (appFlags.wrapped && wrappedData != null && !wrappedDismissed) {
+                            item(key = "wrapped_entry_banner") {
+                                org.visorlink.app.ui.wrapped.WrappedEntryBanner(
+                                    year = wrappedData?.year ?: org.visorlink.app.data.model.WRAPPED_YEAR,
+                                    onOpen = { showWrappedOverlay = true },
+                                    onDismiss = {
+                                        wrappedRepo.dismissBanner(viewModel.currentUid)
+                                        wrappedDismissed = true
+                                    },
+                                )
+                            }
                         }
                         if (currentUser?.isPro == true && (folders.isNotEmpty() || activeFolderId != null)) {
                             item(key = "chat_folder_tabs") {
@@ -547,6 +594,13 @@ fun ChatListScreen(
         org.visorlink.app.ui.idcard.FrostGiftReveal(
             uid = viewModel.currentUid,
             onDismiss = { showFrostReveal = false }
+        )
+    }
+    if (showWrappedOverlay && wrappedData != null) {
+        org.visorlink.app.ui.wrapped.WrappedOverlay(
+            data = wrappedData!!,
+            uid = viewModel.currentUid,
+            onDismiss = { showWrappedOverlay = false },
         )
     }
 }

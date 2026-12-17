@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ToggleOff
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material3.*
@@ -19,7 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.visorlink.app.data.repository.UserRepository
+import org.visorlink.app.data.repository.WrappedRepository
+import org.visorlink.app.ui.wrapped.WrappedOverlay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,6 +35,12 @@ fun FlagFlipperScreen(
     viewModel: FlagFlipperViewModel = koinViewModel()
 ) {
     val flagsState by viewModel.flags.collectAsStateWithLifecycle()
+    val wrappedRepo: WrappedRepository = koinInject()
+    val userRepo: UserRepository = koinInject()
+    val currentUser by remember { userRepo.currentUserFlow() }.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
+    var testWrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
+    var testWrappedPreview by remember { mutableStateOf(false) }
 
     // Flipper открывает только test_flag с сервера: сняли флаг — экран закрывается
     if (!flagsState.testFlag && !org.visorlink.app.BuildConfig.DEBUG) {
@@ -109,8 +122,52 @@ fun FlagFlipperScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp)
                     )
+
+                    VlSettingsSection(title = "VisorLink Wrapped 2026") {
+                        VlSettingsItem(
+                            icon = Icons.Default.AutoAwesome,
+                            title = stringResource(R.string.wrapped_dev_test_title),
+                            subtitle = stringResource(R.string.wrapped_dev_test_sub),
+                            index = 0,
+                            total = 2,
+                            onClick = {
+                                scope.launch {
+                                    val uid = currentUser?.uid.orEmpty()
+                                    val remote = if (uid.isNotBlank()) {
+                                        try { wrappedRepo.fetchWrapped(uid) } catch (_: Exception) { null }
+                                    } else null
+                                    testWrappedPreview = remote == null
+                                    testWrappedData = remote ?: WrappedRepository.mockData(
+                                        displayName = currentUser?.displayName ?: "Alexey",
+                                        username = currentUser?.username ?: "alexey",
+                                    )
+                                }
+                            },
+                        )
+                        VlSettingsItem(
+                            icon = Icons.Default.RestartAlt,
+                            title = stringResource(R.string.wrapped_dev_reset_banner),
+                            subtitle = stringResource(R.string.wrapped_dev_reset_banner_sub),
+                            index = 1,
+                            total = 2,
+                            onClick = {
+                                val uid = currentUser?.uid.orEmpty()
+                                if (uid.isNotBlank()) wrappedRepo.resetBannerDismiss(uid)
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (testWrappedData != null) {
+        WrappedOverlay(
+            data = testWrappedData!!,
+            uid = currentUser?.uid.orEmpty(),
+            isPreview = testWrappedPreview,
+            forceFrost = true,
+            onDismiss = { testWrappedData = null },
+        )
     }
 }

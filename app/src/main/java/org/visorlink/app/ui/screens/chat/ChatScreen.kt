@@ -389,6 +389,10 @@ fun ChatScreen(
             } else {
                 VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
             }
+            org.visorlink.app.ui.components.WinterHolographicBackdrop(
+                enabled = LocalWinterThemeActive.current,
+                modifier = Modifier.fillMaxSize().vlHazeSource()
+            )
             Scaffold(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurface,

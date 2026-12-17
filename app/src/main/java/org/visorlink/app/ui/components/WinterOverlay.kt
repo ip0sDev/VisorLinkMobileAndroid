@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -212,6 +213,39 @@ fun WinterHolographicBackdrop(
     val tokens = VlTheme.tokens
     val isDark = tokens.isDark
     val reduceMotion = tokens.reduceMotion
+    val context = LocalContext.current
+
+    // Положение фокуса подсветки льда по датчику гравитации/акселерометра (гироскопический параллакс)
+    var focusX by remember { mutableFloatStateOf(0f) }
+    var focusY by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(context, reduceMotion) {
+        if (reduceMotion) return@DisposableEffect onDispose {}
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return@DisposableEffect onDispose {}
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            ?: return@DisposableEffect onDispose {}
+        var smoothX = 0f
+        var smoothY = 0f
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = (event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                // Нейтральный наклон телефона в руке ~45° (gy ≈ 0.55)
+                val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.52f).coerceIn(-1f, 1f)
+                val targetX = (-gx * 1.35f).coerceIn(-1f, 1f)
+                val targetY = (gy * 1.35f).coerceIn(-1f, 1f)
+                smoothX += (targetX - smoothX) * 0.12f
+                smoothY += (targetY - smoothY) * 0.12f
+                focusX = smoothX
+                focusY = smoothY
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager.unregisterListener(listener) }
+    }
 
     val sweep = if (!reduceMotion) {
         val transition = rememberInfiniteTransition(label = "winter_holo_sweep")
@@ -259,8 +293,8 @@ fun WinterHolographicBackdrop(
             center = Offset(w * 0.14f, h * 0.88f),
         )
 
-        // Диагональный голографический шёлк (118°, как фольга VL_FROST, но деликатный)
-        val sheenOffset = (sweep - 0.5f) * w * 0.65f
+        // Диагональный голографический шёлк (118°, смещается при наклоне телефона)
+        val sheenOffset = (sweep - 0.5f) * w * 0.65f + focusX * w * 0.25f
         val holoAlpha = if (isDark) 0.055f else 0.038f
         drawRect(
             brush = Brush.linearGradient(
@@ -277,15 +311,26 @@ fun WinterHolographicBackdrop(
             )
         )
 
-        // Тончайший паттерн снежинок с радиальным затуханием (порт SVG-плитки 120×120 из winter.css)
+        // Тончайший паттерн снежинок и кристаллов льда с фокусом по гироскопу/наклону
         val tile = 116f * density
         val cols = (w / tile).toInt() + 1
         val rows = (h / tile).toInt() + 1
-        val centerX = w * 0.5f
-        val centerY = h * (0.42f + 0.08f * sweep)
-        val maxDist = hypot(w * 0.6f, h * 0.55f).coerceAtLeast(1f)
+        val centerX = w * (0.5f + focusX * 0.36f)
+        val centerY = h * (0.44f + focusY * 0.32f + 0.04f * sweep)
+        val focusRadius = (w * 0.52f).coerceAtLeast(1f)
         val strokeBase = if (isDark) Color(0xFF9EE6FF) else Color(0xFF0B789E)
-        val basePatternAlpha = if (isDark) 0.065f else 0.045f
+        val basePatternAlpha = if (isDark) 0.15f else 0.095f
+
+        // Мягкое пятно ледяного фонарика в точке фокуса
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(ice.copy(alpha = if (isDark) 0.085f else 0.045f), Color.Transparent),
+                center = Offset(centerX, centerY),
+                radius = focusRadius,
+            ),
+            radius = focusRadius,
+            center = Offset(centerX, centerY),
+        )
 
         for (r in 0..rows) {
             for (c in 0..cols) {
@@ -293,8 +338,8 @@ fun WinterHolographicBackdrop(
                 val oy = r * tile
                 val sx = ox + tile * 0.28f
                 val sy = oy + tile * 0.28f
-                val distFrac = (hypot(sx - centerX, sy - centerY) / maxDist).coerceIn(0f, 1f)
-                val mask = 1f - distFrac * 0.78f
+                val distFrac = (hypot(sx - centerX, sy - centerY) / focusRadius).coerceIn(0f, 1f)
+                val mask = (1f - distFrac) * (1f - distFrac) * 0.88f + 0.12f
                 val a = basePatternAlpha * mask
                 if (a > 0.008f) {
                     drawMicroSnowflake(Offset(sx, sy), 9f * density, strokeBase.copy(alpha = a), 0.9f * density)
@@ -334,6 +379,39 @@ fun WinterGarland(
     val tokens = VlTheme.tokens
     val isDark = tokens.isDark
     val reduceMotion = tokens.reduceMotion
+    val context = LocalContext.current
+
+    // Положение фокуса подсветки льда по датчику гравитации/акселерометра (гироскопический параллакс)
+    var focusX by remember { mutableFloatStateOf(0f) }
+    var focusY by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(context, reduceMotion) {
+        if (reduceMotion) return@DisposableEffect onDispose {}
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return@DisposableEffect onDispose {}
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            ?: return@DisposableEffect onDispose {}
+        var smoothX = 0f
+        var smoothY = 0f
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = (event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                // Нейтральный наклон телефона в руке ~45° (gy ≈ 0.55)
+                val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.52f).coerceIn(-1f, 1f)
+                val targetX = (-gx * 1.35f).coerceIn(-1f, 1f)
+                val targetY = (gy * 1.35f).coerceIn(-1f, 1f)
+                smoothX += (targetX - smoothX) * 0.12f
+                smoothY += (targetY - smoothY) * 0.12f
+                focusX = smoothX
+                focusY = smoothY
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager.unregisterListener(listener) }
+    }
     val haptic = rememberHaptic()
     val scope = rememberCoroutineScope()
 
