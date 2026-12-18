@@ -1,19 +1,15 @@
 package org.visorlink.app.ui.wrapped
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,11 +42,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.visorlink.app.R
 import org.visorlink.app.data.model.WRAPPED_YEAR
+import org.visorlink.app.ui.components.liquidJelly
+import org.visorlink.app.ui.components.rememberLiquidJellyState
 import org.visorlink.app.ui.theme.VlTheme
 
 /**
- * Карточка-приглашение VisorLink Wrapped на главном экране списка чатов
- * с голографическим переливом, пружинным откликом и тактильным хаптиком.
+ * Карточка-приглашение VisorLink Wrapped на главном экране списка чатов:
+ * голографический перелив, желейный отклик и точная 28dp кнопка закрытия без M3 IconButton (48dp).
  */
 @Composable
 fun WrappedEntryBanner(
@@ -63,13 +59,9 @@ fun WrappedEntryBanner(
 ) {
     val haptics = rememberWrappedHaptics()
     val reduceMotion = VlTheme.tokens.reduceMotion
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "banner_press",
-    )
+    val cardJelly = rememberLiquidJellyState(softness = 0.12f)
+    val closeJelly = rememberLiquidJellyState(softness = 0.18f)
+
     val inf = rememberInfiniteTransition(label = "banner_shimmer")
     val shimmer by inf.animateFloat(
         initialValue = -0.5f,
@@ -83,17 +75,14 @@ fun WrappedEntryBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
+            .liquidJelly(cardJelly)
             .clip(shape)
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color(0x3038BDF8),
-                        Color(0x3B818CF8),
-                        Color(0x2CF472B6),
+                        Color(0x3238BDF8),
+                        Color(0x3E818CF8),
+                        Color(0x2EF472B6),
                     )
                 )
             )
@@ -101,17 +90,18 @@ fun WrappedEntryBanner(
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
                     listOf(
-                        Color(0x7538BDF8),
-                        Color(0x88818CF8),
-                        Color(0x66F472B6),
+                        Color(0x7A38BDF8),
+                        Color(0x8C818CF8),
+                        Color(0x6AF472B6),
                     )
                 ),
                 shape = shape,
             )
             .clickable(
-                interactionSource = interaction,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
+                    cardJelly.pulse()
                     haptics.performActPop()
                     onOpen()
                 },
@@ -122,7 +112,7 @@ fun WrappedEntryBanner(
                 val x = shimmer * size.width
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), Color.Transparent),
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
                         start = Offset(x - size.width * 0.25f, 0f),
                         end = Offset(x + size.width * 0.25f, size.height),
                     ),
@@ -135,7 +125,7 @@ fun WrappedEntryBanner(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -148,7 +138,7 @@ fun WrappedEntryBanner(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -172,17 +162,24 @@ fun WrappedEntryBanner(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
-            IconButton(
-                onClick = {
-                    haptics.performClick()
-                    onDismiss()
-                },
+            Box(
                 modifier = Modifier
                     .size(28.dp)
+                    .liquidJelly(closeJelly)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f)),
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            closeJelly.pulse()
+                            haptics.performClick()
+                            onDismiss()
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,

@@ -2,6 +2,7 @@ package org.visorlink.app.ui.wrapped
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.runtime.Composable
@@ -24,8 +25,16 @@ class WrappedHaptics(
     private val fallback: HapticHelper,
 ) {
     private val vibrator: Vibrator? by lazy { HapticEngine.vibrator(context) }
+    private var lastMicroAt = 0L
 
     private fun isEnabled(): Boolean = settings?.hapticEnabled?.value != false
+
+    private fun throttleMicro(minGapMs: Long): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMicroAt < minGapMs) return false
+        lastMicroAt = now
+        return true
+    }
 
     /** Нарастающий Riser-пульс перед кульминацией (4 мягких тика по восходящей). */
     fun performRiserBuildUp() {
@@ -163,6 +172,69 @@ class WrappedHaptics(
     fun performClick() = fallback.perform(HapticType.CLICK)
     fun performSuccess() = fallback.perform(HapticType.SUCCESS)
     fun performError() = fallback.perform(HapticType.ERROR)
+
+    /** Тактильный щелчок деления при скраббинге волны 12 месяцев. */
+    fun performScrubDetent(intensity: Float) {
+        if (!isEnabled() || !throttleMicro(35L)) return
+        val v = vibrator ?: return
+        val scale = (0.20f + 0.45f * intensity.coerceIn(0f, 1f)).coerceIn(0.18f, 0.70f)
+        val tickId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+        } else {
+            VibrationEffect.Composition.PRIMITIVE_TICK
+        }
+        val effect = HapticEngine.composition(v, Triple(tickId, scale, 0))
+            ?: VibrationEffect.createOneShot(8L, (50 + (intensity * 75).toInt()).coerceIn(35, 130))
+        HapticEngine.vibrate(v, effect)
+    }
+
+    /** Гранулярная текстура трения инея при стирании замёрзшего стекла. */
+    fun performFrostScratch() {
+        if (!isEnabled() || !throttleMicro(42L)) return
+        val v = vibrator ?: return
+        val effect = HapticEngine.composition(
+            v,
+            Triple(VibrationEffect.Composition.PRIMITIVE_TICK, 0.28f, 0),
+        ) ?: VibrationEffect.createOneShot(6L, 55)
+        HapticEngine.vibrate(v, effect)
+    }
+
+    /** Взрывной раскол ледяного стекла на раскрытии #1. */
+    fun performFrostShatter() {
+        if (!isEnabled()) return
+        val v = vibrator ?: run { fallback.perform(HapticType.THUD); return }
+        val thudId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibrationEffect.Composition.PRIMITIVE_THUD
+        } else {
+            VibrationEffect.Composition.PRIMITIVE_CLICK
+        }
+        val effect = HapticEngine.composition(
+            v,
+            Triple(thudId, 0.90f, 0),
+            Triple(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.65f, 30),
+            Triple(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.80f, 45),
+        ) ?: VibrationEffect.createWaveform(
+            longArrayOf(0, 28, 28, 18, 35, 22),
+            intArrayOf(0, 220, 0, 145, 0, 195),
+            -1,
+        )
+        HapticEngine.vibrate(v, effect)
+    }
+
+    /** Пластиковая «трещотка» каждые 15° при 3D-вращении финальной коллекционной карточки. */
+    fun performCardDetent(speed: Float) {
+        if (!isEnabled() || !throttleMicro(30L)) return
+        val v = vibrator ?: return
+        val scale = (0.22f + 0.45f * speed.coerceIn(0f, 1f)).coerceIn(0.20f, 0.70f)
+        val tickId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+        } else {
+            VibrationEffect.Composition.PRIMITIVE_TICK
+        }
+        val effect = HapticEngine.composition(v, Triple(tickId, scale, 0))
+            ?: VibrationEffect.createOneShot(7L, (45 + (speed * 70).toInt()).coerceIn(30, 120))
+        HapticEngine.vibrate(v, effect)
+    }
 }
 
 @Composable

@@ -1,10 +1,12 @@
 package org.visorlink.app.ui.wrapped
 
 import android.content.Context
+import android.graphics.RuntimeShader
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import org.visorlink.app.data.idcard.IdMode
@@ -37,7 +40,7 @@ import kotlin.random.Random
 
 /**
  * Плавный вектор наклона устройства (x, y в диапазоне [-1..1]) по датчику гравитации/акселерометра.
- * Используется для параллакса Canvas-фона и живого 3D-наклона финального постера.
+ * Питает параллакс AGSL-авроры, ледяные блики и 3D-наклон коллекционного постера.
  */
 @Composable
 fun rememberWrappedDeviceTilt(): State<Offset> {
@@ -61,8 +64,8 @@ fun rememberWrappedDeviceTilt(): State<Offset> {
             override fun onSensorChanged(event: SensorEvent) {
                 val gx = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
                 val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.52f).coerceIn(-1f, 1f)
-                sx += (gx - sx) * 0.10f
-                sy += (gy - sy) * 0.10f
+                sx += (gx - sx) * 0.11f
+                sy += (gy - sy) * 0.11f
                 tilt.value = Offset(sx, sy)
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -73,40 +76,102 @@ fun rememberWrappedDeviceTilt(): State<Offset> {
     return tilt
 }
 
-private data class WrappedPalette(val a: Color, val b: Color)
+internal data class WrappedPalette(val a: Color, val b: Color, val c: Color)
 
-private fun paletteFor(mode: IdMode, step: Int): WrappedPalette {
+internal fun wrappedPaletteFor(mode: IdMode, step: Int): WrappedPalette {
     val list = when (mode) {
         IdMode.PROTOGEN -> listOf(
-            WrappedPalette(Color(0xFF3DF2FF), Color(0xFFFF4FD8)),
-            WrappedPalette(Color(0xFF3DFFB8), Color(0xFF5B9BFF)),
-            WrappedPalette(Color(0xFF3DF2FF), Color(0xFF9B6BFF)),
-            WrappedPalette(Color(0xFFFF3DCB), Color(0xFF3DF2FF)),
-            WrappedPalette(Color(0xFFB6FF3D), Color(0xFF3DF2FF)),
-            WrappedPalette(Color(0xFFA46BFF), Color(0xFF3DF2FF)),
-            WrappedPalette(Color(0xFF3DF2FF), Color(0xFFFFC94D)),
+            WrappedPalette(Color(0xFF3DF2FF), Color(0xFFFF4FD8), Color(0xFF5B6BFF)),
+            WrappedPalette(Color(0xFF28FFB8), Color(0xFF38BDF8), Color(0xFF7C3AED)),
+            WrappedPalette(Color(0xFF3DF2FF), Color(0xFF9B6BFF), Color(0xFF00E5FF)),
+            WrappedPalette(Color(0xFFFF3DCB), Color(0xFF3DF2FF), Color(0xFFA855F7)),
+            WrappedPalette(Color(0xFFB6FF3D), Color(0xFF3DF2FF), Color(0xFFFF7B3D)),
+            WrappedPalette(Color(0xFFA46BFF), Color(0xFF3DF2FF), Color(0xFFFF5BD4)),
+            WrappedPalette(Color(0xFF3DF2FF), Color(0xFFFFC94D), Color(0xFFFF4FD8)),
         )
         IdMode.BEAST -> listOf(
-            WrappedPalette(Color(0xFFFF8A3D), Color(0xFFE8C27A)),
-            WrappedPalette(Color(0xFFFFB03D), Color(0xFFDDA36A)),
-            WrappedPalette(Color(0xFF5FD8BC), Color(0xFFFFB03D)),
-            WrappedPalette(Color(0xFFFF6E52), Color(0xFFFF94BC)),
-            WrappedPalette(Color(0xFFFF8A3D), Color(0xFFF43F5E)),
-            WrappedPalette(Color(0xFFE3C664), Color(0xFFB894FF)),
-            WrappedPalette(Color(0xFFE9C46A), Color(0xFFFF8A3D)),
+            WrappedPalette(Color(0xFFFF8A3D), Color(0xFFE8C27A), Color(0xFF9A3412)),
+            WrappedPalette(Color(0xFFFFB03D), Color(0xFFEA580C), Color(0xFFFDE68A)),
+            WrappedPalette(Color(0xFF5FD8BC), Color(0xFFFFB03D), Color(0xFF0F766E)),
+            WrappedPalette(Color(0xFFFF6E52), Color(0xFFFF94BC), Color(0xFFF59E0B)),
+            WrappedPalette(Color(0xFFFF8A3D), Color(0xFFF43F5E), Color(0xFFFACC15)),
+            WrappedPalette(Color(0xFFE3C664), Color(0xFFB894FF), Color(0xFFFB923C)),
+            WrappedPalette(Color(0xFFE9C46A), Color(0xFFFF8A3D), Color(0xFF38BDF8)),
         )
         IdMode.STANDARD -> listOf(
-            WrappedPalette(Color(0xFF38BDF8), Color(0xFF8B5CF6)),
-            WrappedPalette(Color(0xFF22D3EE), Color(0xFF3B82F6)),
-            WrappedPalette(Color(0xFF2DD4BF), Color(0xFF38BDF8)),
-            WrappedPalette(Color(0xFFF472B6), Color(0xFFC084FC)),
-            WrappedPalette(Color(0xFFFB923C), Color(0xFFF43F5E)),
-            WrappedPalette(Color(0xFF818CF8), Color(0xFF22D3EE)),
-            WrappedPalette(Color(0xFFFACC15), Color(0xFF38BDF8)),
+            WrappedPalette(Color(0xFF38BDF8), Color(0xFF8B5CF6), Color(0xFF0EA5E9)),
+            WrappedPalette(Color(0xFF22D3EE), Color(0xFF3B82F6), Color(0xFF6366F1)),
+            WrappedPalette(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFF0284C7)),
+            WrappedPalette(Color(0xFFF472B6), Color(0xFFC084FC), Color(0xFF38BDF8)),
+            WrappedPalette(Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFFACC15)),
+            WrappedPalette(Color(0xFF818CF8), Color(0xFF22D3EE), Color(0xFFC084FC)),
+            WrappedPalette(Color(0xFFFACC15), Color(0xFF38BDF8), Color(0xFFF472B6)),
         )
     }
     return list[step.coerceIn(0, list.lastIndex)]
 }
+
+/**
+ * GPU-шейдер AGSL (Android 13+): живая жидкая аврора + ледяные каустики +
+ * световая рябь вокруг точки касания пальца + параллакс по гироскопу.
+ */
+private const val AURORA_AGSL = """
+uniform float2 uRes;
+uniform float uTime;
+uniform float2 uTilt;
+uniform float2 uTouch;
+uniform float uTouchEnergy;
+uniform float uPulse;
+uniform float3 uColA;
+uniform float3 uColB;
+uniform float3 uColC;
+uniform float uDarkBase;
+
+half4 main(float2 fragCoord) {
+    float2 uv = fragCoord / max(uRes, float2(1.0));
+    float2 p = uv * 2.0 - 1.0;
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    p.x *= aspect;
+
+    // Параллакс по гироскопу
+    float2 q = p + uTilt * float2(0.18, -0.14);
+
+    // Плавные ленты северного сияния (многослойный domain warping)
+    float t = uTime * 0.45;
+    float w1 = sin(q.x * 2.1 + t + sin(q.y * 1.7 - t * 0.7));
+    float w2 = cos(q.y * 2.4 - t * 0.85 + cos(q.x * 1.9 + t * 0.6));
+    float ribbonA = exp(-abs(q.y + 0.18 + 0.32 * w1) * (2.6 - uPulse * 0.45));
+    float ribbonB = exp(-abs(q.x * 0.65 - q.y * 0.55 + 0.35 * w2) * 2.4);
+
+    // Кристаллические ледяные каустики (тонкая переливающаяся сеть)
+    float c1 = sin(q.x * 7.5 + t * 0.9 + w2 * 1.5);
+    float c2 = cos(q.y * 7.5 - t * 0.7 + w1 * 1.5);
+    float caustic = pow(clamp(0.5 + 0.5 * (c1 * c2), 0.0, 1.0), 4.0) * 0.14;
+
+    // Глубокий ночной фон
+    float3 baseBg = mix(float3(0.015, 0.025, 0.068), float3(0.055, 0.028, 0.018), uDarkBase);
+    float3 col = baseBg;
+    col += uColA * ribbonA * (0.44 + uPulse * 0.14);
+    col += uColB * ribbonB * 0.34;
+    col += uColC * caustic * (0.75 + ribbonA);
+
+    // Интерактивная световая линза и волна ряби вокруг пальца
+    if (uTouchEnergy > 0.005) {
+        float2 tp = (uTouch / max(uRes, float2(1.0))) * 2.0 - 1.0;
+        tp.x *= aspect;
+        float dist = length(p - tp);
+        float glow = exp(-dist * 3.4) * uTouchEnergy * 0.48;
+        float ringR = (1.0 - uTouchEnergy) * 0.95 + 0.06;
+        float ring = exp(-abs(dist - ringR) * 22.0) * uTouchEnergy * 0.55;
+        col += mix(uColA, float3(1.0), 0.45) * (glow + ring);
+    }
+
+    // Лёгкая кинематографичная виньетка по краям
+    float vig = clamp(1.0 - dot(p * float2(0.45, 0.42), p * float2(0.45, 0.42)), 0.32, 1.0);
+    col *= vig;
+    return half4(col, 1.0);
+}
+"""
 
 private class StarDot(var x: Float, var y: Float, var z: Float, var pz: Float)
 private class EmberDot(var x: Float, var y: Float, var vx: Float, var vy: Float, var r: Float)
@@ -121,8 +186,10 @@ private class FireworkSpark(
 )
 
 /**
- * Полноэкранный генеративный 60fps Canvas-фон для 7 сцен Wrapped
- * с гироскопическим параллаксом и ударной световой волной на кульминациях.
+ * Двухслойный генеративный 60/120fps фон VisorLink Wrapped:
+ * 1) GPU AGSL-шейдер (API 33+) с жидкой авророй, ледяными каустиками и интерактивной волной касания
+ *    (с плавным Canvas-фоллбэком на API 30–32).
+ * 2) HDR-усиленные атмосферные частицы и ударная световая волна для каждой из 7 глав.
  */
 @Composable
 fun WrappedBackdropCanvas(
@@ -131,56 +198,60 @@ fun WrappedBackdropCanvas(
     paused: Boolean,
     mode: IdMode,
     tilt: Offset,
+    hdr: WrappedHdrState,
+    touchPoint: Offset,
+    touchEnergy: Float,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
     var frameTick by remember { mutableIntStateOf(0) }
 
+    val agslShader = remember(reduceMotion) {
+        if (!reduceMotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { RuntimeShader(AURORA_AGSL) }.getOrNull()
+        } else {
+            null
+        }
+    }
+
     val stars = remember {
-        List(95) {
+        List(105) {
             val z = Random.nextFloat().coerceAtLeast(0.05f)
             StarDot((Random.nextFloat() - 0.5f) * 2.1f, (Random.nextFloat() - 0.5f) * 2.1f, z, z)
         }
     }
     val embers = remember {
-        List(58) {
+        List(64) {
             EmberDot(
                 Random.nextFloat(),
                 Random.nextFloat(),
                 (Random.nextFloat() - 0.5f) * 0.0005f,
                 -0.00042f - Random.nextFloat() * 0.00085f,
-                1.4f + Random.nextFloat() * 2.4f,
+                1.4f + Random.nextFloat() * 2.6f,
             )
         }
     }
     val sparks = remember { mutableListOf<FireworkSpark>() }
     val stateHolder = remember {
+        val initPal = wrappedPaletteFor(mode, 0)
         object {
             var timeSec = 0f
             var pulse = 0f
             var prevStep = -1
             var prevPhase = -1
             var fwCooldown = 0f
-            var colorA = paletteFor(mode, 0).a
-            var colorB = paletteFor(mode, 0).b
+            var colorA = initPal.a
+            var colorB = initPal.b
+            var colorC = initPal.c
         }
     }
 
-    LaunchedEffect(step, sceneMs) {
+    LaunchedEffect(step) {
         if (stateHolder.prevStep != step) {
             stateHolder.prevStep = step
-            stateHolder.pulse = 1.25f
+            stateHolder.pulse = 1.3f
             stateHolder.prevPhase = -1
         }
-        val phase = when {
-            sceneMs < 1900L -> 0
-            sceneMs < 4200L -> 1
-            else -> 2
-        }
-        if (phase == 1 && stateHolder.prevPhase == 0) {
-            stateHolder.pulse = 1.65f
-        }
-        stateHolder.prevPhase = phase
     }
 
     LaunchedEffect(paused, reduceMotion, step) {
@@ -193,14 +264,24 @@ fun WrappedBackdropCanvas(
                 if (!paused) {
                     stateHolder.timeSec += dtMs * 0.001f
                 }
-                stateHolder.pulse = (stateHolder.pulse - dtMs * 0.0015f).coerceAtLeast(0f)
+                val phase = when {
+                    sceneMs < 1900L -> 0
+                    sceneMs < 4200L -> 1
+                    else -> 2
+                }
+                if (phase == 1 && stateHolder.prevPhase == 0) {
+                    stateHolder.pulse = 1.7f
+                }
+                stateHolder.prevPhase = phase
+                stateHolder.pulse = (stateHolder.pulse - dtMs * 0.0014f).coerceAtLeast(0f)
 
-                val target = paletteFor(mode, step)
-                stateHolder.colorA = lerpColor(stateHolder.colorA, target.a, 0.06f)
-                stateHolder.colorB = lerpColor(stateHolder.colorB, target.b, 0.06f)
+                val target = wrappedPaletteFor(mode, step)
+                stateHolder.colorA = lerpColor(stateHolder.colorA, target.a, 0.065f)
+                stateHolder.colorB = lerpColor(stateHolder.colorB, target.b, 0.065f)
+                stateHolder.colorC = lerpColor(stateHolder.colorC, target.c, 0.065f)
 
                 if (step == 0 && !paused) {
-                    val speed = (0.00055f + (if (sceneMs > 1500L) 0.0012f else 0f) + stateHolder.pulse * 0.0013f) * dtMs
+                    val speed = (0.00055f + (if (sceneMs > 1500L) 0.0013f else 0f) + stateHolder.pulse * 0.0014f) * dtMs
                     for (s in stars) {
                         s.pz = s.z
                         s.z -= speed
@@ -227,14 +308,14 @@ fun WrappedBackdropCanvas(
                 if (step == 6 && sceneMs >= 1800L && !paused) {
                     stateHolder.fwCooldown -= dtMs
                     if (stateHolder.fwCooldown <= 0f) {
-                        stateHolder.fwCooldown = if (sceneMs < 4400L) 480f else 940f
+                        stateHolder.fwCooldown = if (sceneMs < 4400L) 460f else 920f
                         val cx = 0.16f + Random.nextFloat() * 0.68f
-                        val cy = 0.15f + Random.nextFloat() * 0.42f
+                        val cy = 0.14f + Random.nextFloat() * 0.42f
                         val fwPalette = listOf(Color.White, stateHolder.colorA, stateHolder.colorB, Color(0xFFFACC15), Color(0xFFF472B6))
                         val col = fwPalette[Random.nextInt(fwPalette.size)]
-                        for (i in 0 until 30) {
-                            val ang = (i / 30f) * (2f * PI.toFloat()) + (Random.nextFloat() - 0.5f) * 0.2f
-                            val spd = 2.6f + Random.nextFloat() * 5.4f
+                        for (i in 0 until 32) {
+                            val ang = (i / 32f) * (2f * PI.toFloat()) + (Random.nextFloat() - 0.5f) * 0.2f
+                            val spd = 2.6f + Random.nextFloat() * 5.6f
                             sparks.add(FireworkSpark(cx, cy, cos(ang) * spd, sin(ang) * spd, 1f, 2.2f + Random.nextFloat() * 2.4f, col))
                         }
                     }
@@ -268,37 +349,70 @@ fun WrappedBackdropCanvas(
         val p = stateHolder.pulse
         val cA = stateHolder.colorA
         val cB = stateHolder.colorB
-        val px = tilt.x * 48f
-        val py = tilt.y * 36f
+        val cC = stateHolder.colorC
+        val px = tilt.x * 52f
+        val py = tilt.y * 38f
 
-        val cx1 = w * (0.5f + sin(t * 0.35f) * 0.16f) + px
-        val cy1 = h * (0.36f + cos(t * 0.27f) * 0.14f) + py
-        val rad1 = maxOf(w, h) * (0.68f + p * 0.16f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(cA.copy(alpha = 0.38f), cB.copy(alpha = 0.15f), Color.Transparent),
-                center = Offset(cx1, cy1),
+        // ── Слой 1: AGSL-шейдер авроры и каустик (API 33+) или градиентный фоллбэк ──
+        if (agslShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            agslShader.setFloatUniform("uRes", w, h)
+            agslShader.setFloatUniform("uTime", t)
+            agslShader.setFloatUniform("uTilt", tilt.x, tilt.y)
+            agslShader.setFloatUniform("uTouch", touchPoint.x, touchPoint.y)
+            agslShader.setFloatUniform("uTouchEnergy", touchEnergy)
+            agslShader.setFloatUniform("uPulse", p.coerceIn(0f, 1.5f))
+            agslShader.setFloatUniform("uColA", cA.red, cA.green, cA.blue)
+            agslShader.setFloatUniform("uColB", cB.red, cB.green, cB.blue)
+            agslShader.setFloatUniform("uColC", cC.red, cC.green, cC.blue)
+            agslShader.setFloatUniform("uDarkBase", if (mode == IdMode.BEAST) 1f else 0f)
+            drawRect(brush = ShaderBrush(agslShader))
+        } else {
+            val baseCol = if (mode == IdMode.BEAST) Color(0xFF100906) else Color(0xFF040712)
+            drawRect(baseCol)
+            val cx1 = w * (0.5f + sin(t * 0.35f) * 0.16f) + px
+            val cy1 = h * (0.35f + cos(t * 0.27f) * 0.14f) + py
+            val rad1 = maxOf(w, h) * (0.68f + p * 0.16f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(cA.copy(alpha = 0.42f), cB.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(cx1, cy1),
+                    radius = rad1,
+                ),
                 radius = rad1,
-            ),
-            radius = rad1,
-            center = Offset(cx1, cy1),
-        )
-
-        val cx2 = w * (0.48f - cos(t * 0.24f) * 0.22f) - px
-        val cy2 = h * (0.76f + sin(t * 0.3f) * 0.12f) - py
-        val rad2 = maxOf(w, h) * 0.56f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(cB.copy(alpha = 0.30f), Color.Transparent),
-                center = Offset(cx2, cy2),
+                center = Offset(cx1, cy1),
+            )
+            val cx2 = w * (0.48f - cos(t * 0.24f) * 0.22f) - px
+            val cy2 = h * (0.76f + sin(t * 0.3f) * 0.12f) - py
+            val rad2 = maxOf(w, h) * 0.58f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(cB.copy(alpha = 0.34f), cC.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(cx2, cy2),
+                    radius = rad2,
+                ),
                 radius = rad2,
-            ),
-            radius = rad2,
-            center = Offset(cx2, cy2),
-        )
+                center = Offset(cx2, cy2),
+            )
+            if (touchEnergy > 0.01f) {
+                val r = maxOf(w, h) * (0.14f + (1f - touchEnergy) * 0.32f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(cA.hdrBoost(hdr, 1.5f).copy(alpha = 0.35f * touchEnergy), Color.Transparent),
+                        center = touchPoint,
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = touchPoint,
+                )
+            }
+        }
 
+        // ── Слой 2: HDR-усиленные атмосферные частицы по главам ──
         val halfW = w * 0.5f + px * 0.6f
         val halfH = h * 0.5f + py * 0.6f
+        val hdrWhite = Color.White.hdrBoost(hdr, 1.55f)
+        val hdrA = cA.hdrBoost(hdr, 1.48f)
+        val hdrB = cB.hdrBoost(hdr, 1.45f)
 
         when (step) {
             0 -> {
@@ -307,9 +421,9 @@ fun WrappedBackdropCanvas(
                     val sy = halfH + (s.y / s.z) * h * 0.42f
                     val ox = halfW + (s.x / s.pz) * w * 0.42f
                     val oy = halfH + (s.y / s.pz) * h * 0.42f
-                    val alpha = ((1f - s.z) * 1.15f).coerceIn(0f, 0.92f)
+                    val alpha = ((1f - s.z) * 1.15f).coerceIn(0f, 0.94f)
                     drawLine(
-                        color = Color.White.copy(alpha = alpha),
+                        color = hdrWhite.copy(alpha = alpha),
                         start = Offset(ox, oy),
                         end = Offset(sx, sy),
                         strokeWidth = ((1f - s.z) * 3.6f).coerceAtLeast(1.2f),
@@ -320,14 +434,14 @@ fun WrappedBackdropCanvas(
                 for (l in 0 until 4) {
                     val path = Path()
                     val baseY = h * (0.58f + l * 0.065f) + py * 0.3f
-                    val amp = (24f + l * 10f) * density * (1f + p * 0.65f)
+                    val amp = (22f + l * 10f) * density * (1f + p * 0.65f)
                     var x = 0f
                     while (x <= w + 24f) {
                         val y = baseY + sin(x * 0.0055f + t * (1.25f + l * 0.28f) + l) * amp
                         if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
                         x += 24f
                     }
-                    drawPath(path, color = cA.copy(alpha = 0.25f - l * 0.04f), style = Stroke(width = 2.4f * density))
+                    drawPath(path, color = hdrA.copy(alpha = 0.26f - l * 0.045f), style = Stroke(width = 2.4f * density))
                 }
             }
             2 -> {
@@ -342,24 +456,24 @@ fun WrappedBackdropCanvas(
                         val d = hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
                         if (d < 160f * density) {
                             drawLine(
-                                color = cA.copy(alpha = (1f - d / (160f * density)) * 0.26f),
+                                color = hdrA.copy(alpha = (1f - d / (160f * density)) * 0.28f),
                                 start = pts[i],
                                 end = pts[j],
                                 strokeWidth = 1.2f * density,
                             )
                         }
                     }
-                    drawCircle(Color.White.copy(alpha = 0.7f), radius = 2.5f * density, center = pts[i])
+                    drawCircle(hdrWhite.copy(alpha = 0.78f), radius = 2.5f * density, center = pts[i])
                 }
             }
             3 -> {
-                for (i in 0 until 14) {
+                for (i in 0 until 15) {
                     val fx = w * ((i * 0.19f + 0.08f) % 0.92f) + sin(t * 0.9f + i) * 26f + px * 0.4f
                     val fy = h * (1.05f - ((t * 0.09f + i * 0.13f) % 1.15f))
                     val r = (18f + (i % 4) * 10f) * density
                     drawCircle(
                         brush = Brush.radialGradient(
-                            listOf((if (i % 2 == 0) cA else cB).copy(alpha = 0.24f), Color.Transparent),
+                            listOf((if (i % 2 == 0) hdrA else hdrB).copy(alpha = 0.28f), Color.Transparent),
                             center = Offset(fx, fy),
                             radius = r,
                         ),
@@ -369,9 +483,10 @@ fun WrappedBackdropCanvas(
                 }
             }
             4 -> {
+                val emberCol = Color(0xFFFFBE78).hdrBoost(hdr, 1.6f)
                 for (em in embers) {
                     drawCircle(
-                        color = Color(0xFFFFBE78).copy(alpha = 0.56f),
+                        color = emberCol.copy(alpha = 0.65f),
                         radius = em.r * density,
                         center = Offset(em.x * w + px * 0.4f, em.y * h),
                     )
@@ -389,7 +504,7 @@ fun WrappedBackdropCanvas(
                     if (x == 0f) pulsePath.moveTo(x, midY + dy) else pulsePath.lineTo(x, midY + dy)
                     x += 12f
                 }
-                drawPath(pulsePath, color = cA.copy(alpha = 0.38f), style = Stroke(width = 2.5f * density))
+                drawPath(pulsePath, color = hdrA.copy(alpha = 0.44f), style = Stroke(width = 2.6f * density))
             }
             5 -> {
                 val rayCount = 10
@@ -398,7 +513,7 @@ fun WrappedBackdropCanvas(
                     val a = (i / rayCount.toFloat()) * (2f * PI.toFloat()) + t * 0.14f
                     drawLine(
                         brush = Brush.linearGradient(
-                            colors = listOf(cA.copy(alpha = 0.24f), Color.Transparent),
+                            colors = listOf(hdrA.copy(alpha = 0.24f), Color.Transparent),
                             start = Offset(halfW, halfH),
                             end = Offset(halfW + cos(a) * maxR, halfH + sin(a) * maxR),
                         ),
@@ -411,7 +526,7 @@ fun WrappedBackdropCanvas(
             6 -> {
                 for (sp in sparks) {
                     drawCircle(
-                        color = sp.color.copy(alpha = sp.alpha.coerceIn(0f, 1f)),
+                        color = sp.color.hdrBoost(hdr, 1.65f).copy(alpha = sp.alpha.coerceIn(0f, 1f)),
                         radius = sp.r * density,
                         center = Offset(sp.x * w, sp.y * h),
                     )
@@ -419,13 +534,14 @@ fun WrappedBackdropCanvas(
             }
         }
 
+        // Расходящаяся HDR ударная волна на кульминации
         if (p > 0.03f) {
-            val waveR = (1.65f - p) * maxOf(w, h) * 0.55f
+            val waveR = (1.7f - p) * maxOf(w, h) * 0.56f
             drawCircle(
-                color = Color.White.copy(alpha = (p * 0.28f).coerceIn(0f, 0.42f)),
+                color = hdrWhite.copy(alpha = (p * 0.32f).coerceIn(0f, 0.46f)),
                 radius = waveR.coerceAtLeast(12f),
                 center = Offset(halfW, halfH),
-                style = Stroke(width = 3f * density),
+                style = Stroke(width = 3.2f * density),
             )
         }
     }

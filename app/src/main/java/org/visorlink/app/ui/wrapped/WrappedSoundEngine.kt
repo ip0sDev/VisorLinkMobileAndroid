@@ -428,6 +428,118 @@ object WrappedSoundEngine {
         }
     }
 
+    /** Тёплая хрустальная нота при скраббинге волны 12 месяцев (пентатоника + стерео-панорама). */
+    fun playScrubNote(monthIndex: Int, intensity: Float, muted: Boolean) {
+        if (muted) return
+        val scale = doubleArrayOf(
+            261.63, 293.66, 329.63, 392.00, 440.00, 523.25,
+            587.33, 659.25, 783.99, 880.00, 987.77, 1046.50,
+        )
+        val idx = monthIndex.coerceIn(0, scale.lastIndex)
+        val freq = scale[idx]
+        val pan = idx / 11.0
+        val amp = 0.075 + 0.065 * intensity.coerceIn(0f, 1f)
+        launchSfx {
+            val durSec = 0.11
+            val frames = (SAMPLE_RATE * durSec).toInt()
+            val pcm = ShortArray(frames * 2)
+            val gL = 1.0 - pan * 0.55
+            val gR = 0.45 + pan * 0.55
+            for (i in 0 until frames) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val env = (t / 0.006).coerceAtMost(1.0) * exp(-t * 32.0)
+                val tone = (sin(2.0 * PI * freq * t) * 0.75 + sin(2.0 * PI * freq * 2.0 * t) * 0.25) * env * amp
+                pcm[i * 2] = toShortSample(tone * gL)
+                pcm[i * 2 + 1] = toShortSample(tone * gR)
+            }
+            playStaticSfx(pcm, 120L)
+        }
+    }
+
+    /** Короткий хрустальный шорох/треск льда при стирании инея со стекла #1. */
+    fun playIceCrack(progress: Float, muted: Boolean) {
+        if (muted) return
+        val p = progress.coerceIn(0f, 1f)
+        launchSfx {
+            val durSec = 0.06
+            val frames = (SAMPLE_RATE * durSec).toInt()
+            val pcm = ShortArray(frames * 2)
+            val rng = Random((p * 10_000).toInt() + 17)
+            val pingFreq = 1850.0 + p * 950.0
+            var prevL = 0.0
+            var prevR = 0.0
+            for (i in 0 until frames) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val env = (t / 0.003).coerceAtMost(1.0) * exp(-t * 62.0)
+                // High-pass шум для хрустального ощущения льда
+                val nL = rng.nextDouble() * 2.0 - 1.0
+                val nR = rng.nextDouble() * 2.0 - 1.0
+                val hpL = (nL - prevL) * 0.45
+                val hpR = (nR - prevR) * 0.45
+                prevL = nL
+                prevR = nR
+                val ping = sin(2.0 * PI * pingFreq * t) * 0.42
+                pcm[i * 2] = toShortSample((hpL + ping) * env * 0.11)
+                pcm[i * 2 + 1] = toShortSample((hpR + ping) * env * 0.11)
+            }
+            playStaticSfx(pcm, 68L)
+        }
+    }
+
+    /** Искрящийся звон расколовшегося ледяного стекла при открытии #1 собеседника. */
+    fun playIceShatter(muted: Boolean) {
+        if (muted) return
+        launchSfx {
+            val durSec = 0.56
+            val frames = (SAMPLE_RATE * durSec).toInt()
+            val pcm = ShortArray(frames * 2)
+            val rng = Random(2026)
+            var prevL = 0.0
+            var prevR = 0.0
+            for (i in 0 until frames) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val env = (t / 0.006).coerceAtMost(1.0) * exp(-t * 6.8)
+                val nL = rng.nextDouble() * 2.0 - 1.0
+                val nR = rng.nextDouble() * 2.0 - 1.0
+                val hpL = (nL - prevL) * exp(-t * 14.0) * 0.18
+                val hpR = (nR - prevR) * exp(-t * 14.0) * 0.18
+                prevL = nL
+                prevR = nR
+                val c1 = sin(2.0 * PI * 1318.51 * t) * 0.38
+                val c2 = sin(2.0 * PI * 1760.00 * t) * 0.34
+                val c3 = sin(2.0 * PI * 2093.00 * t) * 0.28
+                pcm[i * 2] = toShortSample((hpL + (c1 + c3) * env * 0.18))
+                pcm[i * 2 + 1] = toShortSample((hpR + (c2 + c3) * env * 0.18))
+            }
+            playStaticSfx(pcm, 580L)
+        }
+    }
+
+    /** Игривый пузырьковый колокольчик-диад при нажатии на реакции, стикеры или пламя. */
+    fun playPopChord(seed: Int, muted: Boolean) {
+        if (muted) return
+        val roots = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.00, 987.77)
+        val f1 = roots[abs(seed) % roots.size]
+        val f2 = f1 * 1.5
+        launchSfx {
+            val durSec = 0.15
+            val frames = (SAMPLE_RATE * durSec).toInt()
+            val pcm = ShortArray(frames * 2)
+            var p1 = 0.0
+            var p2 = 0.0
+            for (i in 0 until frames) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val env = (t / 0.008).coerceAtMost(1.0) * exp(-t * 24.0)
+                val pitchUp = 1.0 + 0.06 * exp(-t * 40.0)
+                p1 += 2.0 * PI * f1 * pitchUp / SAMPLE_RATE
+                p2 += 2.0 * PI * f2 * pitchUp / SAMPLE_RATE
+                pcm[i * 2] = toShortSample((sin(p1) * 0.65 + sin(p2) * 0.35) * env * 0.12)
+                pcm[i * 2 + 1] = toShortSample((sin(p1) * 0.35 + sin(p2) * 0.65) * env * 0.12)
+            }
+            playStaticSfx(pcm, 165L)
+        }
+    }
+
     private fun triangle(phase: Double): Double {
         val norm = (phase / (2.0 * PI)) % 1.0
         val p = if (norm < 0.0) norm + 1.0 else norm

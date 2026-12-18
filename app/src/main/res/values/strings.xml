@@ -1727,4 +1727,10 @@
     <string name="wrapped_dev_test_sub">Opens presentation with current ID mode &amp; VL Frost button</string>
     <string name="wrapped_dev_reset_banner">Reset Wrapped banner</string>
     <string name="wrapped_dev_reset_banner_sub">Show the main screen banner again if dismissed</string>
+    <string name="wrapped_hint_scrub_wave">Drag across the monthly wave</string>
+    <string name="wrapped_hint_scratch_ice">Rub the frosted glass to reveal #1</string>
+    <string name="wrapped_hint_tap_reactions">Tap any reaction or sticker</string>
+    <string name="wrapped_hint_tap_flame">Tap the flame to stoke sparks</string>
+    <string name="wrapped_hint_tilt_poster">Spin and tilt your card with a finger</string>
+    <string name="wrapped_hdr_badge">HDR</string>
 </resources>

@@ -1733,4 +1733,10 @@
     <string name="wrapped_dev_test_sub">Открывает презентацию с текущим режимом карты и кнопкой VL Frost</string>
     <string name="wrapped_dev_reset_banner">Сбросить скрытие баннера Wrapped</string>
     <string name="wrapped_dev_reset_banner_sub">Снова показать баннер на главном экране, если его скрыли</string>
+    <string name="wrapped_hint_scrub_wave">Проведите пальцем по волне месяцев</string>
+    <string name="wrapped_hint_scratch_ice">Потрите замёрзшее стекло, чтобы открыть #1</string>
+    <string name="wrapped_hint_tap_reactions">Нажимайте на реакции и стикеры</string>
+    <string name="wrapped_hint_tap_flame">Нажмите на пламя, чтобы высечь искры</string>
+    <string name="wrapped_hint_tilt_poster">Крутите и наклоняйте карточку пальцем</string>
+    <string name="wrapped_hdr_badge">HDR</string>
 </resources>
