@@ -341,9 +341,11 @@ fun InteractiveYearWaveDeck(
                     .pointerInput(safeMonths) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            down.consume()
-                            interactCb.value(true)
+                            var lockedHorizontal = false
+                            var startX = down.position.x
+                            var startY = down.position.y
                             var lastIdx = -1
+                            val slop = viewConfiguration.touchSlop
 
                             fun selectAt(xPx: Float) {
                                 val frac = (xPx / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -357,14 +359,32 @@ fun InteractiveYearWaveDeck(
                                 }
                             }
 
-                            selectAt(down.position.x)
                             try {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    change.consume()
-                                    selectAt(change.position.x)
+                                    if (!change.pressed) {
+                                        if (!lockedHorizontal) {
+                                            selectAt(change.position.x)
+                                        }
+                                        break
+                                    }
+                                    val dx = change.position.x - startX
+                                    val dy = change.position.y - startY
+                                    if (!lockedHorizontal) {
+                                        if (abs(dy) > slop && abs(dy) > abs(dx) * 1.15f) {
+                                            // Вертикальный свайп отдаём родителю (закрытие)
+                                            break
+                                        }
+                                        if (abs(dx) > slop) {
+                                            lockedHorizontal = true
+                                            interactCb.value(true)
+                                        }
+                                    }
+                                    if (lockedHorizontal) {
+                                        change.consume()
+                                        selectAt(change.position.x)
+                                    }
                                 }
                             } finally {
                                 scrubbedMonth = null
@@ -731,8 +751,8 @@ fun InteractiveFrostScratchCard(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 14.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xC8050B18))
-                        .border(1.dp, accent.hdrBoost(hdr, 1.4f).copy(alpha = 0.6f), RoundedCornerShape(99.dp))
+                        .background(Color(0xA6050B18))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Text(

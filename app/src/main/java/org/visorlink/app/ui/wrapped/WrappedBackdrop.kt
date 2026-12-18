@@ -148,12 +148,12 @@ half4 main(float2 fragCoord) {
     float c2 = cos(q.y * 7.5 - t * 0.7 + w1 * 1.5);
     float caustic = pow(clamp(0.5 + 0.5 * (c1 * c2), 0.0, 1.0), 4.0) * 0.14;
 
-    // Глубокий ночной фон
+    // Спокойный глубокий фон и мягкие ленты сияния (не спорят с типографикой и карточками)
     float3 baseBg = mix(float3(0.015, 0.025, 0.068), float3(0.055, 0.028, 0.018), uDarkBase);
     float3 col = baseBg;
-    col += uColA * ribbonA * (0.44 + uPulse * 0.14);
-    col += uColB * ribbonB * 0.34;
-    col += uColC * caustic * (0.75 + ribbonA);
+    col += uColA * ribbonA * (0.28 + uPulse * 0.10);
+    col += uColB * ribbonB * 0.22;
+    col += uColC * caustic * (0.35 + ribbonA * 0.4);
 
     // Интерактивная световая линза и волна ряби вокруг пальца (без ветвления — все uniform активны)
     float te = clamp(uTouchEnergy, 0.0, 1.0);

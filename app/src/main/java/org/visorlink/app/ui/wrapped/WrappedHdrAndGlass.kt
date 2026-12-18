@@ -258,9 +258,9 @@ fun Modifier.wrappedFrostedSurface(
     shape: Shape,
     hdr: WrappedHdrState,
     accent: Color = Color(0xFF7DD3FC),
-    blurRadius: Dp = 22.dp,
-    tintColor: Color = Color(0x6E0A1122),
-    borderAlpha: Float = 0.42f,
+    blurRadius: Dp = 20.dp,
+    tintColor: Color = Color(0x5E090F1E),
+    borderAlpha: Float = 0.22f,
 ): Modifier {
     val blurred = if (blurReady) {
         this
@@ -279,22 +279,22 @@ fun Modifier.wrappedFrostedSurface(
         this.clip(shape)
     }
 
-    val topSpecular = accent.hdrBoost(hdr, 1.38f).copy(alpha = borderAlpha)
-    val midSpecular = Color.White.copy(alpha = borderAlpha * 0.48f)
-    val botShadow = Color.White.copy(alpha = 0.06f)
+    val topSpecular = Color.White.hdrBoost(hdr, 1.18f).copy(alpha = borderAlpha)
+    val midSpecular = accent.copy(alpha = borderAlpha * 0.35f)
+    val botShadow = Color.White.copy(alpha = 0.04f)
 
     return blurred
         .background(
             wrappedLinearGradient(
                 listOf(
-                    accent.copy(alpha = 0.11f),
+                    accent.copy(alpha = 0.06f),
                     tintColor,
-                    Color(0x8A060B17),
+                    Color(0x70060B17),
                 )
             )
         )
         .border(
-            width = 1.dp,
+            width = 0.8.dp,
             brush = wrappedLinearGradient(listOf(topSpecular, midSpecular, botShadow)),
             shape = shape,
         )

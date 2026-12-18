@@ -28,8 +28,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -99,6 +98,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -110,7 +110,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -144,7 +143,6 @@ import org.visorlink.app.ui.components.led.VlLedFace
 import org.visorlink.app.ui.components.led.rememberLedFaceController
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.rememberLiquidJellyState
-import org.visorlink.app.ui.components.rubberBand
 import org.visorlink.app.ui.idcard.FrostGiftReveal
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.MaskModeManager
@@ -155,17 +153,14 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val SLIDE_DURATIONS = longArrayOf(6000L, 11000L, 12200L, 10200L, 10200L, 9400L, 10000L)
+private val SLIDE_DURATIONS = longArrayOf(7500L, 12500L, 13500L, 11500L, 11500L, 10500L, 11500L)
 private const val TOTAL_SLIDES = 7
-private val WATERMARKS = listOf("2026", "PULSE", "#1", "VIBE", "SIGNAL", "STYLE", "2026")
 
 /**
- * Полноэкранная кинематографичная презентация VisorLink Wrapped 2026 для Android:
- * - Аппаратный HDR (COLOR_MODE_HDR + Extended-sRGB) и Wide Color Gamut на поддерживаемых дисплеях.
- * - Матовое стекло на базе Haze (hazeSource/hazeBlur) и GPU AGSL-аврора с реакцией на касания и гироскоп.
- * - Потоковый стерео-саундтрек + композиционная хаптик-хореография.
- * - Тактильные мини-интерактивы (скраббер волны месяцев, стирание инея #1, фонтаны эмодзи/огня, 3D-постер).
- * - Безоверлапная 3-зонная адаптивная вёрстка без Material 3 IconButton.
+ * Полноэкранная презентация VisorLink Wrapped 2026 для Android:
+ * - Единый арбитр жестов (мягкий тап по краям / удержание / свайп влево-вправо) без закрытия свайпом.
+ * - Спокойная кинематографичная палитра, аппаратный HDR и матовое стекло Haze.
+ * - Потоковый стерео-саундтрек, композиционный хаптик и тактильные мини-интерактивы.
  */
 @Composable
 fun WrappedOverlay(
@@ -215,7 +210,7 @@ fun WrappedOverlay(
     var touchPoint by remember { mutableStateOf(Offset.Zero) }
     val touchEnergy = remember { Animatable(0f) }
 
-    val dragOffsetY = remember { Animatable(0f) }
+    var lastNavTapMs by remember { mutableLongStateOf(0L) }
     val lensFlashAlpha = remember { Animatable(0f) }
     val mutedState = rememberUpdatedState(muted)
 
@@ -372,8 +367,6 @@ fun WrappedOverlay(
     val posterGraphicsLayer = rememberGraphicsLayer()
     val archetype = remember(data) { data.resolveArchetype() }
     val palette = remember(activeMode, step) { wrappedPaletteFor(activeMode, step) }
-    val dragY = dragOffsetY.value
-    val dragCornerDp = (dragY / 7f).coerceIn(0f, 30f)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -388,114 +381,89 @@ fun WrappedOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = (1f - (dragY / 680f)).coerceIn(0.25f, 1f)))
-                .offset { IntOffset(0, dragY.roundToInt().coerceAtLeast(0)) }
-                .graphicsLayer {
-                    val s = (1f - (dragY / 2200f)).coerceIn(0.88f, 1f)
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(RoundedCornerShape(dragCornerDp.dp))
-                // Свайп влево/вправо для смены глав и свайп вниз с резиновым сопротивлением для закрытия
+                .background(Color.Black)
+                // Единый арбитр жестов: без закрытия свайпом, спокойные боковые зоны тапа (18%) с защитой от двойного нажатия.
                 .pointerInput(Unit) {
-                    var totalDx = 0f
-                    var totalDy = 0f
-                    var crossedDismiss = false
-                    var pullingDown = false
-                    detectDragGestures(
-                        onDragStart = {
-                            totalDx = 0f
-                            totalDy = 0f
-                            crossedDismiss = false
-                            pullingDown = false
-                        },
-                        onDragCancel = {
-                            holding = false
-                            pullingDown = false
-                            scope.launch {
-                                dragOffsetY.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
-                            }
-                        },
-                        onDragEnd = {
-                            holding = false
-                            if (crossedDismiss) {
-                                onDismiss()
-                            } else {
-                                if (!pullingDown && abs(totalDx) > 105f && abs(totalDx) > abs(totalDy)) {
-                                    if (totalDx < 0) goToSlide(step + 1, fromUser = true)
-                                    else goToSlide(step - 1, fromUser = true)
-                                }
-                                scope.launch {
-                                    dragOffsetY.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
-                                }
-                            }
-                            pullingDown = false
-                        },
-                        onDrag = { change, dragAmount ->
-                            if (change.isConsumed || widgetInteracting) return@detectDragGestures
-                            totalDx += dragAmount.x
-                            totalDy += dragAmount.y
-                            if (pullingDown || (totalDy > 18f && abs(totalDy) > abs(totalDx) * 1.15f)) {
-                                change.consume()
-                                pullingDown = true
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        if (widgetInteracting) return@awaitEachGesture
+
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var mode = 0 // 0=undecided, 1=hold, 2=swipeX
+                        val startPos = down.position
+                        pulseShaderRipple(startPos)
+
+                        val holdJob = scope.launch {
+                            delay(260L)
+                            if (mode == 0 && !widgetInteracting) {
+                                mode = 1
                                 holding = true
-                                val damped = rubberBand(totalDy.coerceAtLeast(0f), softLimit = 180f, maxOverflow = 160f)
-                                scope.launch { dragOffsetY.snapTo(damped) }
-                                val nowCrossed = totalDy > 195f
-                                if (nowCrossed && !crossedDismiss) {
-                                    crossedDismiss = true
-                                    haptics.performThreshold()
-                                } else if (!nowCrossed && crossedDismiss) {
-                                    crossedDismiss = false
-                                }
-                            } else if (abs(totalDx) > 22f && abs(totalDx) > abs(totalDy) * 1.15f) {
-                                change.consume()
+                                haptics.performHoldPause()
                             }
-                        },
-                    )
-                }
-                // Тап по левой/правой трети, ускорение по центру, удержание (>180 мс) для паузы
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = { pos ->
-                            pulseShaderRipple(pos)
-                            val holdJob = scope.launch {
-                                delay(180L)
-                                if (!widgetInteracting) {
-                                    holding = true
-                                    haptics.performHoldPause()
-                                }
-                            }
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                holdJob.cancel()
-                                holding = false
-                            }
-                        },
-                        onTap = { offset ->
-                            if (widgetInteracting) return@detectTapGestures
-                            if (step == TOTAL_SLIDES - 1 && sceneMs >= 3900L) return@detectTapGestures
-                            val w = size.width.toFloat()
-                            when {
-                                offset.x < w * 0.28f -> goToSlide(step - 1, fromUser = true)
-                                offset.x > w * 0.72f -> goToSlide(step + 1, fromUser = true)
-                                else -> {
-                                    val impactMs = if (step == 0) 1500L else 1900L
-                                    if (sceneMs < impactMs) {
-                                        haptics.performClick()
-                                        sceneMs = impactMs
-                                    } else if (step == 0) {
-                                        haptics.performActPop()
-                                        WrappedSoundEngine.playPopChord(step, mutedState.value)
-                                        burstController.launchSparks(offset, listOf(palette.a, palette.b, Color.White), 14)
-                                    } else {
-                                        goToSlide(step + 1, fromUser = true)
+                        }
+
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    holdJob.cancel()
+                                    when (mode) {
+                                        0 -> {
+                                            if (step == TOTAL_SLIDES - 1 && sceneMs >= 3900L) break
+                                            val w = size.width.toFloat()
+                                            val now = android.os.SystemClock.uptimeMillis()
+                                            when {
+                                                startPos.x < w * 0.18f && now - lastNavTapMs > 350L -> {
+                                                    lastNavTapMs = now
+                                                    goToSlide(step - 1, fromUser = true)
+                                                }
+                                                startPos.x > w * 0.82f && now - lastNavTapMs > 350L -> {
+                                                    lastNavTapMs = now
+                                                    goToSlide(step + 1, fromUser = true)
+                                                }
+                                                else -> {
+                                                    // Центр (64%) не скипает слайд — мягкий HDR-отклик и искры
+                                                    haptics.performActPop()
+                                                    burstController.launchSparks(startPos, listOf(palette.a, palette.b, Color.White), 12)
+                                                }
+                                            }
+                                        }
+                                        2 -> {
+                                            if (abs(totalDx) > 100f) {
+                                                if (totalDx < 0) goToSlide(step + 1, fromUser = true)
+                                                else goToSlide(step - 1, fromUser = true)
+                                            }
+                                        }
                                     }
+                                    break
+                                }
+
+                                if (change.isConsumed || widgetInteracting) {
+                                    holdJob.cancel()
+                                    break
+                                }
+
+                                val delta = change.positionChange()
+                                totalDx += delta.x
+                                totalDy += delta.y
+
+                                if (mode == 0 && abs(totalDx) > slop && abs(totalDx) > abs(totalDy) * 1.15f) {
+                                    holdJob.cancel()
+                                    mode = 2
+                                }
+
+                                if (mode == 2) {
+                                    change.consume()
                                 }
                             }
-                        },
-                    )
+                        } finally {
+                            holdJob.cancel()
+                            holding = false
+                        }
+                    }
                 },
         ) {
             // ── СЛОЙ 0 (Haze Source): AGSL-аврора, HDR-частицы, водяной знак и вспышка ──
@@ -515,56 +483,21 @@ fun WrappedOverlay(
                     touchEnergy = touchEnergy.value,
                 )
 
-                // Контрастная виньетка сверху и снизу
+                // Спокойная контрастная виньетка сверху и снизу (без водяного знака и HUD-прицелов)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             wrappedVerticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.50f),
-                                0.22f to Color.Transparent,
+                                0.0f to Color.Black.copy(alpha = 0.44f),
+                                0.24f to Color.Transparent,
                                 0.76f to Color.Transparent,
-                                1.0f to Color.Black.copy(alpha = 0.64f),
+                                1.0f to Color.Black.copy(alpha = 0.56f),
                             )
                         ),
                 )
 
-                // Фоновый гигантский watermark с параллаксом
-                val wm = if (step == 0 || step == 6) data.year.toString() else WATERMARKS[step]
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            translationX = deviceTilt.x * 20f
-                            translationY = deviceTilt.y * 16f
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = wm,
-                        fontSize = 112.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-5).sp,
-                        color = Color.White.copy(alpha = 0.044f),
-                        maxLines = 1,
-                    )
-                }
-
-                // Угловые HUD-прицелы в режиме Protogen
-                if (activeMode == IdMode.PROTOGEN) {
-                    val hdrCyan = Color(0xFF3DF2FF).hdrBoost(hdr, 1.45f)
-                    Canvas(modifier = Modifier.fillMaxSize().systemBarsPadding().padding(10.dp)) {
-                        val corner = 20.dp.toPx()
-                        val stroke = 1.6.dp.toPx()
-                        val c = hdrCyan.copy(alpha = 0.48f)
-                        drawLine(c, Offset(0f, 0f), Offset(corner, 0f), stroke)
-                        drawLine(c, Offset(0f, 0f), Offset(0f, corner), stroke)
-                        drawLine(c, Offset(size.width, size.height), Offset(size.width - corner, size.height), stroke)
-                        drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - corner), stroke)
-                    }
-                }
-
-                // HDR Lens Flash на кульминации
+                // Деликатная HDR-вспышка на кульминации
                 if (lensFlashAlpha.value > 0.005f) {
                     val flashWhite = Color.White.hdrBoost(hdr, 1.8f)
                     Box(
@@ -917,20 +850,9 @@ private fun WrappedTopChrome(
 ) {
     val hdrWhite = Color.White.hdrBoost(hdr, 1.55f)
     Column(modifier = Modifier.fillMaxWidth().alpha(chromeAlpha)) {
-        // Деликатная ручка свайпа вниз
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 8.dp)
-                .width(36.dp)
-                .height(3.5.dp)
-                .clip(RoundedCornerShape(99.dp))
-                .background(Color.White.copy(alpha = 0.42f)),
-        )
-
-        // 7-сегментный HDR прогресс-бар
+        // 7-сегментный прогресс-бар (чистая шапка без лишней ручки и HDR-бейджа)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             val ratio = (sceneMs.toFloat() / slideDuration.toFloat()).coerceIn(0f, 1f)
@@ -991,28 +913,11 @@ private fun WrappedTopChrome(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
                     fontFamily = if (activeMode == IdMode.PROTOGEN) FontFamily.Monospace else FontFamily.Default,
-                    color = Color.White.copy(alpha = 0.94f),
+                    color = Color.White.copy(alpha = 0.88f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (hdr.isHdrActive) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(accent.copy(alpha = 0.22f))
-                            .border(0.8.dp, accent.hdrBoost(hdr, 1.55f).copy(alpha = 0.72f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.wrapped_hdr_badge),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
-                            color = Color.White.hdrBoost(hdr, 1.4f),
-                        )
-                    }
-                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
