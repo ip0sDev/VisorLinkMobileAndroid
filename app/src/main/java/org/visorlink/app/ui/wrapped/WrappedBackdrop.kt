@@ -5,17 +5,15 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -26,10 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import org.visorlink.app.data.idcard.IdMode
 import org.visorlink.app.ui.theme.VlTheme
 import kotlin.math.PI
@@ -42,88 +36,41 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Процедурный синтезатор для VisorLink Wrapped (AudioTrack, без внешних аудиофайлов):
- * тёплые аккорды на переключение слайдов, sub-bass удар на кульминации, арпеджио в финале и буп Линка.
+ * Плавный вектор наклона устройства (x, y в диапазоне [-1..1]) по датчику гравитации/акселерометра.
+ * Используется для параллакса Canvas-фона и живого 3D-наклона финального постера.
  */
-object WrappedSoundEngine {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+@Composable
+fun rememberWrappedDeviceTilt(): State<Offset> {
+    val reduceMotion = VlTheme.tokens.reduceMotion
+    val context = LocalContext.current
+    val tilt = remember { mutableStateOf(Offset.Zero) }
 
-    private val slideChords = arrayOf(
-        doubleArrayOf(130.81, 196.0, 261.63, 329.63),
-        doubleArrayOf(146.83, 220.0, 293.66, 349.23),
-        doubleArrayOf(164.81, 246.94, 329.63, 392.0),
-        doubleArrayOf(174.61, 261.63, 349.23, 440.0),
-        doubleArrayOf(196.0, 293.66, 392.0, 493.88),
-        doubleArrayOf(220.0, 329.63, 440.0, 523.25),
-        doubleArrayOf(261.63, 329.63, 392.0, 523.25),
-    )
-
-    fun playChord(step: Int, muted: Boolean) {
-        if (muted) return
-        val freqs = slideChords[abs(step) % slideChords.size]
-        scope.launch { playSynth(freqs, durationMs = 1100, volume = 0.12f, sweepDown = false) }
-    }
-
-    fun playBoom(muted: Boolean) {
-        if (muted) return
-        scope.launch { playSynth(doubleArrayOf(115.0, 56.0), durationMs = 460, volume = 0.18f, sweepDown = true) }
-    }
-
-    fun playFinale(muted: Boolean) {
-        if (muted) return
-        scope.launch {
-            playSynth(doubleArrayOf(523.25, 659.25, 783.99, 1046.5), durationMs = 950, volume = 0.14f, sweepDown = false)
+    DisposableEffect(context, reduceMotion) {
+        if (reduceMotion) {
+            tilt.value = Offset.Zero
+            return@DisposableEffect onDispose {}
         }
-    }
-
-    fun playLinkBoop(muted: Boolean) {
-        if (muted) return
-        scope.launch { playSynth(doubleArrayOf(680.0, 920.0), durationMs = 160, volume = 0.14f, sweepDown = false) }
-    }
-
-    private fun playSynth(freqs: DoubleArray, durationMs: Int, volume: Float, sweepDown: Boolean) {
-        try {
-            val sampleRate = 22050
-            val count = (sampleRate * durationMs) / 1000
-            val pcm = ShortArray(count)
-            val norm = 1.0 / freqs.size
-            for (i in 0 until count) {
-                val t = i.toDouble() / sampleRate
-                val attack = (i / 220.0).coerceAtMost(1.0)
-                val decay = exp(-t * (if (sweepDown) 6.5 else 3.2))
-                var sample = 0.0
-                for (f in freqs) {
-                    val freq = if (sweepDown) f * (1.0 - 0.35 * (t / (durationMs / 1000.0))) else f
-                    sample += sin(2.0 * PI * freq * t)
-                }
-                pcm[i] = (sample * norm * attack * decay * volume * Short.MAX_VALUE)
-                    .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return@DisposableEffect onDispose {}
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            ?: return@DisposableEffect onDispose {}
+        var sx = 0f
+        var sy = 0f
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.52f).coerceIn(-1f, 1f)
+                sx += (gx - sx) * 0.10f
+                sy += (gy - sy) * 0.10f
+                tilt.value = Offset(sx, sy)
             }
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setBufferSizeInBytes(pcm.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            track.write(pcm, 0, pcm.size)
-            track.play()
-            Thread.sleep(durationMs.toLong() + 50L)
-            track.release()
-        } catch (_: Exception) {
-            // Аудио опционально
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
+        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager.unregisterListener(listener) }
     }
+    return tilt
 }
 
 private data class WrappedPalette(val a: Color, val b: Color)
@@ -175,7 +122,7 @@ private class FireworkSpark(
 
 /**
  * Полноэкранный генеративный 60fps Canvas-фон для 7 сцен Wrapped
- * с гироскопическим/наклонным параллаксом и ударной волной на кульминациях.
+ * с гироскопическим параллаксом и ударной световой волной на кульминациях.
  */
 @Composable
 fun WrappedBackdropCanvas(
@@ -183,53 +130,25 @@ fun WrappedBackdropCanvas(
     sceneMs: Long,
     paused: Boolean,
     mode: IdMode,
+    tilt: Offset,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
-    val context = LocalContext.current
-
-    var tiltX by remember { mutableFloatStateOf(0f) }
-    var tiltY by remember { mutableFloatStateOf(0f) }
     var frameTick by remember { mutableIntStateOf(0) }
 
-    // Гироскоп / датчик гравитации для мягкого параллакса сцены
-    DisposableEffect(context, reduceMotion) {
-        if (reduceMotion) return@DisposableEffect onDispose {}
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            ?: return@DisposableEffect onDispose {}
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
-            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            ?: return@DisposableEffect onDispose {}
-        var sx = 0f
-        var sy = 0f
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val gx = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
-                val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.5f).coerceIn(-1f, 1f)
-                sx += (gx - sx) * 0.1f
-                sy += (gy - sy) * 0.1f
-                tiltX = sx
-                tiltY = sy
-            }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { manager.unregisterListener(listener) }
-    }
-
     val stars = remember {
-        List(90) {
+        List(95) {
             val z = Random.nextFloat().coerceAtLeast(0.05f)
             StarDot((Random.nextFloat() - 0.5f) * 2.1f, (Random.nextFloat() - 0.5f) * 2.1f, z, z)
         }
     }
     val embers = remember {
-        List(56) {
+        List(58) {
             EmberDot(
                 Random.nextFloat(),
                 Random.nextFloat(),
                 (Random.nextFloat() - 0.5f) * 0.0005f,
-                -0.0004f - Random.nextFloat() * 0.0008f,
+                -0.00042f - Random.nextFloat() * 0.00085f,
                 1.4f + Random.nextFloat() * 2.4f,
             )
         }
@@ -259,7 +178,7 @@ fun WrappedBackdropCanvas(
             else -> 2
         }
         if (phase == 1 && stateHolder.prevPhase == 0) {
-            stateHolder.pulse = 1.55f
+            stateHolder.pulse = 1.65f
         }
         stateHolder.prevPhase = phase
     }
@@ -281,7 +200,7 @@ fun WrappedBackdropCanvas(
                 stateHolder.colorB = lerpColor(stateHolder.colorB, target.b, 0.06f)
 
                 if (step == 0 && !paused) {
-                    val speed = (0.00055f + (if (sceneMs > 1500L) 0.0011f else 0f) + stateHolder.pulse * 0.0012f) * dtMs
+                    val speed = (0.00055f + (if (sceneMs > 1500L) 0.0012f else 0f) + stateHolder.pulse * 0.0013f) * dtMs
                     for (s in stars) {
                         s.pz = s.z
                         s.z -= speed
@@ -308,14 +227,14 @@ fun WrappedBackdropCanvas(
                 if (step == 6 && sceneMs >= 1800L && !paused) {
                     stateHolder.fwCooldown -= dtMs
                     if (stateHolder.fwCooldown <= 0f) {
-                        stateHolder.fwCooldown = if (sceneMs < 4400L) 520f else 980f
-                        val cx = 0.18f + Random.nextFloat() * 0.64f
-                        val cy = 0.16f + Random.nextFloat() * 0.42f
+                        stateHolder.fwCooldown = if (sceneMs < 4400L) 480f else 940f
+                        val cx = 0.16f + Random.nextFloat() * 0.68f
+                        val cy = 0.15f + Random.nextFloat() * 0.42f
                         val fwPalette = listOf(Color.White, stateHolder.colorA, stateHolder.colorB, Color(0xFFFACC15), Color(0xFFF472B6))
                         val col = fwPalette[Random.nextInt(fwPalette.size)]
-                        for (i in 0 until 28) {
-                            val ang = (i / 28f) * (2f * PI.toFloat()) + (Random.nextFloat() - 0.5f) * 0.2f
-                            val spd = 2.5f + Random.nextFloat() * 5.2f
+                        for (i in 0 until 30) {
+                            val ang = (i / 30f) * (2f * PI.toFloat()) + (Random.nextFloat() - 0.5f) * 0.2f
+                            val spd = 2.6f + Random.nextFloat() * 5.4f
                             sparks.add(FireworkSpark(cx, cy, cos(ang) * spd, sin(ang) * spd, 1f, 2.2f + Random.nextFloat() * 2.4f, col))
                         }
                     }
@@ -328,7 +247,7 @@ fun WrappedBackdropCanvas(
                         sp.y += sp.vy * 0.0012f
                         sp.vx *= 0.98f
                         sp.vy = sp.vy * 0.98f + 0.08f
-                        sp.alpha -= 0.015f
+                        sp.alpha -= 0.014f
                     }
                     if (sp.alpha <= 0f) it.remove()
                 }
@@ -338,7 +257,6 @@ fun WrappedBackdropCanvas(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        // Триггерим перерисовку на каждый кадр
         @Suppress("UNUSED_EXPRESSION")
         frameTick
 
@@ -350,16 +268,15 @@ fun WrappedBackdropCanvas(
         val p = stateHolder.pulse
         val cA = stateHolder.colorA
         val cB = stateHolder.colorB
-        val px = tiltX * 42f
-        val py = tiltY * 32f
+        val px = tilt.x * 48f
+        val py = tilt.y * 36f
 
-        // Базовые движущиеся цветовые облака
         val cx1 = w * (0.5f + sin(t * 0.35f) * 0.16f) + px
         val cy1 = h * (0.36f + cos(t * 0.27f) * 0.14f) + py
-        val rad1 = maxOf(w, h) * (0.65f + p * 0.14f)
+        val rad1 = maxOf(w, h) * (0.68f + p * 0.16f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(cA.copy(alpha = 0.36f), cB.copy(alpha = 0.14f), Color.Transparent),
+                colors = listOf(cA.copy(alpha = 0.38f), cB.copy(alpha = 0.15f), Color.Transparent),
                 center = Offset(cx1, cy1),
                 radius = rad1,
             ),
@@ -369,10 +286,10 @@ fun WrappedBackdropCanvas(
 
         val cx2 = w * (0.48f - cos(t * 0.24f) * 0.22f) - px
         val cy2 = h * (0.76f + sin(t * 0.3f) * 0.12f) - py
-        val rad2 = maxOf(w, h) * 0.54f
+        val rad2 = maxOf(w, h) * 0.56f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(cB.copy(alpha = 0.28f), Color.Transparent),
+                colors = listOf(cB.copy(alpha = 0.30f), Color.Transparent),
                 center = Offset(cx2, cy2),
                 radius = rad2,
             ),
@@ -385,23 +302,21 @@ fun WrappedBackdropCanvas(
 
         when (step) {
             0 -> {
-                // 3D Starfield Warp-туннель
                 for (s in stars) {
                     val sx = halfW + (s.x / s.z) * w * 0.42f
                     val sy = halfH + (s.y / s.z) * h * 0.42f
                     val ox = halfW + (s.x / s.pz) * w * 0.42f
                     val oy = halfH + (s.y / s.pz) * h * 0.42f
-                    val alpha = ((1f - s.z) * 1.15f).coerceIn(0f, 0.9f)
+                    val alpha = ((1f - s.z) * 1.15f).coerceIn(0f, 0.92f)
                     drawLine(
                         color = Color.White.copy(alpha = alpha),
                         start = Offset(ox, oy),
                         end = Offset(sx, sy),
-                        strokeWidth = ((1f - s.z) * 3.5f).coerceAtLeast(1.2f),
+                        strokeWidth = ((1f - s.z) * 3.6f).coerceAtLeast(1.2f),
                     )
                 }
             }
             1 -> {
-                // Многослойные неоновые синт-волны
                 for (l in 0 until 4) {
                     val path = Path()
                     val baseY = h * (0.58f + l * 0.065f) + py * 0.3f
@@ -412,11 +327,10 @@ fun WrappedBackdropCanvas(
                         if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
                         x += 24f
                     }
-                    drawPath(path, color = cA.copy(alpha = 0.24f - l * 0.04f), style = Stroke(width = 2.4f * density))
+                    drawPath(path, color = cA.copy(alpha = 0.25f - l * 0.04f), style = Stroke(width = 2.4f * density))
                 }
             }
             2 -> {
-                // Гравитационное созвездие связей
                 val minDim = min(w, h)
                 val pts = List(22) { i ->
                     val ang = (i / 22f) * (2f * PI.toFloat()) + t * (if (i % 2 == 0) 0.12f else -0.10f)
@@ -428,25 +342,24 @@ fun WrappedBackdropCanvas(
                         val d = hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
                         if (d < 160f * density) {
                             drawLine(
-                                color = cA.copy(alpha = (1f - d / (160f * density)) * 0.25f),
+                                color = cA.copy(alpha = (1f - d / (160f * density)) * 0.26f),
                                 start = pts[i],
                                 end = pts[j],
                                 strokeWidth = 1.2f * density,
                             )
                         }
                     }
-                    drawCircle(Color.White.copy(alpha = 0.68f), radius = 2.5f * density, center = pts[i])
+                    drawCircle(Color.White.copy(alpha = 0.7f), radius = 2.5f * density, center = pts[i])
                 }
             }
             3 -> {
-                // Парящие светящиеся сферы эмоций
                 for (i in 0 until 14) {
                     val fx = w * ((i * 0.19f + 0.08f) % 0.92f) + sin(t * 0.9f + i) * 26f + px * 0.4f
                     val fy = h * (1.05f - ((t * 0.09f + i * 0.13f) % 1.15f))
                     val r = (18f + (i % 4) * 10f) * density
                     drawCircle(
                         brush = Brush.radialGradient(
-                            listOf((if (i % 2 == 0) cA else cB).copy(alpha = 0.22f), Color.Transparent),
+                            listOf((if (i % 2 == 0) cA else cB).copy(alpha = 0.24f), Color.Transparent),
                             center = Offset(fx, fy),
                             radius = r,
                         ),
@@ -456,10 +369,9 @@ fun WrappedBackdropCanvas(
                 }
             }
             4 -> {
-                // Огненные искры и бегущий кардио-пульс Сигнала
                 for (em in embers) {
                     drawCircle(
-                        color = Color(0xFFFFBE78).copy(alpha = 0.55f),
+                        color = Color(0xFFFFBE78).copy(alpha = 0.56f),
                         radius = em.r * density,
                         center = Offset(em.x * w + px * 0.4f, em.y * h),
                     )
@@ -472,22 +384,21 @@ fun WrappedBackdropCanvas(
                     val dist = abs(x - pulseX)
                     val dy = if (dist < 75f * density) {
                         val norm = (x - pulseX) / (75f * density)
-                        -sin(norm * PI.toFloat() * 3f) * exp(-norm * norm * 3.5f) * (58f + p * 32f) * density
+                        -sin(norm * PI.toFloat() * 3f) * exp(-norm * norm * 3.5f) * (58f + p * 34f) * density
                     } else 0f
                     if (x == 0f) pulsePath.moveTo(x, midY + dy) else pulsePath.lineTo(x, midY + dy)
                     x += 12f
                 }
-                drawPath(pulsePath, color = cA.copy(alpha = 0.36f), style = Stroke(width = 2.4f * density))
+                drawPath(pulsePath, color = cA.copy(alpha = 0.38f), style = Stroke(width = 2.5f * density))
             }
             5 -> {
-                // Призматические лучи (God Rays)
                 val rayCount = 10
                 val maxR = maxOf(w, h) * 0.85f
                 for (i in 0 until rayCount) {
                     val a = (i / rayCount.toFloat()) * (2f * PI.toFloat()) + t * 0.14f
                     drawLine(
                         brush = Brush.linearGradient(
-                            colors = listOf(cA.copy(alpha = 0.22f), Color.Transparent),
+                            colors = listOf(cA.copy(alpha = 0.24f), Color.Transparent),
                             start = Offset(halfW, halfH),
                             end = Offset(halfW + cos(a) * maxR, halfH + sin(a) * maxR),
                         ),
@@ -498,7 +409,6 @@ fun WrappedBackdropCanvas(
                 }
             }
             6 -> {
-                // Фейерверки
                 for (sp in sparks) {
                     drawCircle(
                         color = sp.color.copy(alpha = sp.alpha.coerceIn(0f, 1f)),
@@ -509,11 +419,10 @@ fun WrappedBackdropCanvas(
             }
         }
 
-        // Ударная световая волна на кульминациях
         if (p > 0.03f) {
-            val waveR = (1.6f - p) * maxOf(w, h) * 0.55f
+            val waveR = (1.65f - p) * maxOf(w, h) * 0.55f
             drawCircle(
-                color = Color.White.copy(alpha = (p * 0.26f).coerceIn(0f, 0.4f)),
+                color = Color.White.copy(alpha = (p * 0.28f).coerceIn(0f, 0.42f)),
                 radius = waveR.coerceAtLeast(12f),
                 center = Offset(halfW, halfH),
                 style = Stroke(width = 3f * density),

@@ -4,20 +4,24 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -33,7 +37,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,12 +52,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -62,23 +65,25 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,9 +146,7 @@ import org.visorlink.app.ui.components.led.VlLedFace
 import org.visorlink.app.ui.components.led.rememberLedFaceController
 import org.visorlink.app.ui.idcard.FrostGiftReveal
 import org.visorlink.app.ui.theme.VlTheme
-import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.MaskModeManager
-import org.visorlink.app.utils.rememberHaptic
 import java.io.File
 import java.io.FileOutputStream
 import java.text.DateFormatSymbols
@@ -152,17 +155,18 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val SLIDE_DURATIONS = longArrayOf(5600L, 10200L, 10000L, 9600L, 9800L, 8800L, 9600L)
+private val SLIDE_DURATIONS = longArrayOf(5800L, 10400L, 10200L, 9800L, 10000L, 8800L, 9800L)
 private const val TOTAL_SLIDES = 7
 private val WATERMARKS = listOf("2026", "PULSE", "#1", "VIBE", "SIGNAL", "STYLE", "2026")
 private val MONTH_SHORT_RU = listOf("Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д")
 private val MONTH_SHORT_EN = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
 
 /**
- * Полноэкранная сенсорная презентация VisorLink Wrapped (в стиле нативных Stories):
- * - Жесты: тап слева/справа, свайп влево/вправо, удержание для паузы, свайп вниз для закрытия.
- * - Тактильная хореография: HapticType.THUD / HEARTBEAT / POP / SUCCESS / BOOP / TAB_SWITCH.
- * - Адаптация под Protogen / Beast / Standard, живой VlLedFace-Линк, VlIdCard, VlSticker и VL Frost.
+ * Полноэкранная кинематографичная презентация VisorLink Wrapped для Android:
+ * - Студийный стерео-саунд (WrappedSoundEngine: пэды, riser, impact, count-ticks, арпеджио).
+ * - Композиционный хаптик (WrappedHaptics: нарастающий riser, thud, heartbeat, count-ticks, фанфара).
+ * - Нативные жесты (тап слева/справа/центр, свайп влево/вправо, свайп вниз со скруглением и порогом, удержание паузы).
+ * - Гироскопический параллакс фона и 3D-наклон коллекционного постера.
  */
 @Composable
 fun WrappedOverlay(
@@ -177,8 +181,9 @@ fun WrappedOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val haptic = rememberHaptic()
+    val haptics = rememberWrappedHaptics()
     val reduceMotion = VlTheme.tokens.reduceMotion
+    val deviceTilt by rememberWrappedDeviceTilt()
 
     val maskState by maskModeManager.state.collectAsStateWithLifecycle()
     val masked = maskState.active
@@ -202,17 +207,27 @@ fun WrappedOverlay(
     var frostClaimed by remember { mutableStateOf(false) }
     var showFrostReveal by remember { mutableStateOf(false) }
     var booped by remember { mutableStateOf(false) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
 
     val lensFlashAlpha = remember { Animatable(0f) }
+    val mutedState = rememberUpdatedState(muted)
+
+    // Освобождаем аудио-треки при закрытии презентации
+    DisposableEffect(Unit) {
+        onDispose { WrappedSoundEngine.stopAll() }
+    }
 
     val slideDuration = SLIDE_DURATIONS[step.coerceIn(0, TOTAL_SLIDES - 1)]
     val isFinalCompleted = step == TOTAL_SLIDES - 1 && sceneMs >= slideDuration
     val isClockPaused = paused || holding || sharing || showFrostReveal || isFinalCompleted
 
-    // При удержании пальца мягко приглушаем chrome (как в Telegram/Instagram Stories)
+    // Плавно приглушаем фоновый саундтрек во время паузы или удержания
+    LaunchedEffect(isClockPaused) {
+        WrappedSoundEngine.setMusicDucked(isClockPaused)
+    }
+
     val chromeAlpha by animateFloatAsState(
-        targetValue = if (holding) 0.18f else 1f,
+        targetValue = if (holding) 0.14f else 1f,
         animationSpec = tween(180),
         label = "chrome_alpha",
     )
@@ -229,44 +244,70 @@ fun WrappedOverlay(
     }
     val hasFrostGift = (frostAvailable || forceFrost) && !frostClaimed
 
-    // Аккорд на переключение слайда
-    LaunchedEffect(step, muted) {
-        if (!reduceMotion) WrappedSoundEngine.playChord(step, muted)
+    // Потоковый аналоговый стерео-саундтрек на каждый слайд
+    LaunchedEffect(step, muted, reduceMotion) {
+        if (muted || reduceMotion) {
+            WrappedSoundEngine.stopMusicBed()
+        } else {
+            WrappedSoundEngine.playSlidePad(step, muted = false)
+        }
     }
 
-    // Тактильная хореография и световые вспышки по фазам сцены
-    var boomStep by remember { mutableIntStateOf(-1) }
-    var act3HapticStep by remember { mutableIntStateOf(-1) }
-    var act4HapticStep by remember { mutableIntStateOf(-1) }
-    var finalePlayed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(sceneMs, step, muted) {
+    // Аудио-визуально-тактильная партитура каждого слайда (без перезапуска на каждом кадре)
+    LaunchedEffect(step, reduceMotion) {
         if (reduceMotion) return@LaunchedEffect
-        val triggerMs = if (step == 0) 1500L else 1900L
-        if (sceneMs >= triggerMs && boomStep != step) {
-            boomStep = step
-            WrappedSoundEngine.playBoom(muted)
-            haptic.perform(if (step == 2) HapticType.HEARTBEAT else HapticType.THUD)
-            launch {
-                lensFlashAlpha.snapTo(0.32f)
-                lensFlashAlpha.animateTo(0f, tween(620, easing = EaseOutCubic))
+        val curStep = step
+        val impactMs = if (curStep == 0) 1500L else 1900L
+        val riserMs = (impactMs - 1100L).coerceAtLeast(350L)
+
+        var riserFired = false
+        var boomFired = false
+        var act3Fired = false
+        var act4Fired = false
+        var finaleFired = false
+
+        snapshotFlow { sceneMs }.collect { ms ->
+            val isMuted = mutedState.value
+
+            // Восходящий riser перед кульминацией
+            if (!riserFired && ms >= riserMs && ms < impactMs) {
+                riserFired = true
+                WrappedSoundEngine.playRiser(isMuted)
+                haptics.performRiserBuildUp()
             }
-        }
-        if (step in 1..5 && sceneMs >= 4200L && act3HapticStep != step) {
-            act3HapticStep = step
-            haptic.perform(HapticType.POP)
-        }
-        if (step in 1..5 && sceneMs >= 6000L && act4HapticStep != step) {
-            act4HapticStep = step
-            haptic.perform(HapticType.SELECTION)
-        }
-        if (step == TOTAL_SLIDES - 1 && sceneMs >= 3900L && !finalePlayed) {
-            finalePlayed = true
-            WrappedSoundEngine.playFinale(muted)
-            haptic.perform(HapticType.SUCCESS)
-            launch {
-                lensFlashAlpha.snapTo(0.36f)
-                lensFlashAlpha.animateTo(0f, tween(760, easing = EaseOutCubic))
+
+            // Кульминация: удар, вспышка, хаптик
+            if (!boomFired && ms >= impactMs) {
+                boomFired = true
+                WrappedSoundEngine.playImpact(isMuted)
+                if (curStep == 2) haptics.performHeartbeat() else haptics.performRevealImpact()
+                scope.launch {
+                    lensFlashAlpha.snapTo(0.32f)
+                    lensFlashAlpha.animateTo(0f, tween(680, easing = EaseOutCubic))
+                }
+            }
+
+            // Появление актов с деталями
+            if (curStep in 1..5 && !act3Fired && ms >= 4200L) {
+                act3Fired = true
+                haptics.performActPop()
+                WrappedSoundEngine.playActChime(high = false, muted = isMuted)
+            }
+            if (curStep in 1..5 && !act4Fired && ms >= 6000L) {
+                act4Fired = true
+                haptics.performActPop()
+                WrappedSoundEngine.playActChime(high = true, muted = isMuted)
+            }
+
+            // Финальное арпеджио и фанфара
+            if (curStep == TOTAL_SLIDES - 1 && !finaleFired && ms >= 3900L) {
+                finaleFired = true
+                WrappedSoundEngine.playFinaleArpeggio(isMuted)
+                haptics.performFinaleFanfare()
+                scope.launch {
+                    lensFlashAlpha.snapTo(0.36f)
+                    lensFlashAlpha.animateTo(0f, tween(800, easing = EaseOutCubic))
+                }
             }
         }
     }
@@ -274,16 +315,16 @@ fun WrappedOverlay(
     fun goToSlide(target: Int, fromUser: Boolean = false) {
         val clamped = target.coerceIn(0, TOTAL_SLIDES - 1)
         if (clamped == step && fromUser) return
-        if (fromUser) haptic.perform(if (clamped > step) HapticType.TAB_SWITCH else HapticType.SELECTION)
-        boomStep = -1
-        act3HapticStep = -1
-        act4HapticStep = -1
-        if (clamped != TOTAL_SLIDES - 1) finalePlayed = false
+        if (fromUser) {
+            val forward = clamped > step
+            haptics.performSlideStep(forward)
+            WrappedSoundEngine.playSwipeTick(forward, muted)
+        }
         step = clamped
         sceneMs = if (reduceMotion) SLIDE_DURATIONS[clamped] else 0L
     }
 
-    // Единый таймлайн сцены на withFrameNanos
+    // Таймлайн на withFrameNanos
     LaunchedEffect(step, isClockPaused, reduceMotion) {
         if (reduceMotion) {
             sceneMs = slideDuration
@@ -321,6 +362,8 @@ fun WrappedOverlay(
     val posterGraphicsLayer = rememberGraphicsLayer()
     val archetype = remember(data) { data.resolveArchetype() }
     val bgBaseColor = if (activeMode == IdMode.BEAST) Color(0xFF100906) else Color(0xFF040712)
+    val dragY = dragOffsetY.value
+    val dragCornerDp = (dragY / 7f).coerceIn(0f, 30f)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -332,59 +375,86 @@ fun WrappedOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = (1f - (dragOffsetY / 700f)).coerceIn(0.35f, 1f)))
-                .offset { IntOffset(0, dragOffsetY.roundToInt().coerceAtLeast(0)) }
+                .background(Color.Black.copy(alpha = (1f - (dragY / 680f)).coerceIn(0.25f, 1f)))
+                .offset { IntOffset(0, dragY.roundToInt().coerceAtLeast(0)) }
                 .graphicsLayer {
-                    val s = (1f - (dragOffsetY / 2400f)).coerceIn(0.9f, 1f)
+                    val s = (1f - (dragY / 2200f)).coerceIn(0.88f, 1f)
                     scaleX = s
                     scaleY = s
                 }
+                .clip(RoundedCornerShape(dragCornerDp.dp))
                 .background(bgBaseColor)
-                // Свайп влево/вправо для смены слайдов и свайп вниз для закрытия
-                .pointerInput(step) {
+                // Свайп влево/вправо для смены слайдов и свайп вниз со щелчком порога для закрытия
+                .pointerInput(Unit) {
                     var totalDx = 0f
                     var totalDy = 0f
+                    var crossedDismiss = false
+                    var pullingDown = false
                     detectDragGestures(
                         onDragStart = {
                             totalDx = 0f
                             totalDy = 0f
-                            holding = true
+                            crossedDismiss = false
+                            pullingDown = false
                         },
                         onDragCancel = {
                             holding = false
-                            dragOffsetY = 0f
+                            pullingDown = false
+                            scope.launch {
+                                dragOffsetY.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+                            }
                         },
                         onDragEnd = {
                             holding = false
-                            if (totalDy > 180f && abs(totalDy) > abs(totalDx)) {
-                                haptic.perform(HapticType.THRESHOLD)
+                            if (crossedDismiss) {
                                 onDismiss()
-                            } else if (abs(totalDx) > 110f && abs(totalDx) > abs(totalDy)) {
-                                if (totalDx < 0) goToSlide(step + 1, fromUser = true)
-                                else goToSlide(step - 1, fromUser = true)
+                            } else {
+                                if (!pullingDown && abs(totalDx) > 105f && abs(totalDx) > abs(totalDy)) {
+                                    if (totalDx < 0) goToSlide(step + 1, fromUser = true)
+                                    else goToSlide(step - 1, fromUser = true)
+                                }
+                                scope.launch {
+                                    dragOffsetY.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+                                }
                             }
-                            dragOffsetY = 0f
+                            pullingDown = false
                         },
                         onDrag = { change, dragAmount ->
-                            change.consume()
+                            if (change.isConsumed) return@detectDragGestures
                             totalDx += dragAmount.x
                             totalDy += dragAmount.y
-                            if (totalDy > 0f && abs(totalDy) > abs(totalDx)) {
-                                dragOffsetY = totalDy * 0.65f
+                            if (pullingDown || (totalDy > 18f && abs(totalDy) > abs(totalDx) * 1.15f)) {
+                                change.consume()
+                                pullingDown = true
+                                holding = true
+                                scope.launch { dragOffsetY.snapTo((totalDy * 0.72f).coerceAtLeast(0f)) }
+                                val nowCrossed = totalDy > 190f
+                                if (nowCrossed && !crossedDismiss) {
+                                    crossedDismiss = true
+                                    haptics.performThreshold()
+                                } else if (!nowCrossed && crossedDismiss) {
+                                    crossedDismiss = false
+                                }
+                            } else if (abs(totalDx) > 22f && abs(totalDx) > abs(totalDy) * 1.15f) {
+                                change.consume()
                             }
                         },
                     )
                 }
-                // Тап по левой/правой трети + удержание паузы
-                .pointerInput(step, sceneMs) {
+                // Тап по левой/правой трети, ускорение по центру, удержание (>180 мс) для паузы
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = {
-                            val pressStart = System.currentTimeMillis()
-                            holding = true
-                            val released = tryAwaitRelease()
-                            holding = false
-                            if (released && System.currentTimeMillis() - pressStart > 220L) {
-                                haptic.perform(HapticType.LONG_PRESS)
+                            val holdJob = scope.launch {
+                                delay(180L)
+                                holding = true
+                                haptics.performHoldPause()
+                            }
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                holdJob.cancel()
+                                holding = false
                             }
                         },
                         onTap = { offset ->
@@ -394,10 +464,10 @@ fun WrappedOverlay(
                                 offset.x < w * 0.30f -> goToSlide(step - 1, fromUser = true)
                                 offset.x > w * 0.70f -> goToSlide(step + 1, fromUser = true)
                                 else -> {
-                                    // Тап по центру ускоряет тизер к кульминации или листает дальше
-                                    if (sceneMs < 1900L) {
-                                        haptic.perform(HapticType.CLICK)
-                                        sceneMs = 1900L
+                                    val impactMs = if (step == 0) 1500L else 1900L
+                                    if (sceneMs < impactMs) {
+                                        haptics.performClick()
+                                        sceneMs = impactMs
                                     } else {
                                         goToSlide(step + 1, fromUser = true)
                                     }
@@ -412,41 +482,50 @@ fun WrappedOverlay(
                 sceneMs = sceneMs,
                 paused = isClockPaused,
                 mode = activeMode,
+                tilt = deviceTilt,
             )
 
-            // Мягкая виньетка по краям для читаемости типографики
+            // Мягкая виньетка сверху и снизу для кристальной читаемости
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.45f),
-                            0.22f to Color.Transparent,
+                            0.0f to Color.Black.copy(alpha = 0.48f),
+                            0.20f to Color.Transparent,
                             0.78f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = 0.58f),
+                            1.0f to Color.Black.copy(alpha = 0.62f),
                         )
                     ),
             )
 
-            // Фоновый гигантский watermark
+            // Фоновый гигантский watermark с лёгким параллаксом
             val wm = if (step == 0 || step == 6) data.year.toString() else WATERMARKS[step]
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationX = deviceTilt.x * 18f
+                        translationY = deviceTilt.y * 14f
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     text = wm,
-                    fontSize = 112.sp,
+                    fontSize = 114.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-5).sp,
-                    color = Color.White.copy(alpha = 0.04f),
+                    color = Color.White.copy(alpha = 0.042f),
                     maxLines = 1,
                 )
             }
 
-            // Угловые HUD-рамки в режиме Protogen
+            // Угловые HUD-прицелы в режиме Protogen
             if (activeMode == IdMode.PROTOGEN) {
                 Canvas(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
                     val corner = 22.dp.toPx()
                     val stroke = 1.8.dp.toPx()
-                    val cyan = Color(0xFF3DF2FF).copy(alpha = 0.42f)
+                    val cyan = Color(0xFF3DF2FF).copy(alpha = 0.44f)
                     drawLine(cyan, Offset(0f, 0f), Offset(corner, 0f), stroke)
                     drawLine(cyan, Offset(0f, 0f), Offset(0f, corner), stroke)
                     drawLine(cyan, Offset(size.width, size.height), Offset(size.width - corner, size.height), stroke)
@@ -476,9 +555,21 @@ fun WrappedOverlay(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
-                // ── Шапка сторис (приглушается при удержании пальца) ──
+                // Деликатная ручка-индикатор свайпа вниз
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .alpha(chromeAlpha * 0.55f)
+                        .padding(bottom = 8.dp)
+                        .width(36.dp)
+                        .height(3.5.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.White.copy(alpha = 0.45f)),
+                )
+
+                // ── Шапка сторис ──
                 Column(modifier = Modifier.alpha(chromeAlpha)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -544,15 +635,17 @@ fun WrappedOverlay(
                             TopCircleAction(
                                 icon = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                 onClick = {
-                                    haptic.perform(HapticType.CLICK)
-                                    muted = !muted
+                                    haptics.performClick()
+                                    val nextMuted = !muted
+                                    muted = nextMuted
+                                    if (nextMuted) WrappedSoundEngine.stopAll()
                                 },
                             )
                             if (!isFinalCompleted) {
                                 TopCircleAction(
                                     icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                                     onClick = {
-                                        haptic.perform(HapticType.CLICK)
+                                        haptics.performClick()
                                         paused = !paused
                                     },
                                 )
@@ -561,7 +654,7 @@ fun WrappedOverlay(
                                 icon = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.action_close),
                                 onClick = {
-                                    haptic.perform(HapticType.CLICK)
+                                    haptics.performClick()
                                     onDismiss()
                                 },
                             )
@@ -569,7 +662,7 @@ fun WrappedOverlay(
                     }
                 }
 
-                // ── Центральная сцена с плавным AnimatedContent между слайдами ──
+                // ── Центральная сцена с плавным AnimatedContent ──
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -579,8 +672,8 @@ fun WrappedOverlay(
                     AnimatedContent(
                         targetState = step,
                         transitionSpec = {
-                            (fadeIn(tween(320)) + scaleIn(tween(360, easing = EaseOutCubic), initialScale = 0.94f))
-                                .togetherWith(fadeOut(tween(200)) + scaleOut(tween(220), targetScale = 1.03f))
+                            (fadeIn(tween(340)) + scaleIn(tween(380, easing = EaseOutCubic), initialScale = 0.94f))
+                                .togetherWith(fadeOut(tween(220)) + scaleOut(tween(240), targetScale = 1.03f))
                         },
                         label = "wrapped_slide_transition",
                     ) { currentStep ->
@@ -591,10 +684,10 @@ fun WrappedOverlay(
 
                         when (currentStep) {
                             0 -> SlideIntro(data, sceneMs, activeMode)
-                            1 -> SlideRhythm(data, isTeaser, showAct3, showAct4, showPeakBeacon)
+                            1 -> SlideRhythm(data, isTeaser, showAct3, showAct4, showPeakBeacon, haptics, muted)
                             2 -> SlideInnerCircle(data, isTeaser, showAct3, showAct4)
-                            3 -> SlideEmotions(data, isTeaser, showAct3, showAct4)
-                            4 -> SlideSignal(data, isTeaser, showAct3, showAct4)
+                            3 -> SlideEmotions(data, isTeaser, showAct3, showAct4, haptics, muted)
+                            4 -> SlideSignal(data, isTeaser, showAct3, showAct4, haptics, muted)
                             5 -> SlideSocial(
                                 data = data,
                                 liveCard = liveCard,
@@ -613,13 +706,14 @@ fun WrappedOverlay(
                                 archetype = archetype,
                                 activeMode = activeMode,
                                 sceneMs = sceneMs,
+                                tilt = deviceTilt,
                                 isPreview = isPreview,
                                 hasFrostGift = hasFrostGift,
                                 sharing = sharing,
                                 posterGraphicsLayer = posterGraphicsLayer,
                                 onShare = {
                                     if (sharing) return@SlideFinale
-                                    haptic.perform(HapticType.CLICK)
+                                    haptics.performClick()
                                     sharing = true
                                     scope.launch {
                                         try {
@@ -643,17 +737,17 @@ fun WrappedOverlay(
                                                 putExtra(Intent.EXTRA_TEXT, context.getString(R.string.wrapped_share_text, data.year))
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                             }
-                                            haptic.perform(HapticType.SUCCESS)
+                                            haptics.performSuccess()
                                             context.startActivity(Intent.createChooser(intent, null))
                                         } catch (_: Exception) {
-                                            haptic.perform(HapticType.ERROR)
+                                            haptics.performError()
                                         } finally {
                                             sharing = false
                                         }
                                     }
                                 },
                                 onClaimFrost = {
-                                    haptic.perform(HapticType.POP)
+                                    haptics.performActPop()
                                     showFrostReveal = true
                                 },
                             )
@@ -676,10 +770,14 @@ fun WrappedOverlay(
                             .alpha(chromeAlpha)
                             .padding(top = 6.dp, bottom = 4.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xB8080D18))
-                            .border(1.dp, linkColor.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                            .background(Color(0xC2080D18))
+                            .border(
+                                1.dp,
+                                Brush.horizontalGradient(listOf(linkColor.copy(alpha = 0.45f), Color.White.copy(alpha = 0.12f))),
+                                RoundedCornerShape(18.dp),
+                            )
                             .clickable {
-                                haptic.perform(HapticType.BOOP)
+                                haptics.performBoop()
                                 WrappedSoundEngine.playLinkBoop(muted)
                                 booped = true
                             }
@@ -691,7 +789,7 @@ fun WrappedOverlay(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFF030509))
-                                .border(1.dp, linkColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .border(1.dp, linkColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                         ) {
                             VlLedFace(
@@ -738,6 +836,25 @@ fun WrappedOverlay(
     }
 }
 
+/** Плавный переход между тизером (Акт 1) и раскрытием сцены (Акт 2+) без рывков вёрстки. */
+@Composable
+private fun TeaserToStage(
+    isTeaser: Boolean,
+    teaser: @Composable () -> Unit,
+    stage: @Composable () -> Unit,
+) {
+    AnimatedContent(
+        targetState = isTeaser,
+        transitionSpec = {
+            (fadeIn(tween(460)) + scaleIn(tween(520, easing = EaseOutCubic), initialScale = 0.92f))
+                .togetherWith(fadeOut(tween(260)) + slideOutVertically(tween(280)) { -36 })
+        },
+        label = "teaser_to_stage",
+    ) { showingTeaser ->
+        if (showingTeaser) teaser() else stage()
+    }
+}
+
 @Composable
 private fun TopCircleAction(
     icon: ImageVector,
@@ -756,18 +873,44 @@ private fun TopCircleAction(
     }
 }
 
+/** Анимированный счётчик с синхронизированными тактильными и аудио микро-тиками. */
 @Composable
 private fun CountUpText(
     target: Long,
-    durationMs: Int = 1400,
+    durationMs: Int = 1450,
     fontSize: Int = 62,
-    brush: Brush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.72f))),
+    haptics: WrappedHaptics? = null,
+    muted: Boolean = true,
+    brush: Brush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.74f))),
 ) {
-    val anim = remember(target) { Animatable(0f) }
-    LaunchedEffect(target) {
+    val reduceMotion = VlTheme.tokens.reduceMotion
+    val mutedState = rememberUpdatedState(muted)
+    val anim = remember(target) { Animatable(if (reduceMotion) target.toFloat() else 0f) }
+
+    LaunchedEffect(target, reduceMotion) {
+        if (reduceMotion || target <= 0L) {
+            anim.snapTo(target.toFloat())
+            return@LaunchedEffect
+        }
         anim.snapTo(0f)
+        // Запускаем серию лёгких тактильных и хрустальных тиков параллельно накрутке
+        val tickJob = if (haptics != null) {
+            launch {
+                val ticks = 9
+                val stepMs = (durationMs * 0.72f / ticks).toLong().coerceAtLeast(65L)
+                for (i in 1..ticks) {
+                    delay(stepMs)
+                    val p = i.toFloat() / ticks
+                    haptics.performCountTick(p)
+                    WrappedSoundEngine.playCountTick(p, mutedState.value)
+                }
+            }
+        } else null
         anim.animateTo(target.toFloat(), animationSpec = tween(durationMs, easing = EaseOutCubic))
+        tickJob?.cancel()
+        haptics?.performCountLock()
     }
+
     val formatted = remember(anim.value) {
         NumberFormat.getIntegerInstance().format(anim.value.roundToInt().coerceAtLeast(0))
     }
@@ -828,15 +971,19 @@ private fun GlassMetricCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0x8C0D1426))
+            .background(Color(0x940C1324))
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f))),
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.06f))),
                 shape = RoundedCornerShape(20.dp),
             )
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(
                 text = value,
                 fontSize = 21.sp,
@@ -867,17 +1014,18 @@ private fun GlassMetricCard(
 private fun LiveEqualizer(color: Color) {
     val inf = rememberInfiniteTransition(label = "eq")
     val b1 by inf.animateFloat(0.25f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "b1")
-    val b2 by inf.animateFloat(1f, 0.3f, infiniteRepeatable(tween(340), RepeatMode.Reverse), label = "b2")
-    val b3 by inf.animateFloat(0.35f, 0.95f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "b3")
+    val b2 by inf.animateFloat(1f, 0.28f, infiniteRepeatable(tween(340), RepeatMode.Reverse), label = "b2")
+    val b3 by inf.animateFloat(0.35f, 0.95f, infiniteRepeatable(tween(490), RepeatMode.Reverse), label = "b3")
+    val b4 by inf.animateFloat(0.85f, 0.25f, infiniteRepeatable(tween(380), RepeatMode.Reverse), label = "b4")
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.5.dp),
         verticalAlignment = Alignment.Bottom,
         modifier = Modifier.height(16.dp),
     ) {
-        listOf(b1, b2, b3).forEach { h ->
+        listOf(b1, b2, b3, b4).forEach { h ->
             Box(
                 modifier = Modifier
-                    .width(3.dp)
+                    .width(2.8.dp)
                     .fillMaxHeight(h)
                     .clip(RoundedCornerShape(99.dp))
                     .background(color),
@@ -900,6 +1048,7 @@ private fun SlideIntro(data: WrappedData, sceneMs: Long, mode: IdMode) {
     }
     val inf = rememberInfiniteTransition(label = "intro_spin")
     val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "spin")
+    val pulse by inf.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "pulse")
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -909,7 +1058,7 @@ private fun SlideIntro(data: WrappedData, sceneMs: Long, mode: IdMode) {
             modifier = Modifier
                 .clip(RoundedCornerShape(99.dp))
                 .background(accent.copy(alpha = 0.14f))
-                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
+                .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(99.dp))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             Text(
@@ -921,43 +1070,65 @@ private fun SlideIntro(data: WrappedData, sceneMs: Long, mode: IdMode) {
             )
         }
         Spacer(Modifier.height(26.dp))
-        if (sceneMs < 1500L) {
-            Box(modifier = Modifier.size(164.dp), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    rotate(spin) {
+        AnimatedContent(
+            targetState = sceneMs < 1500L,
+            transitionSpec = {
+                (fadeIn(tween(420)) + scaleIn(spring(dampingRatio = Spring.DampingRatioLowBouncy), initialScale = 1.35f))
+                    .togetherWith(fadeOut(tween(240)) + scaleOut(tween(240), targetScale = 0.78f))
+            },
+            label = "intro_phase",
+        ) { showingEmblem ->
+            if (showingEmblem) {
+                Box(modifier = Modifier.size(174.dp), contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(
-                            brush = Brush.sweepGradient(listOf(accent, secondary, Color.Transparent, accent)),
-                            radius = size.minDimension / 2f - 4.dp.toPx(),
-                            style = Stroke(width = 2.5.dp.toPx()),
+                            brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent)),
+                            radius = size.minDimension * 0.52f * pulse,
+                        )
+                        rotate(spin) {
+                            drawCircle(
+                                brush = Brush.sweepGradient(listOf(accent, secondary, Color.Transparent, accent)),
+                                radius = size.minDimension / 2f - 4.dp.toPx(),
+                                style = Stroke(width = 2.6.dp.toPx()),
+                            )
+                        }
+                        rotate(-spin * 0.65f) {
+                            drawCircle(
+                                brush = Brush.sweepGradient(listOf(Color.Transparent, secondary.copy(alpha = 0.5f), Color.Transparent)),
+                                radius = size.minDimension / 2f - 16.dp.toPx(),
+                                style = Stroke(width = 1.5.dp.toPx()),
+                            )
+                        }
+                    }
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = "VisorLink",
+                        modifier = Modifier.size(118.dp),
+                    )
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = data.year.toString(),
+                        style = TextStyle(
+                            brush = Brush.linearGradient(listOf(Color.White, accent, secondary)),
+                            fontSize = 108.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-5).sp,
+                        ),
+                    )
+                    AnimatedVisibility(visible = sceneMs >= 2600L, enter = fadeIn(tween(600)) + slideInVertically { 28 }) {
+                        Text(
+                            text = stringResource(R.string.wrapped_intro_sub, data.profile.displayName.ifBlank { "User" }),
+                            fontSize = 17.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            color = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.padding(top = 14.dp, start = 12.dp, end = 12.dp),
                         )
                     }
                 }
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = "VisorLink",
-                    modifier = Modifier.size(116.dp),
-                )
-            }
-        } else {
-            Text(
-                text = data.year.toString(),
-                style = TextStyle(
-                    brush = Brush.linearGradient(listOf(Color.White, accent, secondary)),
-                    fontSize = 104.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-5).sp,
-                ),
-            )
-            AnimatedVisibility(visible = sceneMs >= 2600L, enter = fadeIn(tween(600)) + slideInVertically { 28 }) {
-                Text(
-                    text = stringResource(R.string.wrapped_intro_sub, data.profile.displayName.ifBlank { "User" }),
-                    fontSize = 17.sp,
-                    lineHeight = 23.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    color = Color.White.copy(alpha = 0.88f),
-                    modifier = Modifier.padding(top = 14.dp, start = 12.dp, end = 12.dp),
-                )
             }
         }
     }
@@ -970,134 +1141,169 @@ private fun SlideRhythm(
     showAct3: Boolean,
     showAct4: Boolean,
     showPeakBeacon: Boolean,
+    haptics: WrappedHaptics,
+    muted: Boolean,
 ) {
     val m = data.messaging
-    if (isTeaser) {
-        TeaserCenter(
-            kicker = stringResource(R.string.wrapped_slide1_kicker),
-            text = stringResource(R.string.wrapped_teaser1, data.profile.displayName.ifBlank { "User" }, data.year),
-        )
-        return
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
-            Column(Modifier.padding(bottom = 8.dp)) {
-                Text(stringResource(R.string.wrapped_slide1_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFF7DD3FC))
-                Text(stringResource(R.string.wrapped_slide1_title, data.profile.displayName.ifBlank { "User" }), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-            }
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = if (showAct3) Alignment.Start else Alignment.CenterHorizontally,
-        ) {
-            CountUpText(target = (m.sentTotal + m.receivedTotal).toLong(), fontSize = if (showAct3) 48 else 72)
-            Text(stringResource(R.string.wrapped_total_messages), fontSize = 14.sp, color = Color.White.copy(0.82f))
-        }
-
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 28 }) {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassMetricCard(
-                    value = NumberFormat.getIntegerInstance().format(m.sentTotal),
-                    label = stringResource(R.string.wrapped_sent),
-                    icon = Icons.Default.Send,
-                    accent = Color(0xFF38BDF8),
-                    modifier = Modifier.weight(1f),
-                )
-                val peakRange = m.peakHour?.let { h ->
-                    val s = h.toString().padStart(2, '0')
-                    val e = ((h + 1) % 24).toString().padStart(2, '0')
-                    "$s:00–$e:00"
-                } ?: "—"
-                GlassMetricCard(
-                    value = peakRange,
-                    label = stringResource(R.string.wrapped_peak_hour),
-                    icon = Icons.Default.Schedule,
-                    accent = Color(0xFFA78BFA),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(520)) + slideInVertically { 28 }) {
-            val months = if (m.months.size == 12) m.months else List(12) { 0 }
-            val isEn = Locale.getDefault().language.equals("en", ignoreCase = true)
-            val labels = if (isEn) MONTH_SHORT_EN else MONTH_SHORT_RU
-            val peakName = m.peakMonth?.let { idx ->
-                DateFormatSymbols.getInstance(Locale.getDefault()).months.getOrNull(idx)
-            } ?: "—"
-
-            val waveProgress = remember { Animatable(0f) }
-            LaunchedEffect(Unit) {
-                waveProgress.animateTo(1f, tween(1350, easing = EaseOutCubic))
-            }
-
+    TeaserToStage(
+        isTeaser = isTeaser,
+        teaser = {
+            TeaserCenter(
+                kicker = stringResource(R.string.wrapped_slide1_kicker),
+                text = stringResource(R.string.wrapped_teaser1, data.profile.displayName.ifBlank { "User" }, data.year),
+            )
+        },
+        stage = {
+            val heroScale by animateFloatAsState(
+                targetValue = if (showAct3) 0.72f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+                label = "hero_scale",
+            )
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0x99080E1C))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
-                    .padding(14.dp),
+                    .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             ) {
-                Text(
-                    text = "${stringResource(R.string.wrapped_peak_month)}: ${if (showPeakBeacon) peakName.replaceFirstChar { it.uppercase() } else "..."}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.92f),
-                )
-                Spacer(Modifier.height(10.dp))
-                Canvas(modifier = Modifier.fillMaxWidth().height(84.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val maxVal = months.maxOrNull()?.coerceAtLeast(1) ?: 1
-                    val pts = months.mapIndexed { i, v ->
-                        Offset((i / 11f) * w, h - 10f - (v.toFloat() / maxVal) * (h - 20f))
-                    }
-                    val fullPath = Path().apply {
-                        moveTo(pts[0].x, pts[0].y)
-                        for (i in 0 until pts.lastIndex) {
-                            val cx = (pts[i].x + pts[i + 1].x) / 2f
-                            cubicTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y)
-                        }
-                    }
-                    val areaPath = Path().apply {
-                        addPath(fullPath)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(
-                        areaPath,
-                        brush = Brush.verticalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.36f * waveProgress.value), Color.Transparent)),
-                    )
-                    val drawn = Path()
-                    val pm = PathMeasure().apply { setPath(fullPath, false) }
-                    pm.getSegment(0f, pm.length * waveProgress.value, drawn, true)
-                    drawPath(drawn, color = Color.White, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-
-                    if (showPeakBeacon && m.peakMonth != null && m.peakMonth in pts.indices) {
-                        val pt = pts[m.peakMonth]
-                        drawCircle(Color(0xFF38BDF8).copy(alpha = 0.35f), radius = 12.dp.toPx(), center = pt)
-                        drawCircle(Color.White, radius = 4.8.dp.toPx(), center = pt)
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
+                    Column(Modifier.padding(bottom = 6.dp)) {
+                        Text(stringResource(R.string.wrapped_slide1_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFF7DD3FC))
+                        Text(stringResource(R.string.wrapped_slide1_title, data.profile.displayName.ifBlank { "User" }), fontSize = 23.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    labels.forEachIndexed { idx, lbl ->
-                        val isPeak = showPeakBeacon && idx == m.peakMonth
-                        Text(
-                            text = lbl,
-                            fontSize = 10.sp,
-                            fontWeight = if (isPeak) FontWeight.Black else FontWeight.Medium,
-                            color = if (isPeak) Color.White else Color.White.copy(alpha = 0.5f),
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = heroScale
+                            scaleY = heroScale
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CountUpText(
+                        target = (m.sentTotal + m.receivedTotal).toLong(),
+                        fontSize = 68,
+                        haptics = haptics,
+                        muted = muted,
+                    )
+                    Text(stringResource(R.string.wrapped_total_messages), fontSize = 15.sp, color = Color.White.copy(0.84f))
+                }
+
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 28 }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassMetricCard(
+                            value = NumberFormat.getIntegerInstance().format(m.sentTotal),
+                            label = stringResource(R.string.wrapped_sent),
+                            icon = Icons.AutoMirrored.Filled.Send,
+                            accent = Color(0xFF38BDF8),
+                            modifier = Modifier.weight(1f),
+                        )
+                        val peakRange = m.peakHour?.let { h ->
+                            val s = h.toString().padStart(2, '0')
+                            val e = ((h + 1) % 24).toString().padStart(2, '0')
+                            "$s:00–$e:00"
+                        } ?: "—"
+                        GlassMetricCard(
+                            value = peakRange,
+                            label = stringResource(R.string.wrapped_peak_hour),
+                            icon = Icons.Default.Schedule,
+                            accent = Color(0xFFA78BFA),
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
+
+                AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(520)) + slideInVertically { 28 }) {
+                    val months = if (m.months.size == 12) m.months else List(12) { 0 }
+                    val isEn = Locale.getDefault().language.equals("en", ignoreCase = true)
+                    val labels = if (isEn) MONTH_SHORT_EN else MONTH_SHORT_RU
+                    val peakName = m.peakMonth?.let { idx ->
+                        DateFormatSymbols.getInstance(Locale.getDefault()).months.getOrNull(idx)
+                    } ?: "—"
+
+                    val waveProgress = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        waveProgress.animateTo(1f, tween(1350, easing = EaseOutCubic))
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0x9E080E1C))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                            .padding(14.dp),
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.wrapped_peak_month)}: ${if (showPeakBeacon) peakName.replaceFirstChar { it.uppercase() } else "..."}",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.92f),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Canvas(modifier = Modifier.fillMaxWidth().height(84.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val maxVal = months.maxOrNull()?.coerceAtLeast(1) ?: 1
+                            val pts = months.mapIndexed { i, v ->
+                                Offset((i / 11f) * w, h - 10f - (v.toFloat() / maxVal) * (h - 20f))
+                            }
+                            val fullPath = Path().apply {
+                                moveTo(pts[0].x, pts[0].y)
+                                for (i in 0 until pts.lastIndex) {
+                                    val cx = (pts[i].x + pts[i + 1].x) / 2f
+                                    cubicTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y)
+                                }
+                            }
+                            val areaPath = Path().apply {
+                                addPath(fullPath)
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(
+                                areaPath,
+                                brush = Brush.verticalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.38f * waveProgress.value), Color.Transparent)),
+                            )
+                            val drawn = Path()
+                            val pm = PathMeasure().apply { setPath(fullPath, false) }
+                            val segLen = pm.length * waveProgress.value
+                            pm.getSegment(0f, segLen, drawn, true)
+                            drawPath(drawn, color = Color.White, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+                            // Светящаяся «комета» на острие рисуемой волны
+                            if (waveProgress.value in 0.02f..0.98f) {
+                                val tip = pm.getPosition(segLen)
+                                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.5f), radius = 9.dp.toPx(), center = tip)
+                                drawCircle(Color.White, radius = 3.8.dp.toPx(), center = tip)
+                            }
+
+                            if (showPeakBeacon && m.peakMonth != null && m.peakMonth in pts.indices) {
+                                val pt = pts[m.peakMonth]
+                                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.38f), radius = 13.dp.toPx(), center = pt)
+                                drawCircle(Color.White, radius = 5.dp.toPx(), center = pt)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            labels.forEachIndexed { idx, lbl ->
+                                val isPeak = showPeakBeacon && idx == m.peakMonth
+                                Text(
+                                    text = lbl,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isPeak) FontWeight.Black else FontWeight.Medium,
+                                    color = if (isPeak) Color.White else Color.White.copy(alpha = 0.5f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1109,71 +1315,105 @@ private fun SlideInnerCircle(
 ) {
     val m = data.messaging
     val top = m.topPeers.firstOrNull()
-    if (isTeaser) {
-        TeaserCenter(stringResource(R.string.wrapped_slide2_kicker), stringResource(R.string.wrapped_teaser2))
-        return
-    }
-    if (!showAct3) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (top != null) {
-                PeerAvatar(top, 114, highlight = true)
-                Spacer(Modifier.height(16.dp))
-                Text(top.displayName.ifBlank { top.username }, fontSize = 32.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.wrapped_with_peer, top.count), fontSize = 15.sp, color = Color(0xFF5EEAD4))
-            } else {
-                Text(stringResource(R.string.wrapped_no_peers), fontSize = 16.sp, color = Color.White.copy(0.8f))
+    val inf = rememberInfiniteTransition(label = "peer_halo")
+    val haloScale by inf.animateFloat(0.95f, 1.38f, infiniteRepeatable(tween(1700, easing = EaseOutCubic)), label = "hs")
+    val haloAlpha by inf.animateFloat(0.55f, 0f, infiniteRepeatable(tween(1700, easing = EaseOutCubic)), label = "ha")
+
+    TeaserToStage(
+        isTeaser = isTeaser,
+        teaser = { TeaserCenter(stringResource(R.string.wrapped_slide2_kicker), stringResource(R.string.wrapped_teaser2)) },
+        stage = {
+            AnimatedContent(
+                targetState = showAct3,
+                transitionSpec = {
+                    (fadeIn(tween(420)) + scaleIn(tween(460, easing = EaseOutCubic), initialScale = 0.94f))
+                        .togetherWith(fadeOut(tween(240)))
+                },
+                label = "circle_phase",
+            ) { showingPodium ->
+                if (!showingPodium) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (top != null) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Canvas(modifier = Modifier.size(164.dp)) {
+                                    drawCircle(
+                                        color = Color(0xFF5EEAD4).copy(alpha = haloAlpha),
+                                        radius = (size.minDimension * 0.36f) * haloScale,
+                                        style = Stroke(width = 2.dp.toPx()),
+                                    )
+                                }
+                                PeerAvatar(top, 116, highlight = true)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text(top.displayName.ifBlank { top.username }, fontSize = 32.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            Spacer(Modifier.height(4.dp))
+                            Text(stringResource(R.string.wrapped_with_peer, top.count), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF5EEAD4))
+                        } else {
+                            Text(stringResource(R.string.wrapped_no_peers), fontSize = 16.sp, color = Color.White.copy(0.8f))
+                        }
+                    }
+                } else {
+                    val scrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+                    ) {
+                        Text(stringResource(R.string.wrapped_slide2_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFF5EEAD4))
+                        Text(stringResource(R.string.wrapped_slide2_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Spacer(Modifier.height(14.dp))
+                        if (top != null) {
+                            val second = m.topPeers.getOrNull(1)
+                            val third = m.topPeers.getOrNull(2)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PodiumColumn(second, 2, 78, Modifier.weight(1f))
+                                PodiumColumn(top, 1, 110, Modifier.weight(1.18f))
+                                PodiumColumn(third, 3, 62, Modifier.weight(1f))
+                            }
+                        }
+                        AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 28 }) {
+                            val mins = (m.voiceSeconds / 60).coerceAtLeast(if (m.voiceSeconds > 0) 1 else 0)
+                            val hours = mins / 60
+                            val rem = mins % 60
+                            val voiceStr = if (hours > 0) "${hours}ч ${rem}м" else "${mins}м"
+                            Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                GlassMetricCard(
+                                    value = voiceStr,
+                                    label = stringResource(R.string.wrapped_voice_minutes, m.voiceCount),
+                                    icon = Icons.Default.Mic,
+                                    accent = Color(0xFF5EEAD4),
+                                    trailing = { LiveEqualizer(Color(0xFF5EEAD4)) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GlassMetricCard(
+                                    value = NumberFormat.getIntegerInstance().format(m.mediaCount),
+                                    label = stringResource(R.string.wrapped_media_sent),
+                                    icon = Icons.Default.Image,
+                                    accent = Color(0xFF38BDF8),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
-        return
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.wrapped_slide2_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFF5EEAD4))
-        Text(stringResource(R.string.wrapped_slide2_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-        Spacer(Modifier.height(14.dp))
-        if (top != null) {
-            val second = m.topPeers.getOrNull(1)
-            val third = m.topPeers.getOrNull(2)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PodiumColumn(second, 2, 78, Modifier.weight(1f))
-                PodiumColumn(top, 1, 108, Modifier.weight(1.18f))
-                PodiumColumn(third, 3, 62, Modifier.weight(1f))
-            }
-        }
-        AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 28 }) {
-            val mins = (m.voiceSeconds / 60).coerceAtLeast(if (m.voiceSeconds > 0) 1 else 0)
-            val hours = mins / 60
-            val rem = mins % 60
-            val voiceStr = if (hours > 0) "${hours}ч ${rem}м" else "${mins}м"
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassMetricCard(
-                    value = voiceStr,
-                    label = stringResource(R.string.wrapped_voice_minutes, m.voiceCount),
-                    icon = Icons.Default.Mic,
-                    accent = Color(0xFF5EEAD4),
-                    trailing = { LiveEqualizer(Color(0xFF5EEAD4)) },
-                    modifier = Modifier.weight(1f),
-                )
-                GlassMetricCard(
-                    value = NumberFormat.getIntegerInstance().format(m.mediaCount),
-                    label = stringResource(R.string.wrapped_media_sent),
-                    icon = Icons.Default.Image,
-                    accent = Color(0xFF38BDF8),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun PodiumColumn(peer: WrappedPeer?, rank: Int, barHeightDp: Int, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (peer != null) {
+            if (rank == 1) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.height(2.dp))
+            }
             PeerAvatar(peer, if (rank == 1) 60 else 44, highlight = rank == 1)
             Spacer(Modifier.height(6.dp))
             Text(peer.displayName.ifBlank { peer.username }, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1184,16 +1424,20 @@ private fun PodiumColumn(peer: WrappedPeer?, rank: Int, barHeightDp: Int, modifi
                     .height(barHeightDp.dp)
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 10.dp, bottomEnd = 10.dp))
                     .background(
-                        if (rank == 1) Brush.verticalGradient(listOf(Color(0x662DD4BF), Color(0x1A38BDF8)))
+                        if (rank == 1) Brush.verticalGradient(listOf(Color(0x702DD4BF), Color(0x1E38BDF8)))
                         else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f)))
                     )
-                    .border(1.dp, Color.White.copy(alpha = if (rank == 1) 0.42f else 0.16f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 10.dp, bottomEnd = 10.dp))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = if (rank == 1) 0.44f else 0.16f),
+                        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                    )
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("#$rank", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text(NumberFormat.getIntegerInstance().format(peer.count), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.86f))
+                Text(NumberFormat.getIntegerInstance().format(peer.count), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.88f))
             }
         }
     }
@@ -1229,89 +1473,106 @@ private fun SlideEmotions(
     isTeaser: Boolean,
     showAct3: Boolean,
     showAct4: Boolean,
+    haptics: WrappedHaptics,
+    muted: Boolean,
 ) {
     val e = data.emotions
-    if (isTeaser) {
-        TeaserCenter(stringResource(R.string.wrapped_slide3_kicker), stringResource(R.string.wrapped_teaser3))
-        return
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
-            Column(Modifier.padding(bottom = 10.dp)) {
-                Text(stringResource(R.string.wrapped_slide3_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFF472B6))
-                Text(stringResource(R.string.wrapped_slide3_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-            }
-        }
-
-        if (e.topReactions.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+    TeaserToStage(
+        isTeaser = isTeaser,
+        teaser = { TeaserCenter(stringResource(R.string.wrapped_slide3_kicker), stringResource(R.string.wrapped_teaser3)) },
+        stage = {
+            val scrollState = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             ) {
-                e.topReactions.forEach { r ->
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color(0x99160A24))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(r.emoji, fontSize = 20.sp)
-                        Text(NumberFormat.getIntegerInstance().format(r.count), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
+                    Column(Modifier.padding(bottom = 10.dp)) {
+                        Text(stringResource(R.string.wrapped_slide3_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFF472B6))
+                        Text(stringResource(R.string.wrapped_slide3_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                 }
-            }
-        }
 
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + scaleIn(initialScale = 0.88f)) {
-            Column(Modifier.padding(top = 14.dp)) {
-                CountUpText(target = e.stickerCount.toLong(), fontSize = 46)
-                Text(stringResource(R.string.wrapped_stickers_sent), fontSize = 14.sp, color = Color.White.copy(0.82f))
-            }
-        }
-
-        AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
-            Column(Modifier.padding(top = 12.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassMetricCard(NumberFormat.getIntegerInstance().format(e.reactionsGiven), stringResource(R.string.wrapped_reactions_given), modifier = Modifier.weight(1f))
-                    GlassMetricCard(NumberFormat.getIntegerInstance().format(e.reactionsReceived), stringResource(R.string.wrapped_reactions_received), modifier = Modifier.weight(1f))
+                if (e.topReactions.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        e.topReactions.forEach { r ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Color(0xA6160A24))
+                                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(r.emoji, fontSize = 20.sp)
+                                Text(NumberFormat.getIntegerInstance().format(r.count), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            }
+                        }
+                    }
                 }
 
-                val stickers = e.topStickers.filter { !it.url.isNullOrBlank() || !it.previewUrl.isNullOrBlank() }.take(3)
-                if (stickers.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.wrapped_top_stickers), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.76f))
-                    Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        stickers.forEach { st ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(Color(0x8C0D1426))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
-                                    .padding(vertical = 10.dp, horizontal = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                VlSticker(
-                                    url = st.url ?: st.previewUrl,
-                                    format = st.format ?: "static",
-                                    previewUrl = st.previewUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(56.dp),
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text("×${st.count}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White.copy(0.9f))
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + scaleIn(initialScale = 0.88f)) {
+                    Column(Modifier.padding(top = 14.dp)) {
+                        CountUpText(target = e.stickerCount.toLong(), fontSize = 46, haptics = haptics, muted = muted)
+                        Text(stringResource(R.string.wrapped_stickers_sent), fontSize = 14.sp, color = Color.White.copy(0.82f))
+                    }
+                }
+
+                AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+                    Column(Modifier.padding(top = 12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassMetricCard(NumberFormat.getIntegerInstance().format(e.reactionsGiven), stringResource(R.string.wrapped_reactions_given), modifier = Modifier.weight(1f))
+                            GlassMetricCard(NumberFormat.getIntegerInstance().format(e.reactionsReceived), stringResource(R.string.wrapped_reactions_received), modifier = Modifier.weight(1f))
+                        }
+
+                        val stickers = e.topStickers.filter { !it.url.isNullOrBlank() || !it.previewUrl.isNullOrBlank() }.take(3)
+                        if (stickers.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(stringResource(R.string.wrapped_top_stickers), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.76f))
+                            Spacer(Modifier.height(8.dp))
+                            val rankColors = listOf(Color(0xFFFACC15), Color(0xFFCBD5E1), Color(0xFFF59E0B))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                stickers.forEachIndexed { idx, st ->
+                                    val rCol = rankColors.getOrElse(idx) { Color.White }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(Color(0x940D1426))
+                                            .border(1.dp, rCol.copy(alpha = 0.34f), RoundedCornerShape(18.dp))
+                                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        VlSticker(
+                                            url = st.url ?: st.previewUrl,
+                                            format = st.format ?: "static",
+                                            previewUrl = st.previewUrl,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(60.dp),
+                                        )
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(
+                                            text = "×${st.count}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = rCol,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1320,68 +1581,95 @@ private fun SlideSignal(
     isTeaser: Boolean,
     showAct3: Boolean,
     showAct4: Boolean,
+    haptics: WrappedHaptics,
+    muted: Boolean,
 ) {
     val s = data.signal
-    if (isTeaser) {
-        TeaserCenter(stringResource(R.string.wrapped_slide4_kicker), stringResource(R.string.wrapped_teaser4))
-        return
-    }
     val km = ((s.stepsTotal * 0.75) / 1000.0).let { if (it >= 10) it.roundToInt().toString() else String.format(Locale.US, "%.1f", it) }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
-            Column(Modifier.padding(bottom = 8.dp)) {
-                Text(stringResource(R.string.wrapped_slide4_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFFB923C))
-                Text(stringResource(R.string.wrapped_slide4_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-            }
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = if (showAct3) Alignment.Start else Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color(0xFFFB923C), modifier = Modifier.size(if (showAct3) 34.dp else 46.dp))
-                CountUpText(target = s.streakBest.toLong(), fontSize = if (showAct3) 48 else 72)
-            }
-            Text(stringResource(R.string.wrapped_best_streak), fontSize = 14.sp, color = Color.White.copy(0.82f))
-        }
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+
+    TeaserToStage(
+        isTeaser = isTeaser,
+        teaser = { TeaserCenter(stringResource(R.string.wrapped_slide4_kicker), stringResource(R.string.wrapped_teaser4)) },
+        stage = {
+            val streakScale by animateFloatAsState(
+                targetValue = if (showAct3) 0.72f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+                label = "streak_scale",
+            )
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0x8C0D1426))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-                    .padding(14.dp),
+                    .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.DirectionsWalk, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(20.dp))
-                    Text(NumberFormat.getIntegerInstance().format(s.stepsTotal), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(420))) {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        Text(stringResource(R.string.wrapped_slide4_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFFB923C))
+                        Text(stringResource(R.string.wrapped_slide4_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    }
                 }
-                Text(stringResource(R.string.wrapped_steps_km, km), fontSize = 12.5.sp, color = Color.White.copy(0.78f))
-                Spacer(Modifier.height(10.dp))
-                val frac by animateFloatAsState(
-                    targetValue = if (showAct4) (s.stepsTotal.toFloat() / 1_500_000f).coerceIn(0.14f, 1f) else 0.04f,
-                    animationSpec = tween(1200, easing = EaseOutCubic),
-                    label = "steps_bar",
-                )
-                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(0.14f))) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(frac)
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFFBBF24), Color(0xFFFB7185)))),
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = streakScale
+                            scaleY = streakScale
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color(0xFFFB923C), modifier = Modifier.size(46.dp))
+                        CountUpText(
+                            target = s.streakBest.toLong(),
+                            fontSize = 68,
+                            haptics = haptics,
+                            muted = muted,
+                            brush = Brush.verticalGradient(listOf(Color(0xFFFFF7ED), Color(0xFFFB923C))),
+                        )
+                    }
+                    Text(stringResource(R.string.wrapped_best_streak), fontSize = 14.sp, color = Color.White.copy(0.82f))
+                }
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0x940D1426))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                            .padding(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(20.dp))
+                            Text(NumberFormat.getIntegerInstance().format(s.stepsTotal), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        }
+                        Text(stringResource(R.string.wrapped_steps_km, km), fontSize = 12.5.sp, color = Color.White.copy(0.78f))
+                        Spacer(Modifier.height(10.dp))
+                        val frac by animateFloatAsState(
+                            targetValue = if (showAct4) (s.stepsTotal.toFloat() / 1_500_000f).coerceIn(0.14f, 1f) else 0.04f,
+                            animationSpec = tween(1200, easing = EaseOutCubic),
+                            label = "steps_bar",
+                        )
+                        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(0.14f))) {
+                            Box(
+                                Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(frac)
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFFFBBF24), Color(0xFFFB7185)))),
+                            )
+                        }
+                    }
+                }
+                AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassMetricCard(NumberFormat.getIntegerInstance().format(s.bitsBalance), stringResource(R.string.wrapped_bits_balance), modifier = Modifier.weight(1f))
+                        GlassMetricCard(s.achievementsCount.toString(), stringResource(R.string.wrapped_achievements), icon = Icons.Default.EmojiEvents, accent = Color(0xFFFACC15), modifier = Modifier.weight(1f))
+                    }
                 }
             }
-        }
-        AnimatedVisibility(visible = showAct4, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassMetricCard(NumberFormat.getIntegerInstance().format(s.bitsBalance), stringResource(R.string.wrapped_bits_balance), modifier = Modifier.weight(1f))
-                GlassMetricCard(s.achievementsCount.toString(), stringResource(R.string.wrapped_achievements), icon = Icons.Default.EmojiEvents, accent = Color(0xFFFACC15), modifier = Modifier.weight(1f))
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1396,40 +1684,49 @@ private fun SlideSocial(
 ) {
     val soc = data.social
     val resolvedCard = liveCard ?: soc.activeCard
-    if (isTeaser) {
-        TeaserCenter(stringResource(R.string.wrapped_slide5_kicker), stringResource(R.string.wrapped_teaser5))
-        return
-    }
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.wrapped_slide5_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFA5B4FC))
-            Text(stringResource(R.string.wrapped_slide5_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-        }
-        Spacer(Modifier.height(14.dp))
-        if (resolvedCard != null) {
-            VlIdCard(
-                card = resolvedCard,
-                person = person,
-                width = 290.dp,
-                emojis = emojis,
-                interactive = true,
-            )
-        } else {
-            GlassMetricCard(stringResource(R.string.wrapped_default_skin), stringResource(R.string.wrapped_active_skin), modifier = Modifier.fillMaxWidth())
-        }
-        AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassMetricCard(soc.giftsSent.toString(), stringResource(R.string.wrapped_gifts_sent), icon = Icons.Default.CardGiftcard, accent = Color(0xFFF472B6), modifier = Modifier.weight(1f))
-                GlassMetricCard(soc.giftsReceived.toString(), stringResource(R.string.wrapped_gifts_received), icon = Icons.Default.CardGiftcard, accent = Color(0xFF38BDF8), modifier = Modifier.weight(1f))
+    TeaserToStage(
+        isTeaser = isTeaser,
+        teaser = { TeaserCenter(stringResource(R.string.wrapped_slide5_kicker), stringResource(R.string.wrapped_teaser5)) },
+        stage = {
+            val scrollState = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wrapped_slide5_kicker).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color(0xFFA5B4FC))
+                    Text(stringResource(R.string.wrapped_slide5_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+                }
+                Spacer(Modifier.height(14.dp))
+                if (resolvedCard != null) {
+                    VlIdCard(
+                        card = resolvedCard,
+                        person = person,
+                        width = 290.dp,
+                        emojis = emojis,
+                        interactive = true,
+                    )
+                } else {
+                    GlassMetricCard(stringResource(R.string.wrapped_default_skin), stringResource(R.string.wrapped_active_skin), modifier = Modifier.fillMaxWidth())
+                }
+                AnimatedVisibility(visible = showAct3, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassMetricCard(soc.giftsSent.toString(), stringResource(R.string.wrapped_gifts_sent), icon = Icons.Default.CardGiftcard, accent = Color(0xFFF472B6), modifier = Modifier.weight(1f))
+                        GlassMetricCard(soc.giftsReceived.toString(), stringResource(R.string.wrapped_gifts_received), icon = Icons.Default.CardGiftcard, accent = Color(0xFF38BDF8), modifier = Modifier.weight(1f))
+                    }
+                }
+                val group = data.messaging.topGroup
+                AnimatedVisibility(visible = showAct4 && group != null, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
+                    if (group != null) {
+                        GlassMetricCard(group.name, "${stringResource(R.string.wrapped_top_group)} · ${group.count}", modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                    }
+                }
             }
-        }
-        val group = data.messaging.topGroup
-        AnimatedVisibility(visible = showAct4 && group != null, enter = fadeIn(tween(480)) + slideInVertically { 24 }) {
-            if (group != null) {
-                GlassMetricCard(group.name, "${stringResource(R.string.wrapped_top_group)} · ${group.count}", modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1438,6 +1735,7 @@ private fun SlideFinale(
     archetype: WrappedArchetype,
     activeMode: IdMode,
     sceneMs: Long,
+    tilt: Offset,
     isPreview: Boolean,
     hasFrostGift: Boolean,
     sharing: Boolean,
@@ -1445,132 +1743,173 @@ private fun SlideFinale(
     onShare: () -> Unit,
     onClaimFrost: () -> Unit,
 ) {
-    if (sceneMs < 1900L) {
-        TeaserCenter("VISORLINK ${data.year}", stringResource(R.string.wrapped_teaser6))
-        return
+    val phase = when {
+        sceneMs < 1900L -> 0
+        sceneMs < 3900L -> 1
+        else -> 2
     }
     val title = archetypeTitle(archetype)
     val desc = archetypeDesc(archetype)
-    if (sceneMs < 3900L) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.wrapped_your_archetype).uppercase(), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = archetype.accent)
-            Spacer(Modifier.height(12.dp))
-            Text(title, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = Color.White)
-            Spacer(Modifier.height(14.dp))
-            Text(desc, fontSize = 15.5.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = Color.White.copy(0.86f))
-        }
-        return
-    }
-
     val km = ((data.signal.stepsTotal * 0.75) / 1000.0).let {
         if (it >= 10) it.roundToInt().toString() else String.format(Locale.US, "%.1f", it)
     }
     val topPeerName = data.messaging.topPeers.firstOrNull()?.displayName ?: "—"
 
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawWithContent {
-                    posterGraphicsLayer.record {
-                        this@drawWithContent.drawContent()
-                    }
-                    drawLayer(posterGraphicsLayer)
-                }
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(archetype.gradTop, archetype.gradMid, archetype.gradBot)))
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.36f), archetype.accent.copy(alpha = 0.45f))),
-                    RoundedCornerShape(26.dp),
-                )
-                .padding(20.dp),
-        ) {
-            Text(
-                text = data.year.toString(),
-                fontSize = 54.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White.copy(alpha = 0.14f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+    AnimatedContent(
+        targetState = phase,
+        transitionSpec = {
+            (fadeIn(tween(480)) + scaleIn(tween(520, easing = EaseOutCubic), initialScale = 0.90f))
+                .togetherWith(fadeOut(tween(260)))
+        },
+        label = "finale_phase",
+    ) { curPhase ->
+        when (curPhase) {
+            0 -> TeaserCenter("VISORLINK ${data.year}", stringResource(R.string.wrapped_teaser6))
+            1 -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.wrapped_your_archetype).uppercase(), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, color = archetype.accent)
+                Spacer(Modifier.height(12.dp))
+                Text(title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = Color.White)
+                Spacer(Modifier.height(14.dp))
+                Text(desc, fontSize = 15.5.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = Color.White.copy(0.86f))
+            }
+            else -> {
+                val inf = rememberInfiniteTransition(label = "poster_shimmer")
+                val shimmerX by inf.animateFloat(-0.6f, 1.6f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "sx")
+
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(scrollState, enabled = scrollState.maxValue > 0),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val badge = when (activeMode) {
-                        IdMode.PROTOGEN -> "QC // PROTOGEN"
-                        IdMode.BEAST -> "BEAST WRAPPED"
-                        IdMode.STANDARD -> "VISORLINK WRAPPED"
-                    }
-                    Row(
+                    // Внешняя 3D-обёртка реагирует на гироскоп; внутренняя записывается ровно для PNG-экспорта
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                if (!sharing) {
+                                    rotationY = tilt.x * 8.5f
+                                    rotationX = -tilt.y * 7.5f
+                                    cameraDistance = 14f * density
+                                }
+                            },
                     ) {
-                        Image(painter = painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(text = badge, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawWithContent {
+                                    posterGraphicsLayer.record {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                    drawLayer(posterGraphicsLayer)
+                                }
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(Brush.linearGradient(listOf(archetype.gradTop, archetype.gradMid, archetype.gradBot)))
+                                .border(
+                                    1.2.dp,
+                                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.38f), archetype.accent.copy(alpha = 0.48f))),
+                                    RoundedCornerShape(26.dp),
+                                ),
+                        ) {
+                            // Тонкий голографический блик поверх постера
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val x = shimmerX * size.width
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
+                                        start = Offset(x - size.width * 0.28f, 0f),
+                                        end = Offset(x + size.width * 0.28f, size.height),
+                                    ),
+                                )
+                            }
+
+                            Box(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                                Text(
+                                    text = data.year.toString(),
+                                    fontSize = 54.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val badge = when (activeMode) {
+                                            IdMode.PROTOGEN -> "QC // PROTOGEN"
+                                            IdMode.BEAST -> "BEAST WRAPPED"
+                                            IdMode.STANDARD -> "VISORLINK WRAPPED"
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(Color.White.copy(alpha = 0.18f))
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Image(painter = painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Text(text = badge, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                        }
+                                        Text("@${data.profile.username.ifBlank { "visorlink" }}", fontSize = 12.sp, color = Color.White.copy(0.84f))
+                                    }
+                                    Column {
+                                        Text(stringResource(R.string.wrapped_your_archetype), fontSize = 11.5.sp, color = Color.White.copy(0.75f))
+                                        Text(title, fontSize = 25.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        Text(desc, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color.White.copy(0.86f))
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        PosterCell(NumberFormat.getIntegerInstance().format(data.messaging.sentTotal), stringResource(R.string.wrapped_sent), Modifier.weight(1f))
+                                        PosterCell(data.signal.streakBest.toString(), stringResource(R.string.wrapped_best_streak), Modifier.weight(1f))
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        PosterCell("$km km", stringResource(R.string.wrapped_steps_label), Modifier.weight(1f))
+                                        PosterCell(topPeerName, stringResource(R.string.wrapped_top_peer), Modifier.weight(1f))
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(data.profile.displayName.ifBlank { "User" }, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.76f))
+                                        Text("visorlink.org · ${data.year}", fontSize = 11.sp, color = Color.White.copy(0.72f))
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Text("@${data.profile.username.ifBlank { "visorlink" }}", fontSize = 12.sp, color = Color.White.copy(0.84f))
-                }
-                Column {
-                    Text(stringResource(R.string.wrapped_your_archetype), fontSize = 11.5.sp, color = Color.White.copy(0.75f))
-                    Text(title, fontSize = 25.sp, fontWeight = FontWeight.Black, color = Color.White)
-                    Text(desc, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color.White.copy(0.86f))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PosterCell(NumberFormat.getIntegerInstance().format(data.messaging.sentTotal), stringResource(R.string.wrapped_sent), Modifier.weight(1f))
-                    PosterCell(data.signal.streakBest.toString(), stringResource(R.string.wrapped_best_streak), Modifier.weight(1f))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PosterCell("$km km", stringResource(R.string.wrapped_steps_label), Modifier.weight(1f))
-                    PosterCell(topPeerName, stringResource(R.string.wrapped_top_peer), Modifier.weight(1f))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(data.profile.displayName.ifBlank { "User" }, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(0.76f))
-                    Text("visorlink.org · ${data.year}", fontSize = 11.sp, color = Color.White.copy(0.72f))
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Button(
+                        onClick = onShare,
+                        enabled = !sharing,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0F172A)),
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.wrapped_share), fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    if (hasFrostGift) {
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = onClaimFrost,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A5C94), contentColor = Color(0xFFF0F9FF)),
+                        ) {
+                            Icon(Icons.Default.CardGiftcard, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.wrapped_claim_frost_btn), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+
+                    if (isPreview) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.wrapped_preview_note), fontSize = 11.sp, color = Color.White.copy(0.58f), textAlign = TextAlign.Center)
+                    }
                 }
             }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Button(
-            onClick = onShare,
-            enabled = !sharing,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0F172A)),
-        ) {
-            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.wrapped_share), fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
-        }
-
-        if (hasFrostGift) {
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onClaimFrost,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A5C94), contentColor = Color(0xFFF0F9FF)),
-            ) {
-                Icon(Icons.Default.CardGiftcard, contentDescription = null, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.wrapped_claim_frost_btn), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-
-        if (isPreview) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.wrapped_preview_note), fontSize = 11.sp, color = Color.White.copy(0.58f), textAlign = TextAlign.Center)
         }
     }
 }
