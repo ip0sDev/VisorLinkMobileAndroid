@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -85,6 +86,52 @@ fun Color.hdrBoost(hdr: WrappedHdrState, boost: Float = 1.45f): Color {
 }
 
 /**
+ * Приводит все цвета градиента к одному цветовому пространству.
+ * Android `GradientShader.detectColorSpace(long[])` бросает `IllegalArgumentException`,
+ * если в одном градиенте смешаны `EXTENDED_SRGB` (после `hdrBoost`) и `SRGB` (например `Color.Transparent`).
+ */
+fun unifyGradientColors(colors: List<Color>): List<Color> {
+    if (colors.none { it.colorSpace != ColorSpaces.Srgb }) return colors
+    return colors.map { if (it.colorSpace == ColorSpaces.ExtendedSrgb) it else it.convert(ColorSpaces.ExtendedSrgb) }
+}
+
+private fun unifyGradientStops(stops: Array<out Pair<Float, Color>>): Array<Pair<Float, Color>> {
+    if (stops.none { it.second.colorSpace != ColorSpaces.Srgb }) {
+        return Array(stops.size) { stops[it] }
+    }
+    return Array(stops.size) { i ->
+        val (f, c) = stops[i]
+        f to if (c.colorSpace == ColorSpaces.ExtendedSrgb) c else c.convert(ColorSpaces.ExtendedSrgb)
+    }
+}
+
+fun wrappedLinearGradient(
+    colors: List<Color>,
+    start: Offset = Offset.Zero,
+    end: Offset = Offset.Infinite,
+): Brush = Brush.linearGradient(colors = unifyGradientColors(colors), start = start, end = end)
+
+fun wrappedHorizontalGradient(colors: List<Color>): Brush =
+    Brush.horizontalGradient(colors = unifyGradientColors(colors))
+
+fun wrappedVerticalGradient(colors: List<Color>): Brush =
+    Brush.verticalGradient(colors = unifyGradientColors(colors))
+
+fun wrappedVerticalGradient(vararg colorStops: Pair<Float, Color>): Brush =
+    Brush.verticalGradient(colorStops = unifyGradientStops(colorStops))
+
+fun wrappedRadialGradient(
+    colors: List<Color>,
+    center: Offset = Offset.Unspecified,
+    radius: Float = Float.POSITIVE_INFINITY,
+): Brush = Brush.radialGradient(colors = unifyGradientColors(colors), center = center, radius = radius)
+
+fun wrappedSweepGradient(
+    colors: List<Color>,
+    center: Offset = Offset.Unspecified,
+): Brush = Brush.sweepGradient(colors = unifyGradientColors(colors), center = center)
+
+/**
  * Настраивает edge-to-edge прозрачные системные панели для окна Dialog и активирует
  * аппаратный режим HDR (COLOR_MODE_HDR + desiredHdrHeadroom на API 34+) либо Wide Color Gamut,
  * аккуратно восстанавливая исходные параметры при закрытии презентации.
@@ -98,7 +145,7 @@ fun rememberWrappedHdrState(): WrappedHdrState {
     DisposableEffect(view, context) {
         val dialogWindow = (view.parent as? DialogWindowProvider)?.window
         val activityWindow = context.findActivity()?.window
-        val windows = listOfNotNull(dialogWindow, activityWindow).distinct()
+        val targetWindow = dialogWindow ?: activityWindow
 
         // Прозрачный edge-to-edge для окна диалога, чтобы systemBarsPadding работал идеально
         if (dialogWindow != null) {
@@ -122,26 +169,26 @@ fun rememberWrappedHdrState(): WrappedHdrState {
         }.getOrDefault(false)
         val supportsWide = runCatching { display?.isWideColorGamut == true }.getOrDefault(false)
 
-        val savedModes = windows.associateWith { w -> runCatching { w.colorMode }.getOrDefault(ActivityInfo.COLOR_MODE_DEFAULT) }
-        val savedHeadrooms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            windows.associateWith { w -> runCatching { w.desiredHdrHeadroom }.getOrDefault(0f) }
+        val savedMode = targetWindow?.let { w -> runCatching { w.colorMode }.getOrDefault(ActivityInfo.COLOR_MODE_DEFAULT) }
+        val savedHeadroom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            targetWindow?.let { w -> runCatching { w.desiredHdrHeadroom }.getOrDefault(0f) }
         } else {
-            emptyMap()
+            null
         }
 
         var activatedHdr = false
-        windows.forEach { w ->
+        if (targetWindow != null) {
             try {
                 when {
                     supportsHdr -> {
-                        w.colorMode = ActivityInfo.COLOR_MODE_HDR
+                        targetWindow.colorMode = ActivityInfo.COLOR_MODE_HDR
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            w.desiredHdrHeadroom = 2.0f
+                            targetWindow.desiredHdrHeadroom = 2.0f
                         }
                         activatedHdr = true
                     }
                     supportsWide -> {
-                        w.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                        targetWindow.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
                     }
                 }
             } catch (_: Throwable) {
@@ -155,11 +202,11 @@ fun rememberWrappedHdrState(): WrappedHdrState {
         )
 
         onDispose {
-            windows.forEach { w ->
+            if (targetWindow != null) {
                 try {
-                    savedModes[w]?.let { w.colorMode = it }
+                    savedMode?.let { targetWindow.colorMode = it }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        savedHeadrooms[w]?.let { w.desiredHdrHeadroom = it }
+                        savedHeadroom?.let { targetWindow.desiredHdrHeadroom = it }
                     }
                 } catch (_: Throwable) {
                 }
@@ -224,7 +271,7 @@ fun Modifier.wrappedFrostedSurface(
                 style = HazeBlurStyle {
                     blurEnabled(true)
                     blurRadius(blurRadius)
-                    noiseFactor(0.03f)
+                    noiseFactor(0f)
                     backgroundColor(Color(0xFF060A15))
                 },
             )
@@ -238,7 +285,7 @@ fun Modifier.wrappedFrostedSurface(
 
     return blurred
         .background(
-            Brush.linearGradient(
+            wrappedLinearGradient(
                 listOf(
                     accent.copy(alpha = 0.11f),
                     tintColor,
@@ -248,7 +295,7 @@ fun Modifier.wrappedFrostedSurface(
         )
         .border(
             width = 1.dp,
-            brush = Brush.linearGradient(listOf(topSpecular, midSpecular, botShadow)),
+            brush = wrappedLinearGradient(listOf(topSpecular, midSpecular, botShadow)),
             shape = shape,
         )
 }
@@ -375,10 +422,10 @@ fun WrappedActionButton(
     val bgMod = when {
         gradient != null -> Modifier
             .clip(shape)
-            .background(Brush.horizontalGradient(gradient))
+            .background(wrappedHorizontalGradient(gradient))
             .border(
                 1.2.dp,
-                Brush.linearGradient(
+                wrappedLinearGradient(
                     listOf(
                         Color.White.hdrBoost(hdr, 1.45f).copy(alpha = 0.72f),
                         accent.hdrBoost(hdr, 1.35f).copy(alpha = 0.36f),
@@ -432,8 +479,9 @@ fun Modifier.cinematicFocusPull(
     reduceMotion: Boolean = false,
 ): Modifier {
     val p = progress.coerceIn(0f, 1f)
-    val blurMod = if (!reduceMotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && p < 0.99f) {
-        Modifier.blur(((1f - p) * 14f).dp)
+    val radiusDp = (1f - p) * 14f
+    val blurMod = if (!reduceMotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radiusDp >= 0.5f) {
+        Modifier.blur(radiusDp.dp)
     } else {
         Modifier
     }

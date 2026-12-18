@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +77,7 @@ fun WrappedEntryBanner(
             .liquidJelly(cardJelly)
             .clip(shape)
             .background(
-                Brush.linearGradient(
+                wrappedLinearGradient(
                     listOf(
                         Color(0x3238BDF8),
                         Color(0x3E818CF8),
@@ -88,7 +87,7 @@ fun WrappedEntryBanner(
             )
             .border(
                 width = 1.dp,
-                brush = Brush.horizontalGradient(
+                brush = wrappedHorizontalGradient(
                     listOf(
                         Color(0x7A38BDF8),
                         Color(0x8C818CF8),
@@ -111,7 +110,7 @@ fun WrappedEntryBanner(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val x = shimmer * size.width
                 drawRect(
-                    brush = Brush.linearGradient(
+                    brush = wrappedLinearGradient(
                         colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
                         start = Offset(x - size.width * 0.25f, 0f),
                         end = Offset(x + size.width * 0.25f, size.height),
@@ -131,7 +130,7 @@ fun WrappedEntryBanner(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF38BDF8)))),
+                    .background(wrappedLinearGradient(listOf(Color(0xFF6366F1), Color(0xFF38BDF8)))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

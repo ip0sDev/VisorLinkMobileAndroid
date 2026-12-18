@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.3"
+agp = "9.6.0-rc01"
 biometric = "1.4.0"
 coilVideo = "2.7.0"
 json = "20261213"

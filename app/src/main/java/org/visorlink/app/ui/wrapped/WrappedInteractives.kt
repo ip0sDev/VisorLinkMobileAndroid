@@ -49,8 +49,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -375,6 +375,7 @@ fun InteractiveYearWaveDeck(
             ) {
                 val w = size.width
                 val h = size.height
+                if (w <= 1f || h <= 1f) return@Canvas
                 val topPad = 14.dp.toPx()
                 val botPad = 10.dp.toPx()
                 val usableH = (h - topPad - botPad).coerceAtLeast(10f)
@@ -414,7 +415,7 @@ fun InteractiveYearWaveDeck(
                 }
                 drawPath(
                     areaPath,
-                    brush = Brush.verticalGradient(
+                    brush = wrappedVerticalGradient(
                         listOf(accent.copy(alpha = 0.34f * waveProgress.value), Color.Transparent),
                     ),
                 )
@@ -430,17 +431,19 @@ fun InteractiveYearWaveDeck(
                 )
 
                 // Комета при первичной отрисовке волны
-                if (waveProgress.value in 0.02f..0.98f) {
+                if (waveProgress.value in 0.02f..0.98f && pm.length > 0f) {
                     val tip = pm.getPosition(segLen)
-                    drawCircle(hdrAccent.copy(alpha = 0.55f), radius = 10.dp.toPx(), center = tip)
-                    drawCircle(hdrWhite, radius = 4.dp.toPx(), center = tip)
+                    if (tip.isSpecified) {
+                        drawCircle(hdrAccent.copy(alpha = 0.55f), radius = 10.dp.toPx(), center = tip)
+                        drawCircle(hdrWhite, radius = 4.dp.toPx(), center = tip)
+                    }
                 }
 
                 // HDR-лазерный курсор на выбранном или пиковом месяце
                 if (activeMonth != null && activeMonth in pts.indices) {
                     val pt = pts[activeMonth]
                     drawLine(
-                        brush = Brush.verticalGradient(listOf(hdrAccent.copy(alpha = 0.85f), Color.Transparent)),
+                        brush = wrappedVerticalGradient(listOf(hdrAccent.copy(alpha = 0.85f), Color.Transparent)),
                         start = Offset(pt.x, 0f),
                         end = Offset(pt.x, h),
                         strokeWidth = 1.6.dp.toPx(),
@@ -678,7 +681,7 @@ fun InteractiveFrostScratchCard(
                                 val cx = (c + 0.5f) * cellW
                                 val cy = (r + 0.5f) * cellH
                                 drawCircle(
-                                    brush = Brush.radialGradient(
+                                    brush = wrappedRadialGradient(
                                         colors = listOf(
                                             Color(0xD6C8F4FF),
                                             Color(0x887DD3FC),
@@ -872,13 +875,13 @@ fun InteractiveHoloPoster(
                     }
                     .clip(shape)
                     .background(
-                        Brush.linearGradient(
+                        wrappedLinearGradient(
                             colors = listOf(archetype.gradTop, archetype.gradMid, archetype.gradBot),
                         )
                     )
                     .border(
                         width = 1.4.dp,
-                        brush = Brush.linearGradient(
+                        brush = wrappedLinearGradient(
                             listOf(
                                 Color.White.hdrBoost(hdr, 1.55f).copy(alpha = 0.62f),
                                 archetype.accent.hdrBoost(hdr, 1.45f).copy(alpha = 0.52f),
@@ -894,7 +897,7 @@ fun InteractiveHoloPoster(
                     val h = size.height
                     val sx = foilShift * w
                     drawRect(
-                        brush = Brush.linearGradient(
+                        brush = wrappedLinearGradient(
                             colors = listOf(Color.Transparent) +
                                 IdCardMaterials.UniqueFoil.map { it.copy(alpha = 0.12f) } +
                                 listOf(Color.Transparent),
@@ -905,7 +908,7 @@ fun InteractiveHoloPoster(
                     )
                     val hdrBeam = Color.White.hdrBoost(hdr, 1.65f)
                     drawRect(
-                        brush = Brush.linearGradient(
+                        brush = wrappedLinearGradient(
                             colors = listOf(Color.Transparent, hdrBeam.copy(alpha = 0.15f), Color.Transparent),
                             start = Offset(sx - w * 0.18f, 0f),
                             end = Offset(sx + w * 0.18f, h),

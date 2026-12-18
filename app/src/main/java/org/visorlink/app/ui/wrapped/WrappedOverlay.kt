@@ -520,7 +520,7 @@ fun WrappedOverlay(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(
+                            wrappedVerticalGradient(
                                 0.0f to Color.Black.copy(alpha = 0.50f),
                                 0.22f to Color.Transparent,
                                 0.76f to Color.Transparent,
@@ -571,7 +571,7 @@ fun WrappedOverlay(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                Brush.radialGradient(
+                                wrappedRadialGradient(
                                     listOf(
                                         flashWhite.copy(alpha = lensFlashAlpha.value),
                                         palette.a.hdrBoost(hdr, 1.5f).copy(alpha = lensFlashAlpha.value * 0.35f),
@@ -755,10 +755,15 @@ fun WrappedOverlay(
                                         try {
                                             val img = posterGraphicsLayer.toImageBitmap().asAndroidBitmap()
                                             val file = withContext(Dispatchers.IO) {
+                                                val safeBmp = if (img.config == Bitmap.Config.HARDWARE) {
+                                                    img.copy(Bitmap.Config.ARGB_8888, false) ?: img
+                                                } else {
+                                                    img
+                                                }
                                                 val dir = File(context.cacheDir, "wrapped").apply { mkdirs() }
                                                 val out = File(dir, "visorlink-wrapped-${data.year}.png")
                                                 FileOutputStream(out).use { fos ->
-                                                    img.compress(Bitmap.CompressFormat.PNG, 95, fos)
+                                                    safeBmp.compress(Bitmap.CompressFormat.PNG, 95, fos)
                                                 }
                                                 out
                                             }
@@ -1107,7 +1112,7 @@ private fun CountUpText(
     fontSize: Int = 62,
     haptics: WrappedHaptics? = null,
     muted: Boolean = true,
-    brush: Brush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.78f))),
+    brush: Brush = wrappedVerticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.78f))),
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
     val mutedState = rememberUpdatedState(muted)
@@ -1296,19 +1301,19 @@ private fun ChapterIntro(
                 Box(modifier = Modifier.size(if (compact) 152.dp else 182.dp), contentAlignment = Alignment.Center) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.34f), Color.Transparent)),
+                            brush = wrappedRadialGradient(listOf(accent.copy(alpha = 0.34f), Color.Transparent)),
                             radius = size.minDimension * 0.54f * pulse,
                         )
                         rotate(spin) {
                             drawCircle(
-                                brush = Brush.sweepGradient(listOf(accent, secondary, Color.Transparent, accent)),
+                                brush = wrappedSweepGradient(listOf(accent, secondary, Color.Transparent, accent)),
                                 radius = size.minDimension / 2f - 4.dp.toPx(),
                                 style = Stroke(width = 2.8.dp.toPx()),
                             )
                         }
                         rotate(-spin * 0.65f) {
                             drawCircle(
-                                brush = Brush.sweepGradient(listOf(Color.Transparent, secondary.copy(alpha = 0.55f), Color.Transparent)),
+                                brush = wrappedSweepGradient(listOf(Color.Transparent, secondary.copy(alpha = 0.55f), Color.Transparent)),
                                 radius = size.minDimension / 2f - 16.dp.toPx(),
                                 style = Stroke(width = 1.6.dp.toPx()),
                             )
@@ -1326,7 +1331,7 @@ private fun ChapterIntro(
                         text = data.year.toString(),
                         modifier = Modifier.cinematicFocusPull(yearFocus, reduceMotion),
                         style = TextStyle(
-                            brush = Brush.linearGradient(listOf(Color.White.hdrBoost(hdr, 1.55f), accent, secondary)),
+                            brush = wrappedLinearGradient(listOf(Color.White.hdrBoost(hdr, 1.55f), accent, secondary)),
                             fontSize = if (compact) 88.sp else 108.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = (-5).sp,
@@ -1427,7 +1432,7 @@ private fun ChapterRhythm(
                         fontSize = if (compact) 56 else 68,
                         haptics = haptics,
                         muted = muted,
-                        brush = Brush.verticalGradient(listOf(Color.White.hdrBoost(hdr, 1.45f), accent.copy(alpha = 0.85f))),
+                        brush = wrappedVerticalGradient(listOf(Color.White.hdrBoost(hdr, 1.45f), accent.copy(alpha = 0.85f))),
                     )
                     Text(
                         text = stringResource(R.string.wrapped_total_messages),
@@ -1872,7 +1877,7 @@ private fun ChapterEmotions(
                             fontSize = if (compact) 40 else 48,
                             haptics = haptics,
                             muted = muted,
-                            brush = Brush.verticalGradient(listOf(Color.White.hdrBoost(hdr, 1.45f), accent)),
+                            brush = wrappedVerticalGradient(listOf(Color.White.hdrBoost(hdr, 1.45f), accent)),
                         )
                         Text(stringResource(R.string.wrapped_stickers_sent), fontSize = 13.sp, color = Color.White.copy(0.80f))
                     }
@@ -2075,7 +2080,7 @@ private fun ChapterSignal(
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(CircleShape)
-                                .background(Brush.radialGradient(listOf(Color(0x66FB923C), Color.Transparent))),
+                                .background(wrappedRadialGradient(listOf(Color(0x66FB923C), Color.Transparent))),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -2090,7 +2095,7 @@ private fun ChapterSignal(
                             fontSize = if (compact) 56 else 68,
                             haptics = haptics,
                             muted = muted,
-                            brush = Brush.verticalGradient(listOf(Color(0xFFFFF7ED).hdrBoost(hdr, 1.5f), Color(0xFFFB923C))),
+                            brush = wrappedVerticalGradient(listOf(Color(0xFFFFF7ED).hdrBoost(hdr, 1.5f), Color(0xFFFB923C))),
                         )
                     }
                     Text(stringResource(R.string.wrapped_best_streak), fontSize = 13.5.sp, color = Color.White.copy(0.84f))
@@ -2130,7 +2135,7 @@ private fun ChapterSignal(
                                         .fillMaxHeight()
                                         .fillMaxWidth(frac)
                                         .background(
-                                            Brush.horizontalGradient(
+                                            wrappedHorizontalGradient(
                                                 listOf(Color(0xFFFBBF24).hdrBoost(hdr, 1.45f), Color(0xFFFB7185).hdrBoost(hdr, 1.4f)),
                                             )
                                         ),

@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
@@ -128,9 +127,10 @@ uniform float3 uColC;
 uniform float uDarkBase;
 
 half4 main(float2 fragCoord) {
-    float2 uv = fragCoord / max(uRes, float2(1.0));
-    float2 p = uv * 2.0 - 1.0;
-    float aspect = uRes.x / max(uRes.y, 1.0);
+    float2 safeRes = max(uRes, float2(1.0, 1.0));
+    float2 uv = fragCoord / safeRes;
+    float2 p = uv * 2.0 - float2(1.0, 1.0);
+    float aspect = safeRes.x / safeRes.y;
     p.x *= aspect;
 
     // Параллакс по гироскопу
@@ -155,21 +155,20 @@ half4 main(float2 fragCoord) {
     col += uColB * ribbonB * 0.34;
     col += uColC * caustic * (0.75 + ribbonA);
 
-    // Интерактивная световая линза и волна ряби вокруг пальца
-    if (uTouchEnergy > 0.005) {
-        float2 tp = (uTouch / max(uRes, float2(1.0))) * 2.0 - 1.0;
-        tp.x *= aspect;
-        float dist = length(p - tp);
-        float glow = exp(-dist * 3.4) * uTouchEnergy * 0.48;
-        float ringR = (1.0 - uTouchEnergy) * 0.95 + 0.06;
-        float ring = exp(-abs(dist - ringR) * 22.0) * uTouchEnergy * 0.55;
-        col += mix(uColA, float3(1.0), 0.45) * (glow + ring);
-    }
+    // Интерактивная световая линза и волна ряби вокруг пальца (без ветвления — все uniform активны)
+    float te = clamp(uTouchEnergy, 0.0, 1.0);
+    float2 tp = (uTouch / safeRes) * 2.0 - float2(1.0, 1.0);
+    tp.x *= aspect;
+    float dist = length(p - tp);
+    float glow = exp(-dist * 3.4) * te * 0.48;
+    float ringR = (1.0 - te) * 0.95 + 0.06;
+    float ring = exp(-abs(dist - ringR) * 22.0) * te * 0.55;
+    col += mix(uColA, float3(1.0, 1.0, 1.0), 0.45) * (glow + ring);
 
     // Лёгкая кинематографичная виньетка по краям
     float vig = clamp(1.0 - dot(p * float2(0.45, 0.42), p * float2(0.45, 0.42)), 0.32, 1.0);
     col *= vig;
-    return half4(col, 1.0);
+    return half4(half(col.x), half(col.y), half(col.z), half(1.0));
 }
 """
 
@@ -205,6 +204,7 @@ fun WrappedBackdropCanvas(
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
     var frameTick by remember { mutableIntStateOf(0) }
+    var shaderFailed by remember { mutableStateOf(false) }
 
     val agslShader = remember(reduceMotion) {
         if (!reduceMotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -354,26 +354,36 @@ fun WrappedBackdropCanvas(
         val py = tilt.y * 38f
 
         // ── Слой 1: AGSL-шейдер авроры и каустик (API 33+) или градиентный фоллбэк ──
-        if (agslShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            agslShader.setFloatUniform("uRes", w, h)
-            agslShader.setFloatUniform("uTime", t)
-            agslShader.setFloatUniform("uTilt", tilt.x, tilt.y)
-            agslShader.setFloatUniform("uTouch", touchPoint.x, touchPoint.y)
-            agslShader.setFloatUniform("uTouchEnergy", touchEnergy)
-            agslShader.setFloatUniform("uPulse", p.coerceIn(0f, 1.5f))
-            agslShader.setFloatUniform("uColA", cA.red, cA.green, cA.blue)
-            agslShader.setFloatUniform("uColB", cB.red, cB.green, cB.blue)
-            agslShader.setFloatUniform("uColC", cC.red, cC.green, cC.blue)
-            agslShader.setFloatUniform("uDarkBase", if (mode == IdMode.BEAST) 1f else 0f)
-            drawRect(brush = ShaderBrush(agslShader))
+        val drewShader = if (!shaderFailed && agslShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                agslShader.setFloatUniform("uRes", w, h)
+                agslShader.setFloatUniform("uTime", t)
+                agslShader.setFloatUniform("uTilt", tilt.x, tilt.y)
+                agslShader.setFloatUniform("uTouch", touchPoint.x, touchPoint.y)
+                agslShader.setFloatUniform("uTouchEnergy", touchEnergy)
+                agslShader.setFloatUniform("uPulse", p.coerceIn(0f, 1.5f))
+                agslShader.setFloatUniform("uColA", cA.red, cA.green, cA.blue)
+                agslShader.setFloatUniform("uColB", cB.red, cB.green, cB.blue)
+                agslShader.setFloatUniform("uColC", cC.red, cC.green, cC.blue)
+                agslShader.setFloatUniform("uDarkBase", if (mode == IdMode.BEAST) 1f else 0f)
+                drawRect(brush = ShaderBrush(agslShader))
+                true
+            } catch (_: Throwable) {
+                shaderFailed = true
+                false
+            }
         } else {
+            false
+        }
+
+        if (!drewShader) {
             val baseCol = if (mode == IdMode.BEAST) Color(0xFF100906) else Color(0xFF040712)
             drawRect(baseCol)
             val cx1 = w * (0.5f + sin(t * 0.35f) * 0.16f) + px
             val cy1 = h * (0.35f + cos(t * 0.27f) * 0.14f) + py
             val rad1 = maxOf(w, h) * (0.68f + p * 0.16f)
             drawCircle(
-                brush = Brush.radialGradient(
+                brush = wrappedRadialGradient(
                     colors = listOf(cA.copy(alpha = 0.42f), cB.copy(alpha = 0.16f), Color.Transparent),
                     center = Offset(cx1, cy1),
                     radius = rad1,
@@ -385,7 +395,7 @@ fun WrappedBackdropCanvas(
             val cy2 = h * (0.76f + sin(t * 0.3f) * 0.12f) - py
             val rad2 = maxOf(w, h) * 0.58f
             drawCircle(
-                brush = Brush.radialGradient(
+                brush = wrappedRadialGradient(
                     colors = listOf(cB.copy(alpha = 0.34f), cC.copy(alpha = 0.10f), Color.Transparent),
                     center = Offset(cx2, cy2),
                     radius = rad2,
@@ -396,7 +406,7 @@ fun WrappedBackdropCanvas(
             if (touchEnergy > 0.01f) {
                 val r = maxOf(w, h) * (0.14f + (1f - touchEnergy) * 0.32f)
                 drawCircle(
-                    brush = Brush.radialGradient(
+                    brush = wrappedRadialGradient(
                         listOf(cA.hdrBoost(hdr, 1.5f).copy(alpha = 0.35f * touchEnergy), Color.Transparent),
                         center = touchPoint,
                         radius = r,
@@ -472,7 +482,7 @@ fun WrappedBackdropCanvas(
                     val fy = h * (1.05f - ((t * 0.09f + i * 0.13f) % 1.15f))
                     val r = (18f + (i % 4) * 10f) * density
                     drawCircle(
-                        brush = Brush.radialGradient(
+                        brush = wrappedRadialGradient(
                             listOf((if (i % 2 == 0) hdrA else hdrB).copy(alpha = 0.28f), Color.Transparent),
                             center = Offset(fx, fy),
                             radius = r,
@@ -512,7 +522,7 @@ fun WrappedBackdropCanvas(
                 for (i in 0 until rayCount) {
                     val a = (i / rayCount.toFloat()) * (2f * PI.toFloat()) + t * 0.14f
                     drawLine(
-                        brush = Brush.linearGradient(
+                        brush = wrappedLinearGradient(
                             colors = listOf(hdrA.copy(alpha = 0.24f), Color.Transparent),
                             start = Offset(halfW, halfH),
                             end = Offset(halfW + cos(a) * maxR, halfH + sin(a) * maxR),
