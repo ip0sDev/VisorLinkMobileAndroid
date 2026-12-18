@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -550,15 +551,14 @@ object WrappedSoundEngine {
         (v.coerceIn(-0.98, 0.98) * Short.MAX_VALUE).toInt().toShort()
 
     private fun launchSfx(block: suspend () -> Unit) {
-        lateinit var job: Job
-        job = scope.launch {
-            try {
-                block()
-            } finally {
-                activeSfxJobs.remove(job)
-            }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            block()
         }
         activeSfxJobs.add(job)
+        job.invokeOnCompletion {
+            activeSfxJobs.remove(job)
+        }
+        job.start()
     }
 
     private suspend fun playStaticSfx(pcm: ShortArray, durationMs: Long) {
