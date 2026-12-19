@@ -204,6 +204,7 @@ class MainActivity : AppCompatActivity() {
                   org.visorlink.app.ui.idcard.LocalIdModeState provides idModeState,
                   org.visorlink.app.ui.components.LocalVlHazeSession provides vlHazeSession,
                   org.visorlink.app.ui.theme.LocalUiExperiment2612 provides appFlags.uiExperiment2612,
+                  org.visorlink.app.ui.theme.LocalUiExperimentVariant provides appFlags.uiExperimentVariant,
               ) {
                 ServiceModeGuard(authViewModel = authViewModel) {
                     AppCheckGuard {

@@ -27,9 +27,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -132,6 +134,7 @@ internal fun ExperimentSettingsContent(
     val discoverEnabled by themeViewModel.discoverEnabled.collectAsStateWithLifecycle()
     val musicEnabled by themeViewModel.musicEnabled.collectAsStateWithLifecycle()
     val idModeState = org.visorlink.app.ui.idcard.LocalIdModeState.current
+    val variant = LocalUiExperimentVariant.current
 
     var showThemeSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
@@ -162,7 +165,11 @@ internal fun ExperimentSettingsContent(
             UserProfileTheme(profile = p, currentUser = p, applyAccentHex = true) {
                 val appearance = ProfileAppearance.resolve(owner = p, viewer = p)
                 val pcs = MaterialTheme.colorScheme
-                val heroShape = RoundedCornerShape(24.dp)
+                val heroShape = when (variant) {
+                    2 -> RoundedCornerShape(28.dp)
+                    3 -> RoundedCornerShape(12.dp)
+                    else -> RoundedCornerShape(24.dp)
+                }
                 val heroInteraction = remember { MutableInteractionSource() }
                 val heroPressed by heroInteraction.collectIsPressedAsState()
                 val heroScale by animateFloatAsState(
@@ -170,6 +177,27 @@ internal fun ExperimentSettingsContent(
                     animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
                     label = "profile_hero_scale"
                 )
+                val isDarkHero = pcs.surface.luminance() < 0.5f
+                val heroShadow = when (variant) {
+                    4 -> Modifier.shadow(
+                        elevation = 14.dp,
+                        shape = heroShape,
+                        ambientColor = pcs.primary.copy(alpha = 0.28f),
+                        spotColor = Color.Black.copy(alpha = if (isDarkHero) 0.50f else 0.25f)
+                    )
+                    5 -> Modifier.shadow(
+                        elevation = 16.dp,
+                        shape = heroShape,
+                        ambientColor = pcs.primary.copy(alpha = 0.36f),
+                        spotColor = pcs.primary.copy(alpha = 0.24f)
+                    )
+                    else -> Modifier
+                }
+                val heroBg = when (variant) {
+                    3 -> pcs.surface
+                    5 -> pcs.surfaceContainerLow.copy(alpha = if (isDarkHero) 0.48f else 0.62f)
+                    else -> pcs.surfaceContainerLow
+                }
 
                 Box(
                     modifier = Modifier
@@ -179,9 +207,16 @@ internal fun ExperimentSettingsContent(
                             scaleX = heroScale
                             scaleY = heroScale
                         }
+                        .then(heroShadow)
                         .clip(heroShape)
-                        .background(pcs.surfaceContainerLow, heroShape)
-                        .border(0.75.dp, pcs.outlineVariant.copy(alpha = 0.16f), heroShape)
+                        .then(if (variant == 5) Modifier.vlBackdropBlur() else Modifier)
+                        .background(heroBg, heroShape)
+                        .border(
+                            if (variant == 3 || variant == 5) 1.dp else 0.75.dp,
+                            if (variant == 5) Color.White.copy(alpha = if (isDarkHero) 0.26f else 0.85f)
+                            else pcs.outlineVariant.copy(alpha = if (variant == 3) 0.45f else 0.16f),
+                            heroShape
+                        )
                         .clickable(
                             interactionSource = heroInteraction,
                             indication = null
@@ -196,9 +231,70 @@ internal fun ExperimentSettingsContent(
                             contentDescription = null,
                             modifier = Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop,
-                            alpha = 0.28f,
+                            alpha = if (variant == 3) 0.16f else 0.28f,
                         )
                     }
+                    if (variant == 2) {
+                        // Вариант 2 (Editorial): крупный центрированный портретный блок профиля
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(84.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(pcs.primary.copy(alpha = 0.14f))
+                                    .padding(3.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(modifier = Modifier.clip(RoundedCornerShape(23.dp))) {
+                                    AvatarWithPresence(
+                                        avatarUrl = p.avatarUrl,
+                                        displayName = p.displayName.ifEmpty { p.username },
+                                        isOnline = true,
+                                        size = 78.dp
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = p.displayName.ifEmpty { p.username } + (appearance.emojis?.let { " $it" } ?: ""),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 22.sp
+                                ),
+                                color = pcs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = pcs.primary.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = "@${p.username}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = pcs.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (p.bio?.isNotBlank() == true) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = p.bio,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = pcs.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         appearance.bannerUrl?.let { url ->
                             AsyncImage(
@@ -284,6 +380,7 @@ internal fun ExperimentSettingsContent(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -952,6 +1049,7 @@ private fun BentoQuickTile(
     highlighted: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
+    val variant = LocalUiExperimentVariant.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -959,9 +1057,47 @@ private fun BentoQuickTile(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
         label = "bento_tile_scale"
     )
-    val shape = RoundedCornerShape(18.dp)
-    val bg = if (highlighted) accent.copy(alpha = 0.14f) else cs.surfaceContainerLow
-    val border = if (highlighted) accent.copy(alpha = 0.30f) else cs.outlineVariant.copy(alpha = 0.14f)
+    val isDark = cs.surface.luminance() < 0.5f
+    val shape = when (variant) {
+        2 -> RoundedCornerShape(22.dp)
+        3 -> RoundedCornerShape(12.dp)
+        4, 5 -> RoundedCornerShape(20.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
+    val bg = when {
+        variant == 3 -> if (highlighted) cs.onSurface else cs.surface
+        variant == 5 -> (if (highlighted) accent.copy(alpha = 0.24f) else cs.surfaceContainerLow).copy(alpha = if (isDark) 0.52f else 0.64f)
+        highlighted -> accent.copy(alpha = 0.14f)
+        variant == 4 -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+        else -> cs.surfaceContainerLow
+    }
+    val border = when {
+        variant == 3 -> cs.outlineVariant.copy(alpha = 0.45f)
+        variant == 5 -> if (highlighted) accent.copy(alpha = 0.55f) else Color.White.copy(alpha = if (isDark) 0.24f else 0.82f)
+        highlighted -> accent.copy(alpha = 0.30f)
+        else -> cs.outlineVariant.copy(alpha = 0.14f)
+    }
+    val bentoShadow = when (variant) {
+        4 -> Modifier.shadow(
+            elevation = if (isPressed) 2.dp else 10.dp,
+            shape = shape,
+            ambientColor = accent.copy(alpha = 0.28f),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
+        )
+        5 -> Modifier.shadow(
+            elevation = if (isPressed) 3.dp else 12.dp,
+            shape = shape,
+            ambientColor = accent.copy(alpha = 0.38f),
+            spotColor = accent.copy(alpha = 0.25f)
+        )
+        else -> Modifier
+    }
+    val titleColor = if (variant == 3 && highlighted) cs.surface else cs.onSurface
+    val subColor = when {
+        variant == 3 && highlighted -> cs.surface.copy(alpha = 0.78f)
+        highlighted -> accent
+        else -> cs.onSurfaceVariant
+    }
 
     Box(
         modifier = modifier
@@ -969,9 +1105,11 @@ private fun BentoQuickTile(
                 scaleX = scale
                 scaleY = scale
             }
+            .then(bentoShadow)
             .clip(shape)
+            .then(if (variant == 5) Modifier.vlBackdropBlur() else Modifier)
             .background(bg, shape)
-            .border(0.75.dp, border, shape)
+            .border(if (variant == 5) 1.dp else 0.75.dp, border, shape)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
@@ -992,17 +1130,18 @@ private fun BentoQuickTile(
             }
             Column {
                 Text(
-                    text = title,
-                    fontSize = 13.5.sp,
+                    text = if (variant == 3) title.uppercase() else title,
+                    fontFamily = if (variant == 3) androidx.compose.ui.text.font.FontFamily.Monospace else null,
+                    fontSize = if (variant == 3) 12.sp else 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface,
+                    color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.5.sp,
-                    color = if (highlighted) accent else cs.onSurfaceVariant,
+                    color = subColor,
                     fontWeight = if (highlighted) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -104,6 +104,7 @@ fun ChatListScreen(
 
     val isLed = VlTheme.tokens.led != null
     val uiExperiment = LocalUiExperiment2612.current
+    val uiVariant = LocalUiExperimentVariant.current
     val totalUnread = remember(chats, viewModel.currentUid) {
         chats.sumOf { it.unreadCountFor(viewModel.currentUid) }
     }
@@ -181,13 +182,45 @@ fun ChatListScreen(
                 title = {
                     Column {
                         if (uiExperiment) {
-                            Text(
-                                text = stringResource(R.string.nav_tab_chats),
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.4).sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            when (uiVariant) {
+                                2 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.nav_tab_chats),
+                                        fontSize = 27.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.6).sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (totalUnread > 0) {
+                                        Spacer(Modifier.width(8.dp))
+                                        ChatUnreadBadge(count = totalUnread)
+                                    }
+                                }
+                                3 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.nav_tab_chats).uppercase(),
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "[${chats.size.toString().padStart(2, '0')}]",
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                else -> Text(
+                                    text = stringResource(R.string.nav_tab_chats),
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         } else {
                             VlBarBrandText(stringResource(R.string.chatlist_title))
                         }
@@ -454,18 +487,47 @@ fun ChatListScreen(
                         if (uiExperiment) {
                             item(key = "clean_search_pill") {
                                 val cs = MaterialTheme.colorScheme
+                                val searchShape = when (uiVariant) {
+                                    2 -> RoundedCornerShape(18.dp)
+                                    3 -> RoundedCornerShape(10.dp)
+                                    4, 5 -> RoundedCornerShape(24.dp)
+                                    else -> RoundedCornerShape(22.dp)
+                                }
+                                val searchBg = when (uiVariant) {
+                                    2 -> cs.surfaceContainerLow
+                                    3 -> cs.surface
+                                    4 -> cs.surfaceContainerLowest
+                                    5 -> cs.surface.copy(alpha = 0.48f)
+                                    else -> cs.surfaceContainerHigh.copy(alpha = 0.72f)
+                                }
+                                val searchBorder = when (uiVariant) {
+                                    2 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f))
+                                    3 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f))
+                                    4 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.26f))
+                                    5 -> BorderStroke(
+                                        1.1.dp,
+                                        androidx.compose.ui.graphics.Brush.linearGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.35f),
+                                                cs.primary.copy(alpha = 0.22f),
+                                                Color.White.copy(alpha = 0.14f)
+                                            )
+                                        )
+                                    )
+                                    else -> BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.14f))
+                                }
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .padding(horizontal = if (uiVariant == 2) 12.dp else 14.dp, vertical = 8.dp)
+                                        .clip(searchShape)
                                         .clickable {
                                             haptic.perform(HapticType.CLICK, hapticEnabled)
                                             onOpenSearch()
                                         },
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = cs.surfaceContainerHigh.copy(alpha = 0.72f),
-                                    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.14f))
+                                    shape = searchShape,
+                                    color = searchBg,
+                                    border = searchBorder
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -481,8 +543,13 @@ fun ChatListScreen(
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Text(
-                                            text = stringResource(R.string.chatlist_search_placeholder),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            text = if (uiVariant == 3) stringResource(R.string.chatlist_search_placeholder).uppercase()
+                                            else stringResource(R.string.chatlist_search_placeholder),
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = if (uiVariant == 3) androidx.compose.ui.text.font.FontFamily.Monospace else null,
+                                                fontSize = if (uiVariant == 3) 12.sp else 14.sp,
+                                                letterSpacing = if (uiVariant == 3) 0.5.sp else 0.sp
+                                            ),
                                             color = cs.onSurfaceVariant.copy(alpha = 0.72f),
                                             maxLines = 1
                                         )

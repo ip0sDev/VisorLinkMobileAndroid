@@ -85,7 +85,25 @@ class FlagsRepository(
             emptyMap<String, Any?>()
         }
 
-        _flags.value = AppFlags(serverClaims = cachedClaims, localOverrides = cleanOverrides)
+        val intOverridesJson = prefs.getString("local_int_overrides", null)
+        val intOverrides = try {
+            if (intOverridesJson != null) {
+                val map = mutableMapOf<String, Int>()
+                val json = JSONObject(intOverridesJson)
+                json.keys().forEach { key ->
+                    map[key] = json.getInt(key)
+                }
+                map
+            } else emptyMap()
+        } catch (e: Exception) {
+            emptyMap<String, Int>()
+        }
+
+        _flags.value = AppFlags(
+            serverClaims = cachedClaims,
+            localOverrides = cleanOverrides,
+            localIntOverrides = intOverrides
+        )
     }
 
     fun getInstallId(): String {
@@ -276,6 +294,21 @@ class FlagsRepository(
 
         saveOverrides(currentOverrides)
         _flags.value = _flags.value.copy(localOverrides = currentOverrides)
+    }
+
+    /** Локальное переопределение числового варианта флага (например `vl_ui_expirement_2612` = 0..3). */
+    fun setIntFlag(key: String, value: Int?) {
+        val canonical = AppFlags.canonical(key)
+        val currentInt = _flags.value.localIntOverrides.toMutableMap()
+        if (value == null) {
+            currentInt.remove(canonical)
+        } else {
+            currentInt[canonical] = value
+        }
+        val json = JSONObject()
+        currentInt.forEach { (k, v) -> json.put(k, v) }
+        prefs.edit().putString("local_int_overrides", json.toString()).apply()
+        _flags.value = _flags.value.copy(localIntOverrides = currentInt)
     }
 
     private fun saveOverrides(overrides: Map<String, Boolean>) {

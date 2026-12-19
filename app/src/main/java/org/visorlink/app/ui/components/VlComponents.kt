@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.geometry.CornerRadius
@@ -758,9 +759,61 @@ fun VlSettingsSection(
     val tokens = VlTheme.tokens
     val titleColor = if (isPremium) Color(0xFFC5A059) else cs.primary
 
-    // Экспериментальный редизайн V2: мягкие воздушные секции (20dp) без резких рамок и двойных теней
+    // Экспериментальный редизайн (варианты 1..5)
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val sectionShape = RoundedCornerShape(20.dp)
+        val variant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
+        val isDark = cs.surface.luminance() < 0.5f
+        val sectionShape = when (variant) {
+            2 -> RoundedCornerShape(24.dp)
+            3 -> RoundedCornerShape(12.dp)
+            4, 5 -> RoundedCornerShape(22.dp)
+            else -> RoundedCornerShape(20.dp)
+        }
+        val sectionBg = when (variant) {
+            3 -> cs.surface
+            4 -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+            5 -> cs.surfaceContainerLow.copy(alpha = if (isDark) 0.52f else 0.64f)
+            else -> cs.surfaceContainerLow
+        }
+        val sectionBorder = when (variant) {
+            3 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.42f))
+            4 -> BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDark) 0.20f else 0.90f),
+                        cs.outlineVariant.copy(alpha = 0.14f)
+                    )
+                )
+            )
+            5 -> BorderStroke(
+                1.1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDark) 0.30f else 0.88f),
+                        cs.primary.copy(alpha = 0.18f),
+                        Color.White.copy(alpha = if (isDark) 0.10f else 0.45f)
+                    )
+                )
+            )
+            2 -> BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.16f))
+            else -> BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.12f))
+        }
+        val sectionShadow = when (variant) {
+            4 -> Modifier.shadow(
+                elevation = 10.dp,
+                shape = sectionShape,
+                ambientColor = cs.primary.copy(alpha = 0.16f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
+            )
+            5 -> Modifier.shadow(
+                elevation = 14.dp,
+                shape = sectionShape,
+                ambientColor = cs.primary.copy(alpha = 0.26f),
+                spotColor = cs.primary.copy(alpha = 0.18f)
+            )
+            else -> Modifier
+        }
         Column(modifier = modifier) {
             Row(
                 Modifier
@@ -770,7 +823,7 @@ fun VlSettingsSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    if (tokens.isForge) {
+                    if (tokens.isForge || variant == 3) {
                         org.visorlink.app.ui.components.led.VlLedDot(
                             size = 4.dp,
                             color = if (isPremium) Color(0xFFC5A059) else (tokens.led?.color ?: cs.primary),
@@ -778,11 +831,12 @@ fun VlSettingsSection(
                         )
                     }
                     Text(
-                        text = title.uppercase(),
+                        text = if (variant == 2) title else title.uppercase(),
                         color = if (isPremium) Color(0xFFC5A059) else cs.onSurfaceVariant.copy(alpha = 0.85f),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp,
-                        letterSpacing = 0.7.sp,
+                        fontFamily = if (variant == 3) FontFamily.Monospace else null,
+                        fontWeight = if (variant == 2) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = if (variant == 2) 13.5.sp else 11.5.sp,
+                        letterSpacing = if (variant == 3) 1.1.sp else if (variant == 2) 0.sp else 0.7.sp,
                     )
                 }
                 if (isPremium) {
@@ -797,10 +851,23 @@ fun VlSettingsSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .padding(horizontal = 16.dp, vertical = if (variant == 4 || variant == 5) 4.dp else 2.dp)
+                    .then(sectionShadow)
                     .clip(sectionShape)
-                    .background(cs.surfaceContainerLow, sectionShape)
-                    .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.12f), sectionShape)
+                    .then(if (variant == 5) Modifier.vlBackdropBlur() else Modifier)
+                    .background(sectionBg, sectionShape)
+                    .then(
+                        if (variant == 5) Modifier.background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.10f else 0.30f),
+                                    Color.Transparent
+                                )
+                            ),
+                            sectionShape
+                        ) else Modifier
+                    )
+                    .border(sectionBorder, sectionShape)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     content()
@@ -920,9 +987,14 @@ fun VlSettingsItem(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    // Экспериментальный редизайн V2: воздушная строка настроек с тактильным микро-откликом
+    // Экспериментальный редизайн (варианты 1 / 2 / 3)
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val cleanIconShape = RoundedCornerShape(11.dp)
+        val variant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
+        val cleanIconShape = when (variant) {
+            2 -> RoundedCornerShape(13.dp)
+            3 -> RoundedCornerShape(8.dp)
+            else -> RoundedCornerShape(11.dp)
+        }
         val itemScale by animateFloatAsState(
             targetValue = if (isPressed && (onClick != null || onLongClick != null)) 0.985f else 1f,
             animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
@@ -952,14 +1024,21 @@ fun VlSettingsItem(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = if (variant == 3) 11.dp else 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(if (variant == 2) 38.dp else 34.dp)
                         .clip(cleanIconShape)
-                        .background(color.copy(alpha = 0.14f), cleanIconShape),
+                        .background(
+                            if (variant == 3) Color.Transparent else color.copy(alpha = 0.14f),
+                            cleanIconShape
+                        )
+                        .then(
+                            if (variant == 3) Modifier.border(1.dp, color.copy(alpha = 0.45f), cleanIconShape)
+                            else Modifier
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
@@ -968,7 +1047,7 @@ fun VlSettingsItem(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (variant == 2) FontWeight.SemiBold else FontWeight.Medium,
                         fontSize = 15.sp,
                         color = if (isDestructive) color else cs.onSurface,
                         maxLines = 1,
@@ -1000,9 +1079,9 @@ fun VlSettingsItem(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 66.dp, end = 16.dp)
-                        .height(0.5.dp)
-                        .background(cs.outlineVariant.copy(alpha = 0.12f))
+                        .padding(start = if (variant == 3) 0.dp else 66.dp, end = if (variant == 3) 0.dp else 16.dp)
+                        .height(if (variant == 3) 0.75.dp else 0.5.dp)
+                        .background(cs.outlineVariant.copy(alpha = if (variant == 3) 0.25f else 0.12f))
                 )
             }
         }

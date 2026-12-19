@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -220,21 +221,35 @@ fun ChatListFab(
             if (tokens.isForge) tokens.shapes.button else CircleShape
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
-        val fabShape = if (uiExperiment) {
-            RoundedCornerShape(18.dp)
-        } else {
-            VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
+        val uiVariant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
+        val fabShape = when {
+            !uiExperiment -> VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
+            uiVariant == 2 -> CircleShape
+            uiVariant == 3 -> RoundedCornerShape(12.dp)
+            else -> RoundedCornerShape(18.dp)
         }
+        val resolvedFabBg = if (uiExperiment && uiVariant == 3 && !showMenu) cs.onSurface else fabContainerColor
+        val resolvedFabFg = if (uiExperiment && uiVariant == 3 && !showMenu) cs.surface else fabContentColor
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
+
+        val fabShadowMod = if (uiExperiment && (uiVariant == 4 || uiVariant == 5) && !showMenu) {
+            Modifier.shadow(
+                elevation = 16.dp,
+                shape = fabShape,
+                ambientColor = cs.primary.copy(alpha = 0.50f),
+                spotColor = cs.primary.copy(alpha = 0.45f)
+            )
+        } else Modifier
 
         VlFab(
             onClick = { haptic.perform(HapticType.SELECTION, hapticEnabled); onToggle() },
             modifier = Modifier
                 .semantics { contentDescription = fabLabel }
+                .then(fabShadowMod)
                 .then(if (allowJelly) Modifier.liquidJelly(fabJelly) else Modifier),
             size = if (uiExperiment) 54.dp else 56.dp,
-            containerColor = fabContainerColor,
+            containerColor = resolvedFabBg,
             glowActive = !showMenu && !uiExperiment,
             shape = fabShape,
             interactionSource = interactionSource,
@@ -253,7 +268,7 @@ fun ChatListFab(
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
-                        tint = fabContentColor,
+                        tint = resolvedFabFg,
                         modifier = Modifier
                             .size(23.dp)
                             .graphicsLayer {
@@ -268,7 +283,7 @@ fun ChatListFab(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = null,
-                        tint = fabContentColor,
+                        tint = resolvedFabFg,
                         modifier = Modifier
                             .size(24.dp)
                             .graphicsLayer {

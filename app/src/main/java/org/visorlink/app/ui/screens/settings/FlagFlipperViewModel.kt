@@ -12,4 +12,8 @@ class FlagFlipperViewModel(
     fun toggleFlag(key: String, enabled: Boolean) {
         flagsRepository.toggleFlag(key, enabled)
     }
+
+    fun setIntFlag(key: String, value: Int?) {
+        flagsRepository.setIntFlag(key, value)
+    }
 }

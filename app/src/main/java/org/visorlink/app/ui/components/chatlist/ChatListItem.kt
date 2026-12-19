@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -553,47 +554,179 @@ private fun CleanChatListItem(
     val isDark = cs.surface.luminance() < 0.5f
     val accentColor = tokens.led?.color ?: cs.primary
     val hasUnread = unreadCount > 0
+    val variant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.985f else 1f,
+        targetValue = if (isPressed) (if (variant == 3) 0.992f else 0.985f) else 1f,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
         label = "clean_chat_row_press"
     )
 
-    val rowShape = RoundedCornerShape(16.dp)
-    val rowBg = when {
-        isPressed -> cs.onSurface.copy(alpha = 0.06f)
-        hasUnread -> accentColor.copy(alpha = if (isDark) 0.08f else 0.055f)
-        else -> Color.Transparent
+    val rowShape = when (variant) {
+        2 -> RoundedCornerShape(20.dp)
+        3 -> RoundedCornerShape(0.dp)
+        4, 5 -> RoundedCornerShape(22.dp)
+        else -> RoundedCornerShape(16.dp)
+    }
+    val rowBg = when (variant) {
+        2 -> when {
+            isPressed -> cs.surfaceContainerHigh
+            hasUnread -> cs.surfaceContainer
+            else -> cs.surfaceContainerLow
+        }
+        3 -> when {
+            isPressed -> cs.onSurface.copy(alpha = 0.06f)
+            hasUnread -> accentColor.copy(alpha = if (isDark) 0.06f else 0.04f)
+            else -> Color.Transparent
+        }
+        4 -> when {
+            isPressed -> cs.surfaceContainerHigh
+            hasUnread -> if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
+            else -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+        }
+        5 -> when {
+            isPressed -> cs.surfaceContainerHighest.copy(alpha = if (isDark) 0.56f else 0.68f)
+            hasUnread -> cs.surfaceContainerHigh.copy(alpha = if (isDark) 0.52f else 0.66f)
+            else -> cs.surfaceContainerLow.copy(alpha = if (isDark) 0.42f else 0.54f)
+        }
+        else -> when {
+            isPressed -> cs.onSurface.copy(alpha = 0.06f)
+            hasUnread -> accentColor.copy(alpha = if (isDark) 0.08f else 0.055f)
+            else -> Color.Transparent
+        }
+    }
+    val rowShadowMod = when (variant) {
+        4 -> Modifier.shadow(
+            elevation = if (isPressed) 2.dp else if (hasUnread) 12.dp else 5.dp,
+            shape = rowShape,
+            ambientColor = accentColor.copy(alpha = if (hasUnread) 0.36f else 0.14f),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.50f else 0.24f)
+        )
+        5 -> Modifier.shadow(
+            elevation = if (isPressed) 3.dp else if (hasUnread) 14.dp else 7.dp,
+            shape = rowShape,
+            ambientColor = accentColor.copy(alpha = if (hasUnread) 0.45f else 0.18f),
+            spotColor = if (hasUnread) accentColor.copy(alpha = 0.32f) else Color.Black.copy(alpha = 0.30f)
+        )
+        else -> Modifier
+    }
+    val avatarSize = if (variant == 3) 44.dp else 52.dp
+    val avatarClipShape = when (variant) {
+        2 -> RoundedCornerShape(16.dp)
+        3 -> RoundedCornerShape(10.dp)
+        else -> CircleShape
     }
 
     val isOwnLast = !isSavedMessages && !isInvites && (chat.lastMessageSenderId == currentUid ||
             chat.lastMessageInfo()?.senderId == currentUid)
     val isRead = remember(chat, currentUid) { isLastMessageRead(chat, currentUid) }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .padding(
+                horizontal = when (variant) {
+                    2, 4, 5 -> 12.dp
+                    3 -> 0.dp
+                    else -> 8.dp
+                },
+                vertical = when (variant) {
+                    2 -> 4.dp
+                    4, 5 -> 5.dp
+                    3 -> 0.dp
+                    else -> 2.dp
+                }
+            )
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
+            .then(rowShadowMod)
             .clip(rowShape)
             .background(rowBg, rowShape)
+            .then(
+                when (variant) {
+                    2 -> Modifier.border(
+                        0.75.dp,
+                        if (hasUnread) accentColor.copy(alpha = 0.28f) else cs.outlineVariant.copy(alpha = 0.16f),
+                        rowShape
+                    )
+                    4 -> Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.08f else 0.55f),
+                                    Color.Transparent
+                                )
+                            ),
+                            rowShape
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    if (hasUnread) accentColor.copy(alpha = 0.42f) else Color.White.copy(alpha = if (isDark) 0.18f else 0.90f),
+                                    cs.outlineVariant.copy(alpha = 0.12f)
+                                )
+                            ),
+                            rowShape
+                        )
+                    5 -> Modifier
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.12f else 0.36f),
+                                    Color.Transparent,
+                                    if (hasUnread) accentColor.copy(alpha = 0.16f) else Color.Transparent
+                                )
+                            ),
+                            rowShape
+                        )
+                        .border(
+                            1.1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    if (hasUnread) accentColor.copy(alpha = 0.58f) else Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+                                    if (hasUnread) Color.White.copy(alpha = 0.30f) else cs.outlineVariant.copy(alpha = 0.18f),
+                                    if (hasUnread) accentColor.copy(alpha = 0.32f) else Color.White.copy(alpha = if (isDark) 0.08f else 0.40f)
+                                )
+                            ),
+                            rowShape
+                        )
+                    else -> Modifier
+                }
+            )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(
+                    horizontal = if (variant == 3) 14.dp else 10.dp,
+                    vertical = if (variant == 3) 10.dp else 9.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(52.dp)) {
+            // Акцентная вертикальная метка непрочитанного в вариантах Editorial (2) и Precision (3)
+            if ((variant == 2 || variant == 3) && hasUnread) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(if (variant == 3) 34.dp else 28.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(avatarSize)
+                    .then(if (variant == 2 || variant == 3) Modifier.clip(avatarClipShape) else Modifier)
+            ) {
                 if (isInvites) {
-                    InvitesIcon(size = 52.dp)
+                    InvitesIcon(size = avatarSize)
                 } else if (isSavedMessages) {
-                    SavedMessagesIcon(size = 52.dp)
+                    SavedMessagesIcon(size = avatarSize)
                 } else {
                     when (chatType) {
                         ChatType.DIRECT, ChatType.EMERGENCY -> {
@@ -606,7 +739,7 @@ private fun CleanChatListItem(
                                 avatarUrl = resolvedAvatarUrl,
                                 displayName = chat.otherDisplayName(currentUid),
                                 isOnline = otherProfile?.online ?: false,
-                                size = 52.dp,
+                                size = avatarSize,
                                 isFaultyWireBot = isFaulty
                             )
                         }
@@ -614,7 +747,7 @@ private fun CleanChatListItem(
                             avatarUrl = chat.avatarUrl?.takeIf { it.isNotBlank() },
                             name = chat.name,
                             isChannel = chatType == ChatType.CHANNEL,
-                            size = 52.dp
+                            size = avatarSize
                         )
                     }
                 }
@@ -771,10 +904,37 @@ private fun CleanChatListItem(
                     }
                     if (hasUnread) {
                         Spacer(Modifier.width(8.dp))
-                        ChatUnreadBadge(count = unreadCount)
+                        if (variant == 3) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(cs.onSurface)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = cs.surface,
+                                    maxLines = 1
+                                )
+                            }
+                        } else {
+                            ChatUnreadBadge(count = unreadCount)
+                        }
                     }
                 }
             }
+        }
+        if (variant == 3) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.75.dp)
+                    .background(cs.outlineVariant.copy(alpha = 0.25f))
+            )
         }
     }
 }

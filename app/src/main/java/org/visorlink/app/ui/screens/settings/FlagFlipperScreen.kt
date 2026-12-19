@@ -85,6 +85,50 @@ fun FlagFlipperScreen(
                     } else {
                         stringResource(R.string.flag_flipper_section)
                     }
+
+                    // Быстрый выбор варианта UI-эксперимента (0..5)
+                    val currentVariant = flagsState.uiExperimentVariant
+                    VlSettingsSection(title = "UI Experiment (${org.visorlink.app.data.model.flags.AppFlags.UI_EXPERIMENT_2612})") {
+                        val variantRows = listOf(
+                            listOf(0 to "0 · Старый", 1 to "1 · Glass", 2 to "2 · Editorial"),
+                            listOf(3 to "3 · Precision", 4 to "4 · Depth", 5 to "5 · Spatial")
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            variantRows.forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowItems.forEach { (code, label) ->
+                                        val selected = currentVariant == code
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                viewModel.setIntFlag(
+                                                    org.visorlink.app.data.model.flags.AppFlags.UI_EXPERIMENT_2612,
+                                                    code
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    maxLines = 1,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     VlSettingsSection(title = sectionTitle) {
                         keys.forEachIndexed { index, key ->
                             val enabled = flagsState.isEnabled(key)
