@@ -3,10 +3,16 @@ package org.visorlink.app.ui.screens.settings
 import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.biometric.BiometricManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -52,9 +60,11 @@ import org.visorlink.app.utils.rememberHaptic
 import java.util.Locale
 
 /**
- * Структурированный экран настроек под флагом `vl_ui_expirement_2612`:
- * 6 логичных секций вместо 20 разрозненных карточек, выбор темы/режима/языка через шторки,
- * без мёртвого тумблера `dynamicChatInput` и с блоком выхода в самом низу.
+ * Хаб Профиля и Настроек под флагом `vl_ui_expirement_2612` (V2 — «спокойная выразительность»):
+ * - выразительная Hero-карточка профиля с баннером и фоном;
+ * - компактный Bento-ряд (PRO / ID-карта / Сигнал) в одну линию;
+ * - 3-сегментный переключатель светлой/тёмной темы в один тап;
+ * - 6 логичных секций без визуального мусора и с выходом в самом низу.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,7 +134,6 @@ internal fun ExperimentSettingsContent(
     val idModeState = org.visorlink.app.ui.idcard.LocalIdModeState.current
 
     var showThemeSheet by remember { mutableStateOf(false) }
-    var showModeSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
 
     val themeLabel = when (currentTheme) {
@@ -133,11 +142,6 @@ internal fun ExperimentSettingsContent(
         AppTheme.FORGE_PROTOGEN -> "Forge (Protogen)"
         AppTheme.FORGE_BEAST -> "Forge (Beast)"
         else -> currentTheme.name
-    }
-    val modeLabel = when (currentMode) {
-        ThemeMode.SYSTEM -> stringResource(R.string.settings_dark_system)
-        ThemeMode.LIGHT -> stringResource(R.string.settings_dark_light)
-        ThemeMode.DARK -> stringResource(R.string.settings_dark_dark)
     }
     val langLabel = when (currentLang) {
         AppLanguage.SYSTEM -> stringResource(R.string.settings_language_system)
@@ -153,113 +157,183 @@ internal fun ExperimentSettingsContent(
     ) {
         Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 8.dp))
 
-        // ── 0. Компактная шапка Профиля + PRO / Сигнал ────────────────────────
+        // ── 0. Hero-карточка Профиля + Bento-ряд (PRO / ID-карта / Сигнал) ───
         profile?.let { p ->
-            val appearance = ProfileAppearance.resolve(owner = p, viewer = p)
-            val cardShape = RoundedCornerShape(18.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(cardShape)
-                    .background(cs.surfaceContainerLow, cardShape)
-                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.20f), cardShape)
-                    .clickable {
-                        haptic.perform(HapticType.CLICK, hapticEnabled)
-                        onOpenProfile()
-                    }
-            ) {
-                appearance.backgroundUrl?.let { url ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Crop,
-                        alpha = 0.22f,
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AvatarWithPresence(
-                        avatarUrl = p.avatarUrl,
-                        displayName = p.displayName.ifEmpty { p.username },
-                        isOnline = true,
-                        size = 56.dp
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = p.displayName.ifEmpty { p.username },
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = cs.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            appearance.emojis?.let { Text(" $it", style = MaterialTheme.typography.titleMedium) }
-                        }
-                        Text(
-                            text = "@${p.username}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.primary,
-                            fontWeight = FontWeight.Medium
-                        )
-                        if (p.bio?.isNotBlank() == true) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = p.bio,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant.copy(alpha = 0.55f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            UserProfileTheme(profile = p, currentUser = p, applyAccentHex = true) {
+                val appearance = ProfileAppearance.resolve(owner = p, viewer = p)
+                val pcs = MaterialTheme.colorScheme
+                val heroShape = RoundedCornerShape(24.dp)
+                val heroInteraction = remember { MutableInteractionSource() }
+                val heroPressed by heroInteraction.collectIsPressedAsState()
+                val heroScale by animateFloatAsState(
+                    targetValue = if (heroPressed) 0.985f else 1f,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                    label = "profile_hero_scale"
+                )
 
-            Spacer(Modifier.height(4.dp))
-            CompactProTile(profile = p, onClick = onOpenPro)
-
-            // Если «Сигнал» не вынесен отдельной вкладкой в нижний бар, держим компактный вход сразу сверху
-            if (!signalInNavbar) {
-                val signalShape = RoundedCornerShape(16.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clip(signalShape)
-                        .background(cs.surfaceContainerLow, signalShape)
-                        .border(1.dp, cs.outlineVariant.copy(alpha = 0.18f), signalShape)
+                        .graphicsLayer {
+                            scaleX = heroScale
+                            scaleY = heroScale
+                        }
+                        .clip(heroShape)
+                        .background(pcs.surfaceContainerLow, heroShape)
+                        .border(0.75.dp, pcs.outlineVariant.copy(alpha = 0.16f), heroShape)
+                        .clickable(
+                            interactionSource = heroInteraction,
+                            indication = null
+                        ) {
+                            haptic.perform(HapticType.CLICK, hapticEnabled)
+                            onOpenProfile()
+                        }
                 ) {
-                    VlSettingsItem(
-                        icon = IcSignal,
-                        iconColor = cs.primary,
-                        title = stringResource(R.string.signal_title),
-                        subtitle = if (p.streak > 0) "Серия ${p.streak} дн. • вехи и достижения" else "Серия сообщений, вехи и достижения",
-                        trailing = if (p.streak > 0) {
-                            {
-                                Text(
-                                    text = "${p.streak} дн.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = VlTheme.tokens.status.warning
+                    appearance.backgroundUrl?.let { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            modifier = Modifier.matchParentSize(),
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.28f,
+                        )
+                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        appearance.bannerUrl?.let { url ->
+                            AsyncImage(
+                                model = url,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(68.dp)
+                                    .background(pcs.surfaceContainerHighest),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .background(
+                                        Brush.linearGradient(listOf(pcs.primary, pcs.tertiary)),
+                                        CircleShape
+                                    )
+                                    .padding(2.5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AvatarWithPresence(
+                                    avatarUrl = p.avatarUrl,
+                                    displayName = p.displayName.ifEmpty { p.username },
+                                    isOnline = true,
+                                    size = 67.dp
                                 )
                             }
-                        } else null,
-                        onClick = onOpenSignal
+                            Spacer(Modifier.width(15.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = p.displayName.ifEmpty { p.username },
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        ),
+                                        color = pcs.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    appearance.emojis?.let { Text(" $it", style = MaterialTheme.typography.titleMedium) }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "@${p.username}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = pcs.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                if (p.bio?.isNotBlank() == true) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = p.bio,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = pcs.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(pcs.surfaceContainerHigh.copy(alpha = 0.85f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.action_edit),
+                                    tint = pcs.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bento-ряд быстрых карточек: PRO + ID-карта + Сигнал в одну компактную линию
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                val isProActive = p.isProActive()
+                BentoQuickTile(
+                    icon = Icons.Rounded.WorkspacePremium,
+                    accent = Color(0xFFC5A059),
+                    title = "PRO",
+                    subtitle = if (isProActive) "Активен" else "Открыть",
+                    highlighted = isProActive,
+                    onClick = {
+                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                        onOpenPro()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (idModeState.enabled) {
+                    BentoQuickTile(
+                        icon = Icons.Rounded.Badge,
+                        accent = VlCategoryTint.Emerald,
+                        title = stringResource(R.string.idcard_title),
+                        subtitle = "Режим",
+                        onClick = {
+                            haptic.perform(HapticType.CLICK, hapticEnabled)
+                            onOpenIdCard()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (!signalInNavbar) {
+                    BentoQuickTile(
+                        icon = IcSignal,
+                        accent = if (p.streak > 0) VlTheme.tokens.status.warning else cs.primary,
+                        title = stringResource(R.string.signal_title),
+                        subtitle = if (p.streak > 0) "${p.streak} дн." else "Вехи",
+                        onClick = {
+                            haptic.perform(HapticType.CLICK, hapticEnabled)
+                            onOpenSignal()
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -267,37 +341,34 @@ internal fun ExperimentSettingsContent(
 
         // ── 1. Оформление ─────────────────────────────────────────────────────
         VlSettingsSection(title = stringResource(R.string.settings_appearance_section)) {
-            if (idModeState.enabled) {
-                VlSettingsItem(
-                    icon = Icons.Rounded.Badge,
-                    iconColor = VlCategoryTint.Emerald,
-                    title = stringResource(R.string.idcard_title),
-                    subtitle = stringResource(R.string.idcard_settings_sub),
-                    index = 0,
-                    total = 5,
-                    onClick = onOpenIdCard
-                )
-            } else {
+            // Быстрый 3-сегментный переключатель тёмной/светлой темы в один тап
+            ThemeModeSegmentedRow(
+                currentMode = currentMode,
+                onSelect = { mode ->
+                    haptic.perform(HapticType.SELECTION, hapticEnabled)
+                    themeViewModel.setThemeMode(mode)
+                }
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(0.5.dp)
+                    .background(cs.outlineVariant.copy(alpha = 0.12f))
+            )
+
+            if (!idModeState.enabled) {
                 VlSettingsItem(
                     icon = Icons.Rounded.Layers,
                     iconColor = cs.primary,
                     title = stringResource(R.string.settings_style_row_title),
                     index = 0,
-                    total = 5,
+                    total = 4,
                     trailing = { ValueChevron(themeLabel) },
                     onClick = { showThemeSheet = true }
                 )
             }
-
-            VlSettingsItem(
-                icon = Icons.Rounded.DarkMode,
-                iconColor = VlCategoryTint.Indigo,
-                title = stringResource(R.string.settings_dark_title),
-                index = 1,
-                total = 5,
-                trailing = { ValueChevron(modeLabel) },
-                onClick = { showModeSheet = true }
-            )
 
             // Компактная строка выбора акцента (только в Biolume / M3E)
             if (!currentTheme.isForgeV2 && idModeState.theme.style != org.visorlink.app.data.idcard.ModeStyle.FORGE) {
@@ -306,7 +377,7 @@ internal fun ExperimentSettingsContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -325,9 +396,9 @@ internal fun ExperimentSettingsContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp)
+                            .padding(horizontal = 16.dp)
                             .height(0.5.dp)
-                            .background(cs.outlineVariant.copy(alpha = 0.16f))
+                            .background(cs.outlineVariant.copy(alpha = 0.12f))
                     )
                 }
             }
@@ -337,8 +408,8 @@ internal fun ExperimentSettingsContent(
                 iconColor = Color(0xFFC5A059),
                 title = stringResource(R.string.settings_custom_design_title),
                 subtitle = stringResource(R.string.settings_custom_design_sub),
-                index = 2,
-                total = if (flags.winterTheme) 5 else 4,
+                index = 1,
+                total = if (flags.winterTheme) 4 else 3,
                 onClick = {
                     if (profile?.isProActive() == true) onOpenCustomization()
                     else Toast.makeText(context, context.getString(R.string.settings_custom_pro_only), Toast.LENGTH_SHORT).show()
@@ -350,8 +421,8 @@ internal fun ExperimentSettingsContent(
                 iconColor = cs.onSurfaceVariant,
                 title = stringResource(R.string.settings_custom_hide_title),
                 subtitle = stringResource(R.string.settings_custom_hide_sub),
-                index = 3,
-                total = if (flags.winterTheme) 5 else 4,
+                index = 2,
+                total = if (flags.winterTheme) 4 else 3,
                 trailing = {
                     VlSwitch(
                         checked = profile?.ignoreCustomizations ?: false,
@@ -367,8 +438,8 @@ internal fun ExperimentSettingsContent(
                     iconColor = Color(0xFF4FD8F7),
                     title = if (isRuWinter) "Зимнее оформление" else "Winter Edition",
                     subtitle = if (isRuWinter) "Морозная палитра, снег и гирлянда" else "Frosted palette, snow and garland",
-                    index = 4,
-                    total = 5,
+                    index = 3,
+                    total = 4,
                     trailing = {
                         VlSwitch(
                             checked = winterThemeEnabled,
@@ -757,7 +828,7 @@ internal fun ExperimentSettingsContent(
             )
         }
 
-        Spacer(Modifier.height(padding.calculateBottomPadding() + if (asTab) 96.dp else 32.dp))
+        Spacer(Modifier.height(padding.calculateBottomPadding() + if (asTab) 108.dp else 32.dp))
     }
 
     // ── Шторка выбора стиля интерфейса ────────────────────────────────────────
@@ -819,57 +890,6 @@ internal fun ExperimentSettingsContent(
         }
     }
 
-    // ── Шторка выбора тёмного/светлого режима ─────────────────────────────────
-    if (showModeSheet) {
-        val isForge = currentTheme.isForgeV2
-        ModalBottomSheet(
-            onDismissRequest = { showModeSheet = false },
-            containerColor = cs.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_dark_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.BrightnessAuto,
-                    label = stringResource(R.string.settings_dark_system),
-                    desc = stringResource(R.string.settings_dark_system_desc),
-                    selected = currentMode == ThemeMode.SYSTEM,
-                    index = 0,
-                    total = 3,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM); showModeSheet = false }
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.LightMode,
-                    label = if (isForge) "Светлая (Clean Room)" else stringResource(R.string.settings_dark_light),
-                    desc = stringResource(R.string.settings_dark_light_desc),
-                    selected = currentMode == ThemeMode.LIGHT,
-                    index = 1,
-                    total = 3,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT); showModeSheet = false }
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.DarkMode,
-                    label = if (isForge) "Тёмная (Blackout LED)" else stringResource(R.string.settings_dark_dark),
-                    desc = stringResource(R.string.settings_dark_dark_desc),
-                    selected = currentMode == ThemeMode.DARK,
-                    index = 2,
-                    total = 3,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.DARK); showModeSheet = false }
-                )
-            }
-        }
-    }
-
     // ── Шторка выбора языка ───────────────────────────────────────────────────
     if (showLanguageSheet) {
         ModalBottomSheet(
@@ -913,6 +933,154 @@ internal fun ExperimentSettingsContent(
                     total = 3,
                     onClick = { themeViewModel.setLanguage(AppLanguage.RU); showLanguageSheet = false }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Компактная Bento-плитка быстрого доступа под профилем (PRO / ID-карта / Сигнал).
+ */
+@Composable
+private fun BentoQuickTile(
+    icon: ImageVector,
+    accent: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+) {
+    val cs = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
+        label = "bento_tile_scale"
+    )
+    val shape = RoundedCornerShape(18.dp)
+    val bg = if (highlighted) accent.copy(alpha = 0.14f) else cs.surfaceContainerLow
+    val border = if (highlighted) accent.copy(alpha = 0.30f) else cs.outlineVariant.copy(alpha = 0.14f)
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(bg, shape)
+            .border(0.75.dp, border, shape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    color = if (highlighted) accent else cs.onSurfaceVariant,
+                    fontWeight = if (highlighted) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 3-сегментный переключатель тёмной/светлой темы в один тап.
+ */
+@Composable
+private fun ThemeModeSegmentedRow(
+    currentMode: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val modes = listOf(
+        Triple(ThemeMode.SYSTEM, Icons.Rounded.BrightnessAuto, stringResource(R.string.settings_dark_system)),
+        Triple(ThemeMode.LIGHT, Icons.Rounded.LightMode, stringResource(R.string.settings_dark_light)),
+        Triple(ThemeMode.DARK, Icons.Rounded.DarkMode, stringResource(R.string.settings_dark_dark)),
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(cs.surfaceContainerHigh.copy(alpha = 0.7f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        modes.forEach { (mode, icon, label) ->
+            val selected = currentMode == mode
+            val bg by animateColorAsState(
+                targetValue = if (selected) cs.primary.copy(alpha = 0.16f) else Color.Transparent,
+                animationSpec = tween(160),
+                label = "theme_seg_bg_${mode.name}"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (selected) cs.primary else cs.onSurfaceVariant,
+                animationSpec = tween(160),
+                label = "theme_seg_fg_${mode.name}"
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(bg)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onSelect(mode) }
+                    )
+                    .padding(vertical = 9.dp, horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = fg,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

@@ -257,7 +257,12 @@ fun MainScreen(
                     transitionSpec = {
                         when {
                             reduceMotion -> EnterTransition.None togetherWith ExitTransition.None
-                            uiExperiment -> fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                            uiExperiment -> {
+                                // Собранный направленный микро-сдвиг (12dp) + мягкий кроссфейд без размашистых перелётов
+                                val dir = if (targetState > initialState) 1 else -1
+                                (fadeIn(tween(180)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { dir * (it / 24) }) togetherWith
+                                    (fadeOut(tween(130)) + slideOutHorizontally(tween(150, easing = FastOutSlowInEasing)) { -dir * (it / 28) })
+                            }
                             glitchMotion -> {
                                 val dir = if (targetState > initialState) 1 else -1
                                 (fadeIn(TerminalMotion.tween(200)) + slideInHorizontally(TerminalMotion.tween(220)) { dir * it / 12 }) togetherWith

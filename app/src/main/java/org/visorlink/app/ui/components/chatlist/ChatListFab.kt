@@ -221,7 +221,7 @@ fun ChatListFab(
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
         val fabShape = if (uiExperiment) {
-            RoundedCornerShape(16.dp)
+            RoundedCornerShape(18.dp)
         } else {
             VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
         }
@@ -233,7 +233,7 @@ fun ChatListFab(
             modifier = Modifier
                 .semantics { contentDescription = fabLabel }
                 .then(if (allowJelly) Modifier.liquidJelly(fabJelly) else Modifier),
-            size = if (uiExperiment) 52.dp else 56.dp,
+            size = if (uiExperiment) 54.dp else 56.dp,
             containerColor = fabContainerColor,
             glowActive = !showMenu && !uiExperiment,
             shape = fabShape,

@@ -180,7 +180,17 @@ fun ChatListScreen(
                 modifier = Modifier.liquidJelly(topBarJelly),
                 title = {
                     Column {
-                        VlBarBrandText(stringResource(R.string.chatlist_title))
+                        if (uiExperiment) {
+                            Text(
+                                text = stringResource(R.string.nav_tab_chats),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.4).sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            VlBarBrandText(stringResource(R.string.chatlist_title))
+                        }
                         if (uiExperiment) {
                             // В редизайне подзаголовок показываем только при проблемах или синхронизации сети
                             AnimatedVisibility(
@@ -244,12 +254,12 @@ fun ChatListScreen(
                     // Mask Mode: маска до выключения / индикатор «Маска до 18:30» (спека §8)
                     org.visorlink.app.ui.idcard.MaskToolbarButton()
 
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSearch() }) {
-                        Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
-                    }
-
-                    // Под флагом редизайна настройки и профиль перенесены в постоянную вкладку навбара
+                    // В редизайне V2 поиск перенесён во встроенную пилюлю под шапкой, а настройки/профиль — в док
                     if (!uiExperiment) {
+                        VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSearch() }) {
+                            Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
+                        }
+
                         VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
                             Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
                         }
@@ -267,7 +277,7 @@ fun ChatListScreen(
             )
         },
         floatingActionButton = {
-            Box(modifier = Modifier.padding(bottom = if (uiExperiment) 68.dp else 80.dp)) {
+            Box(modifier = Modifier.padding(bottom = if (uiExperiment) 82.dp else 80.dp)) {
                 ChatListFab(
                     showMenu = showFabMenu,
                     hapticEnabled = hapticEnabled,
@@ -437,9 +447,49 @@ fun ChatListScreen(
                             ),
                         contentPadding = PaddingValues(
                             top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding() + 88.dp
+                            bottom = padding.calculateBottomPadding() + if (uiExperiment) 98.dp else 88.dp
                         )
                     ) {
+                        // Встроенная пилюля-поиск прямо в начале ленты чатов (удобно тянуться большим пальцем)
+                        if (uiExperiment) {
+                            item(key = "clean_search_pill") {
+                                val cs = MaterialTheme.colorScheme
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .clickable {
+                                            haptic.perform(HapticType.CLICK, hapticEnabled)
+                                            onOpenSearch()
+                                        },
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = cs.surfaceContainerHigh.copy(alpha = 0.72f),
+                                    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.14f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = stringResource(R.string.action_search),
+                                            tint = cs.onSurfaceVariant.copy(alpha = 0.75f),
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = stringResource(R.string.chatlist_search_placeholder),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (isLed && !uiExperiment) {
                             item(key = "forge_chat_board") {
                                 ChatBoard(

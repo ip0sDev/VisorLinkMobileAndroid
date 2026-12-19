@@ -528,8 +528,9 @@ private fun SpecialChatIcon(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 /**
- * Чистая плоская строка чата под флагом `vl_ui_expirement_2612`:
- * без карточных рамок, двойных теней и текстовых эмодзи в заголовках.
+ * Выразительная, но чистая строка чата под флагом `vl_ui_expirement_2612` (V2):
+ * мягкие скруглённые строки без табличных полосок, крупные аватары 52dp,
+ * тактильный отклик нажатия и тонированное выделение непрочитанных чатов.
  */
 @Composable
 private fun CleanChatListItem(
@@ -549,29 +550,50 @@ private fun CleanChatListItem(
     val isPressed by interactionSource.collectIsPressedAsState()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
+    val isDark = cs.surface.luminance() < 0.5f
     val accentColor = tokens.led?.color ?: cs.primary
+    val hasUnread = unreadCount > 0
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
+        label = "clean_chat_row_press"
+    )
+
+    val rowShape = RoundedCornerShape(16.dp)
+    val rowBg = when {
+        isPressed -> cs.onSurface.copy(alpha = 0.06f)
+        hasUnread -> accentColor.copy(alpha = if (isDark) 0.08f else 0.055f)
+        else -> Color.Transparent
+    }
 
     val isOwnLast = !isSavedMessages && !isInvites && (chat.lastMessageSenderId == currentUid ||
             chat.lastMessageInfo()?.senderId == currentUid)
     val isRead = remember(chat, currentUid) { isLastMessageRead(chat, currentUid) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isPressed) cs.onSurface.copy(alpha = 0.05f) else Color.Transparent)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(rowShape)
+            .background(rowBg, rowShape)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(48.dp)) {
+            Box(modifier = Modifier.size(52.dp)) {
                 if (isInvites) {
-                    InvitesIcon(size = 48.dp)
+                    InvitesIcon(size = 52.dp)
                 } else if (isSavedMessages) {
-                    SavedMessagesIcon(size = 48.dp)
+                    SavedMessagesIcon(size = 52.dp)
                 } else {
                     when (chatType) {
                         ChatType.DIRECT, ChatType.EMERGENCY -> {
@@ -584,7 +606,7 @@ private fun CleanChatListItem(
                                 avatarUrl = resolvedAvatarUrl,
                                 displayName = chat.otherDisplayName(currentUid),
                                 isOnline = otherProfile?.online ?: false,
-                                size = 48.dp,
+                                size = 52.dp,
                                 isFaultyWireBot = isFaulty
                             )
                         }
@@ -592,13 +614,13 @@ private fun CleanChatListItem(
                             avatarUrl = chat.avatarUrl?.takeIf { it.isNotBlank() },
                             name = chat.name,
                             isChannel = chatType == ChatType.CHANNEL,
-                            size = 48.dp
+                            size = 52.dp
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(13.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -648,7 +670,7 @@ private fun CleanChatListItem(
                                 else -> chat.name
                             },
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold,
                             color = cs.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -668,12 +690,13 @@ private fun CleanChatListItem(
                         Text(
                             text = formatTime(it.toDate()),
                             style = MaterialTheme.typography.labelSmall.terminalData(),
-                            color = if (unreadCount > 0) accentColor else cs.onSurfaceVariant,
+                            color = if (hasUnread) accentColor else cs.onSurfaceVariant.copy(alpha = 0.75f),
+                            fontWeight = if (hasUnread) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = 12.sp
                         )
                     }
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -737,7 +760,8 @@ private fun CleanChatListItem(
                                     text = previewOverride
                                         ?: if (messageText.isNotEmpty()) messageText else stringResource(R.string.chatlist_no_messages),
                                     fontSize = 14.sp,
-                                    color = cs.onSurfaceVariant,
+                                    color = if (hasUnread) cs.onSurface.copy(alpha = 0.88f) else cs.onSurfaceVariant.copy(alpha = 0.85f),
+                                    fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -745,20 +769,13 @@ private fun CleanChatListItem(
                             }
                         }
                     }
-                    if (unreadCount > 0) {
+                    if (hasUnread) {
                         Spacer(Modifier.width(8.dp))
                         ChatUnreadBadge(count = unreadCount)
                     }
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 76.dp, end = 16.dp)
-                .height(0.5.dp)
-                .background(cs.outlineVariant.copy(alpha = 0.20f))
-        )
     }
 }
 

@@ -1746,4 +1746,5 @@
     <string name="settings_privacy_security_section">Privacy &amp; Sign-In</string>
     <string name="settings_data_services_section">Data &amp; Services</string>
     <string name="settings_style_row_title">Interface Style</string>
+    <string name="chatlist_search_placeholder">Search chats and people…</string>
 </resources>

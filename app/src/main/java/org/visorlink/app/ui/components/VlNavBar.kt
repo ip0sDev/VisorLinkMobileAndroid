@@ -164,8 +164,9 @@ const val NAV_TAB_SIGNAL = 5
 const val NAV_TAB_SETTINGS = 6
 
 /**
- * Спокойная компактная нижняя навигация под флагом `vl_ui_expirement_2612`:
- * фиксированные слоты равной ширины без желейного бегунка и смещения иконок.
+ * Парящий матовый док под флагом `vl_ui_expirement_2612` (V2 — «спокойная выразительность»):
+ * фиксированные слоты равной ширины (иконки не прыгают), но с живой упругой скользящей
+ * подложкой (`dampingRatio = 0.86f`, без желейного растяжения) и тонким световым бликом.
  */
 @Composable
 private fun CleanExperimentNavBar(
@@ -184,6 +185,7 @@ private fun CleanExperimentNavBar(
     val tokens = VlTheme.tokens
     val haptic = rememberHaptic()
     val matte = isVlMatte()
+    val isDark = cs.surface.luminance() < 0.5f
 
     val chatsLabel = stringResource(R.string.nav_tab_chats)
     val feedLabel = stringResource(R.string.feed_title)
@@ -217,97 +219,148 @@ private fun CleanExperimentNavBar(
         }
     }
 
+    val activeIndex = navTabs.indexOfFirst { it.tabId == selectedTab }.coerceAtLeast(0)
     val accentColor = tokens.led?.color ?: cs.primary
-    val topLineColor = if (tokens.isForge) accentColor.copy(alpha = 0.30f) else cs.outlineVariant.copy(alpha = 0.22f)
+    val dockShape = CircleShape
 
-    Column(
+    val dockBg = if (matte) {
+        (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(alpha = if (isDark) 0.86f else 0.92f)
+    } else {
+        if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
+    }
+    val dockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+        val topEdge = when {
+            tokens.isForge -> accentColor.copy(alpha = 0.28f)
+            isDark -> Color.White.copy(alpha = 0.14f)
+            else -> Color.White.copy(alpha = 0.85f)
+        }
+        val bottomEdge = if (isDark) cs.outlineVariant.copy(alpha = 0.14f) else cs.outlineVariant.copy(alpha = 0.28f)
+        BorderStroke(1.dp, Brush.verticalGradient(listOf(topEdge, bottomEdge)))
+    }
+
+    // Упругий скользящий индикатор на критически демпфированной пружине (без желейного перелёта)
+    val indicatorIndex by animateFloatAsState(
+        targetValue = activeIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 500f),
+        label = "floating_dock_indicator"
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .vlBackdropBlur()
-            .background(cs.surface.copy(alpha = if (matte) 0.92f else 1f))
             .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(0.5.dp)
-                .background(topLineColor)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .height(60.dp)
+                .clip(dockShape)
+                .vlBackdropBlur()
+                .background(dockBg, dockShape)
+                .border(dockBorder, dockShape)
+                .padding(horizontal = 6.dp, vertical = 5.dp)
         ) {
-            navTabs.forEach { tab ->
-                val isSelected = tab.tabId == selectedTab
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) accentColor.copy(alpha = 0.15f) else Color.Transparent,
-                    animationSpec = tween(150),
-                    label = "clean_nav_pill_${tab.tabId}"
-                )
-                val itemTint by animateColorAsState(
-                    targetValue = if (isSelected) accentColor else cs.onSurfaceVariant,
-                    animationSpec = tween(150),
-                    label = "clean_nav_tint_${tab.tabId}"
-                )
+            val count = navTabs.size.coerceAtLeast(1)
+            val slotWidth = maxWidth / count
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .semantics { selected = isSelected }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = {
-                                if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
-                                tab.onClick()
+            // Скользящая капсула под активной вкладкой
+            val indicatorFill = if (tokens.isForge && tokens.isDark) {
+                (tokens.led?.screen ?: cs.surfaceContainerLowest)
+            } else {
+                accentColor.copy(alpha = if (isDark) 0.18f else 0.13f)
+            }
+            Box(
+                modifier = Modifier
+                    .offset(x = slotWidth * indicatorIndex)
+                    .width(slotWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 2.dp)
+                    .clip(CircleShape)
+                    .background(indicatorFill, CircleShape)
+                    .then(
+                        if (tokens.isForge) Modifier.border(
+                            0.75.dp,
+                            accentColor.copy(alpha = 0.35f),
+                            CircleShape
+                        ) else Modifier
+                    )
+            )
+
+            // Фиксированные равные слоты вкладок
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navTabs.forEach { tab ->
+                    val isSelected = tab.tabId == selectedTab
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.90f else 1f,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 560f),
+                        label = "dock_tab_press_${tab.tabId}"
+                    )
+                    val itemTint by animateColorAsState(
+                        targetValue = if (isSelected) accentColor else cs.onSurfaceVariant,
+                        animationSpec = tween(160),
+                        label = "dock_tab_tint_${tab.tabId}"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
                             }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            .semantics { selected = isSelected }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = {
+                                    if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
+                                    tab.onClick()
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(48.dp)
-                                .height(26.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(pillBg),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = if (isSelected) tab.selectedIcon else tab.icon,
                                 contentDescription = tab.label,
                                 tint = itemTint,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(22.dp)
                             )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (tokens.isForge && isSelected) {
-                                VlLedDot(size = 3.dp, color = accentColor)
-                                Spacer(Modifier.width(3.dp))
-                            }
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = itemTint
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (tokens.isForge && isSelected) {
+                                Spacer(Modifier.height(2.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(14.dp)
+                                        .height(2.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor)
+                                )
+                            }
                         }
                     }
                 }

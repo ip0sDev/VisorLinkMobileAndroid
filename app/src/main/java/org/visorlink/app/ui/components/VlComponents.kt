@@ -758,14 +758,14 @@ fun VlSettingsSection(
     val tokens = VlTheme.tokens
     val titleColor = if (isPremium) Color(0xFFC5A059) else cs.primary
 
-    // Экспериментальный редизайн: спокойные плоские карточки с чётким заголовком без двойных теней
+    // Экспериментальный редизайн V2: мягкие воздушные секции (20dp) без резких рамок и двойных теней
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val sectionShape = RoundedCornerShape(16.dp)
+        val sectionShape = RoundedCornerShape(20.dp)
         Column(modifier = modifier) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, top = 18.dp, bottom = 6.dp, end = 20.dp),
+                    .padding(start = 22.dp, top = 20.dp, bottom = 7.dp, end = 22.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -778,11 +778,11 @@ fun VlSettingsSection(
                         )
                     }
                     Text(
-                        text = title,
-                        color = if (isPremium) Color(0xFFC5A059) else cs.onSurfaceVariant,
+                        text = title.uppercase(),
+                        color = if (isPremium) Color(0xFFC5A059) else cs.onSurfaceVariant.copy(alpha = 0.85f),
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.4.sp,
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.7.sp,
                     )
                 }
                 if (isPremium) {
@@ -800,7 +800,7 @@ fun VlSettingsSection(
                     .padding(horizontal = 16.dp, vertical = 2.dp)
                     .clip(sectionShape)
                     .background(cs.surfaceContainerLow, sectionShape)
-                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.18f), sectionShape)
+                    .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.12f), sectionShape)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     content()
@@ -920,13 +920,22 @@ fun VlSettingsItem(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    // Экспериментальный редизайн: компактная строка настроек с плоской иконкой и тонким разделителем
+    // Экспериментальный редизайн V2: воздушная строка настроек с тактильным микро-откликом
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val cleanIconShape = RoundedCornerShape(10.dp)
+        val cleanIconShape = RoundedCornerShape(11.dp)
+        val itemScale by animateFloatAsState(
+            targetValue = if (isPressed && (onClick != null || onLongClick != null)) 0.985f else 1f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
+            label = "clean_settings_item_scale"
+        )
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .background(if (isPressed || isFocused) cs.onSurface.copy(alpha = 0.05f) else Color.Transparent)
+                .graphicsLayer {
+                    scaleX = itemScale
+                    scaleY = itemScale
+                }
+                .background(if (isPressed || isFocused) cs.onSurface.copy(alpha = 0.045f) else Color.Transparent)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -943,14 +952,14 @@ fun VlSettingsItem(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(cleanIconShape)
-                        .background(color.copy(alpha = 0.12f), cleanIconShape),
+                        .background(color.copy(alpha = 0.14f), cleanIconShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
@@ -969,7 +978,7 @@ fun VlSettingsItem(
                         Text(
                             text = it,
                             color = cs.onSurfaceVariant,
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -982,7 +991,7 @@ fun VlSettingsItem(
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = "Open $title",
-                        tint = cs.onSurfaceVariant.copy(alpha = 0.45f),
+                        tint = cs.onSurfaceVariant.copy(alpha = 0.42f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -991,9 +1000,9 @@ fun VlSettingsItem(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 62.dp, end = 14.dp)
+                        .padding(start = 66.dp, end = 16.dp)
                         .height(0.5.dp)
-                        .background(cs.outlineVariant.copy(alpha = 0.16f))
+                        .background(cs.outlineVariant.copy(alpha = 0.12f))
                 )
             }
         }

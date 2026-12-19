@@ -1752,4 +1752,5 @@
     <string name="settings_privacy_security_section">Конфиденциальность и вход</string>
     <string name="settings_data_services_section">Данные и сервисы</string>
     <string name="settings_style_row_title">Стиль интерфейса</string>
+    <string name="chatlist_search_placeholder">Поиск чатов и людей…</string>
 </resources>
