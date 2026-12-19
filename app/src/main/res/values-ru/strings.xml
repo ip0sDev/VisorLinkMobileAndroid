@@ -1739,4 +1739,7 @@
     <string name="wrapped_hint_tap_flame">Нажмите на пламя, чтобы высечь искры</string>
     <string name="wrapped_hint_tilt_poster">Крутите и наклоняйте карточку пальцем</string>
     <string name="wrapped_hdr_badge">HDR</string>
+    <string name="wrapped_new_year_greeting">С наступающим Новым годом! Пусть 2027-й будет тёплым и ярким.</string>
+    <string name="wrapped_dev_test_frost_title">Wrapped 2026 + подарок VL Frost (превью)</string>
+    <string name="wrapped_dev_test_frost_sub">Показывает финал с кнопкой новогодней ID-карты и демо-открытием коробки</string>
 </resources>

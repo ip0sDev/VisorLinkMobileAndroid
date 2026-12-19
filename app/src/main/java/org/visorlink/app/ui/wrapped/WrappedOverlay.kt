@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
@@ -227,8 +228,7 @@ fun WrappedOverlay(
     }
 
     val slideDuration = SLIDE_DURATIONS[step.coerceIn(0, TOTAL_SLIDES - 1)]
-    val isFinalCompleted = step == TOTAL_SLIDES - 1 && sceneMs >= slideDuration
-    val isClockPaused = paused || holding || widgetInteracting || sharing || showFrostReveal || isFinalCompleted
+    val isClockPaused = paused || holding || widgetInteracting || sharing || showFrostReveal
 
     LaunchedEffect(isClockPaused) {
         WrappedSoundEngine.setMusicDucked(isClockPaused)
@@ -343,10 +343,11 @@ fun WrappedOverlay(
                 lastNs = ns
                 val next = sceneMs + dtMs
                 if (next >= slideDuration) {
+                    // Бесшовное зацикливание по окончании финального экрана
                     if (step < TOTAL_SLIDES - 1) {
                         goToSlide(step + 1, fromUser = false)
                     } else {
-                        sceneMs = slideDuration
+                        goToSlide(0, fromUser = false)
                     }
                 } else {
                     sceneMs = next
@@ -532,7 +533,6 @@ fun WrappedOverlay(
                     activeMode = activeMode,
                     muted = muted,
                     paused = paused,
-                    isFinalCompleted = isFinalCompleted,
                     chromeAlpha = chromeAlpha,
                     hazeState = hazeState,
                     blurReady = blurReady,
@@ -815,6 +815,7 @@ fun WrappedOverlay(
             if (showFrostReveal) {
                 FrostGiftReveal(
                     uid = uid,
+                    demoPreview = isPreview || forceFrost,
                     onDismiss = {
                         showFrostReveal = false
                         frostClaimed = true
@@ -837,7 +838,6 @@ private fun WrappedTopChrome(
     activeMode: IdMode,
     muted: Boolean,
     paused: Boolean,
-    isFinalCompleted: Boolean,
     chromeAlpha: Float,
     hazeState: HazeState,
     blurReady: Boolean,
@@ -930,17 +930,15 @@ private fun WrappedTopChrome(
                     accent = accent,
                     onClick = onToggleMute,
                 )
-                if (!isFinalCompleted) {
-                    WrappedCircleControl(
-                        icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        contentDescription = null,
-                        hazeState = hazeState,
-                        blurReady = blurReady,
-                        hdr = hdr,
-                        accent = accent,
-                        onClick = onTogglePause,
-                    )
-                }
+                WrappedCircleControl(
+                    icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    contentDescription = null,
+                    hazeState = hazeState,
+                    blurReady = blurReady,
+                    hdr = hdr,
+                    accent = accent,
+                    onClick = onTogglePause,
+                )
                 WrappedCircleControl(
                     icon = Icons.Default.Close,
                     contentDescription = stringResource(R.string.action_close),
@@ -2238,8 +2236,9 @@ private fun ChapterFinale(
     AnimatedContent(
         targetState = phase,
         transitionSpec = {
-            (fadeIn(tween(460)) + scaleIn(tween(500, easing = EaseOutCubic), initialScale = 0.91f))
-                .togetherWith(fadeOut(tween(240)))
+            ((fadeIn(tween(460)) + scaleIn(tween(500, easing = EaseOutCubic), initialScale = 0.91f))
+                .togetherWith(fadeOut(tween(240))))
+                .using(SizeTransform(clip = false))
         },
         label = "finale_phase",
     ) { curPhase ->
@@ -2374,6 +2373,15 @@ private fun ChapterFinale(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+
+                    Text(
+                        text = stringResource(R.string.wrapped_new_year_greeting),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFFFE599).hdrBoost(hdr, 1.3f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
                 }
             }
         }

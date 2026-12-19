@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +52,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -797,21 +798,29 @@ fun InteractiveHoloPoster(
     val scope = rememberCoroutineScope()
     val rotX = remember { Animatable(0f) }
     val rotY = remember { Animatable(0f) }
+    var dragRx by remember { mutableFloatStateOf(0f) }
+    var dragRy by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var lastDetent by remember { mutableIntStateOf(0) }
     val interactCb = rememberUpdatedState(onInteractingChanged)
 
     val inf = rememberInfiniteTransition(label = "holo_sweep")
+    // Плавный «пинг-понг» без скачка при перезапуске цикла
     val shimmer by inf.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing)),
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
         label = "shimmer",
     )
 
-    val totalRx = if (sharing) 0f else (rotX.value - gyroTilt.y * 7.5f).coerceIn(-22f, 22f)
-    val totalRy = if (sharing) 0f else (rotY.value + gyroTilt.x * 9.5f).coerceIn(-26f, 26f)
-    val foilShift = ((totalRy / 26f) * 0.5f + shimmer * 0.45f)
+    val curRx = if (dragging) dragRx else rotX.value
+    val curRy = if (dragging) dragRy else rotY.value
+    val totalRx = if (sharing) 0f else (curRx - gyroTilt.y * 6.5f).coerceIn(-16f, 16f)
+    val totalRy = if (sharing) 0f else (curRy + gyroTilt.x * 8.0f).coerceIn(-18f, 18f)
+    val foilShift = ((totalRy / 18f) * 0.35f + shimmer * 0.65f)
 
     val km = remember(data.signal.stepsTotal) {
         val v = (data.signal.stepsTotal * 0.75) / 1000.0
@@ -826,13 +835,17 @@ fun InteractiveHoloPoster(
 
     val shape = RoundedCornerShape(26.dp)
 
+    // Запас пространства под 3D-перспективу, чтобы углы никогда не резались границами Scroll/AnimatedContent
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 14.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
+                    dragRx = rotX.value
+                    dragRy = rotY.value
                     dragging = true
                     interactCb.value(true)
                     try {
@@ -843,13 +856,9 @@ fun InteractiveHoloPoster(
                             val delta = ch.positionChange()
                             if (abs(delta.x) > 0.5f || abs(delta.y) > 0.5f) {
                                 ch.consume()
-                                val nextRy = (rotY.value + delta.x * 0.14f).coerceIn(-24f, 24f)
-                                val nextRx = (rotX.value - delta.y * 0.12f).coerceIn(-18f, 18f)
-                                scope.launch {
-                                    rotY.snapTo(nextRy)
-                                    rotX.snapTo(nextRx)
-                                }
-                                val det = floor((nextRy + nextRx) / 12f).toInt()
+                                dragRy = (dragRy + delta.x * 0.14f).coerceIn(-16f, 16f)
+                                dragRx = (dragRx - delta.y * 0.12f).coerceIn(-13f, 13f)
+                                val det = floor((dragRy + dragRx) / 12f).toInt()
                                 if (det != lastDetent) {
                                     lastDetent = det
                                     haptics.performCardDetent((abs(delta.x) / 18f).coerceIn(0f, 1f))
@@ -857,12 +866,16 @@ fun InteractiveHoloPoster(
                             }
                         }
                     } finally {
+                        val releaseRx = dragRx
+                        val releaseRy = dragRy
                         dragging = false
                         interactCb.value(false)
                         scope.launch {
+                            rotY.snapTo(releaseRy)
                             rotY.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
                         }
                         scope.launch {
+                            rotX.snapTo(releaseRx)
                             rotX.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
                         }
                     }
@@ -877,13 +890,14 @@ fun InteractiveHoloPoster(
                 .graphicsLayer {
                     rotationX = totalRx
                     rotationY = totalRy
-                    val pressScale = if (dragging) 1.02f else 1f
+                    val pressScale = if (dragging) 0.985f else 1f
                     scaleX = pressScale
                     scaleY = pressScale
-                    cameraDistance = 14f * density
+                    cameraDistance = 18f * density
+                    clip = false
                 },
         ) {
-            // Записываемый плоский постер для PNG-экспорта
+            // Записываемый плоский постер для PNG-экспорта (скругление строго внутри записи)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -900,38 +914,38 @@ fun InteractiveHoloPoster(
                         )
                     )
                     .border(
-                        width = 1.4.dp,
+                        width = 1.2.dp,
                         brush = wrappedLinearGradient(
                             listOf(
-                                Color.White.hdrBoost(hdr, 1.55f).copy(alpha = 0.62f),
-                                archetype.accent.hdrBoost(hdr, 1.45f).copy(alpha = 0.52f),
-                                Color.White.copy(alpha = 0.14f),
+                                Color.White.hdrBoost(hdr, 1.35f).copy(alpha = 0.45f),
+                                archetype.accent.hdrBoost(hdr, 1.25f).copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.10f),
                             )
                         ),
                         shape = shape,
                     ),
             ) {
-                // Голографическая радужная фольга и HDR-блик, реагирующие на наклон
+                // Мягкий голографический блик (без BlendMode.Screen — стабильно в Extended-sRGB и HDR)
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val w = size.width
                     val h = size.height
+                    if (w <= 1f || h <= 1f) return@Canvas
                     val sx = foilShift * w
                     drawRect(
                         brush = wrappedLinearGradient(
                             colors = listOf(Color.Transparent) +
-                                IdCardMaterials.UniqueFoil.map { it.copy(alpha = 0.12f) } +
+                                IdCardMaterials.UniqueFoil.map { it.copy(alpha = 0.08f) } +
                                 listOf(Color.Transparent),
-                            start = Offset(sx - w * 0.45f, 0f),
-                            end = Offset(sx + w * 0.45f, h),
+                            start = Offset(sx - w * 0.42f, 0f),
+                            end = Offset(sx + w * 0.42f, h),
                         ),
-                        blendMode = BlendMode.Screen,
                     )
-                    val hdrBeam = Color.White.hdrBoost(hdr, 1.65f)
+                    val hdrBeam = Color.White.hdrBoost(hdr, 1.4f)
                     drawRect(
                         brush = wrappedLinearGradient(
-                            colors = listOf(Color.Transparent, hdrBeam.copy(alpha = 0.15f), Color.Transparent),
-                            start = Offset(sx - w * 0.18f, 0f),
-                            end = Offset(sx + w * 0.18f, h),
+                            colors = listOf(Color.Transparent, hdrBeam.copy(alpha = 0.12f), Color.Transparent),
+                            start = Offset(sx - w * 0.16f, 0f),
+                            end = Offset(sx + w * 0.16f, h),
                         ),
                     )
                 }

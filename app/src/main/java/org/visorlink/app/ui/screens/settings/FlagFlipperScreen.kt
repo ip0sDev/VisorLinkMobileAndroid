@@ -41,6 +41,7 @@ fun FlagFlipperScreen(
     val scope = rememberCoroutineScope()
     var testWrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
     var testWrappedPreview by remember { mutableStateOf(false) }
+    var testWrappedForceFrost by remember { mutableStateOf(false) }
 
     // Flipper открывает только test_flag с сервера: сняли флаг — экран закрывается
     if (!flagsState.testFlag && !org.visorlink.app.BuildConfig.DEBUG) {
@@ -129,13 +130,35 @@ fun FlagFlipperScreen(
                             title = stringResource(R.string.wrapped_dev_test_title),
                             subtitle = stringResource(R.string.wrapped_dev_test_sub),
                             index = 0,
-                            total = 2,
+                            total = 3,
                             onClick = {
                                 scope.launch {
                                     val uid = currentUser?.uid.orEmpty()
                                     val remote = if (uid.isNotBlank()) {
                                         try { wrappedRepo.fetchWrapped(uid) } catch (_: Exception) { null }
                                     } else null
+                                    testWrappedForceFrost = false
+                                    testWrappedPreview = remote == null
+                                    testWrappedData = remote ?: WrappedRepository.mockData(
+                                        displayName = currentUser?.displayName ?: "Alexey",
+                                        username = currentUser?.username ?: "alexey",
+                                    )
+                                }
+                            },
+                        )
+                        VlSettingsItem(
+                            icon = Icons.Default.AutoAwesome,
+                            title = stringResource(R.string.wrapped_dev_test_frost_title),
+                            subtitle = stringResource(R.string.wrapped_dev_test_frost_sub),
+                            index = 1,
+                            total = 3,
+                            onClick = {
+                                scope.launch {
+                                    val uid = currentUser?.uid.orEmpty()
+                                    val remote = if (uid.isNotBlank()) {
+                                        try { wrappedRepo.fetchWrapped(uid) } catch (_: Exception) { null }
+                                    } else null
+                                    testWrappedForceFrost = true
                                     testWrappedPreview = remote == null
                                     testWrappedData = remote ?: WrappedRepository.mockData(
                                         displayName = currentUser?.displayName ?: "Alexey",
@@ -148,8 +171,8 @@ fun FlagFlipperScreen(
                             icon = Icons.Default.RestartAlt,
                             title = stringResource(R.string.wrapped_dev_reset_banner),
                             subtitle = stringResource(R.string.wrapped_dev_reset_banner_sub),
-                            index = 1,
-                            total = 2,
+                            index = 2,
+                            total = 3,
                             onClick = {
                                 val uid = currentUser?.uid.orEmpty()
                                 if (uid.isNotBlank()) wrappedRepo.resetBannerDismiss(uid)
@@ -166,7 +189,7 @@ fun FlagFlipperScreen(
             data = testWrappedData!!,
             uid = currentUser?.uid.orEmpty(),
             isPreview = testWrappedPreview,
-            forceFrost = true,
+            forceFrost = testWrappedForceFrost,
             onDismiss = { testWrappedData = null },
         )
     }

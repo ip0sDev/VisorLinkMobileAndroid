@@ -1733,4 +1733,7 @@
     <string name="wrapped_hint_tap_flame">Tap the flame to stoke sparks</string>
     <string name="wrapped_hint_tilt_poster">Spin and tilt your card with a finger</string>
     <string name="wrapped_hdr_badge">HDR</string>
+    <string name="wrapped_new_year_greeting">Happy New Year! May 2027 be warm and bright.</string>
+    <string name="wrapped_dev_test_frost_title">Wrapped 2026 + VL Frost gift (preview)</string>
+    <string name="wrapped_dev_test_frost_sub">Preview the finale with the New Year ID card gift button and box opening</string>
 </resources>

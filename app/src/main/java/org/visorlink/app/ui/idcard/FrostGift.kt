@@ -204,6 +204,7 @@ fun FrostGiftBanner(
 fun FrostGiftReveal(
     uid: String,
     onDismiss: () -> Unit,
+    demoPreview: Boolean = false,
     repo: IdCardRepository = koinInject(),
     users: UserRepository = koinInject()
 ) {
@@ -235,7 +236,29 @@ fun FrostGiftReveal(
     LaunchedEffect(Unit) {
         val startTime = System.currentTimeMillis()
         try {
-            val claimed = repo.claimFrostGift()
+            val claimed = if (demoPreview) {
+                val now = System.currentTimeMillis()
+                val traits = org.visorlink.app.data.idcard.IdCardGenerator.generateTraits(20270101L)
+                IdSkin(
+                    id = "demo_vl_frost",
+                    serial = "VL-FROST-2027",
+                    traits = traits,
+                    edition = org.visorlink.app.data.idcard.IdEdition.EPIC,
+                    mintedAt = now,
+                    obtainedAt = now,
+                    origin = org.visorlink.app.data.idcard.IdSkinOrigin.GIFT,
+                    custom = org.visorlink.app.data.idcard.IdCustomLook(
+                        base = "#0E243C",
+                        primary = "#6BE6FF",
+                        secondary = "#FFD166",
+                        holo = null,
+                        label = "VL Frost · 2027",
+                        pattern = org.visorlink.app.data.idcard.IdPattern.VL_FROST,
+                    ),
+                )
+            } else {
+                repo.claimFrostGift()
+            }
             val elapsed = System.currentTimeMillis() - startTime
             if (elapsed < 1400L) delay(1400L - elapsed)
 
@@ -255,7 +278,9 @@ fun FrostGiftReveal(
         isBusy = true
         scope.launch {
             try {
-                repo.equipSkin(s.id)
+                if (!demoPreview) {
+                    repo.equipSkin(s.id)
+                }
                 haptic.perform(HapticType.CLICK, true)
                 isEquipped = true
                 delay(500)
