@@ -34,7 +34,6 @@ data class ConfigResponse(
 data class AppFlags(
     val serverClaims: Map<String, Any?> = emptyMap(),
     val localOverrides: Map<String, Boolean> = emptyMap(),
-    val localIntOverrides: Map<String, Int> = emptyMap(),
     val isDebug: Boolean = BuildConfig.DEBUG
 ) {
     /** `test_flag` с сервера: открывает Flag Flipper. Переопределение не учитывается в релизе — иначе им можно запереть себя снаружи. */
@@ -76,33 +75,38 @@ data class AppFlags(
     /** Итоги года VisorLink Wrapped (баннер на главном экране и полноэкранная презентация). */
     val wrapped: Boolean get() = isEnabled(WRAPPED)
 
-    /**
-     * Вариант экспериментального редизайна UI (`vl_ui_expirement_2612`):
-     * 0 — старый UI, 1 — Floating Glass, 2 — Editorial Soft, 3 — Precision Swiss,
-     * 4 — Layered Depth (тени и слои), 5 — Spatial Blur (глубокое стекло и оптический блик).
-     */
-    val uiExperimentVariant: Int
+    /** Экспериментальный редизайн мобильного UI («Editorial Glass + Subtle Depth»). */
+    val uiExperiment2612: Boolean
         get() {
-            val intOverride = localIntOverrides[UI_EXPERIMENT_2612]
-            val boolOverride = overrideOf(UI_EXPERIMENT_2612)
-            val server = when (val v = serverClaims[UI_EXPERIMENT_2612]) {
-                is Number -> v.toInt().coerceIn(0, 5)
-                is Boolean -> if (v) 1 else 0
-                is String -> v.trim().toIntOrNull()?.coerceIn(0, 5) ?: 0
-                else -> 0
+            val override = overrideOf(UI_EXPERIMENT_2612)
+            val serverOn = when (val v = serverClaims[UI_EXPERIMENT_2612]) {
+                is Boolean -> v
+                is Number -> v.toInt() > 0
+                is String -> v.trim().toIntOrNull()?.let { it > 0 } ?: v.equals("true", ignoreCase = true)
+                else -> false
             }
-            if (isDebug) {
-                if (intOverride != null) return intOverride.coerceIn(0, 5)
-                if (boolOverride != null) return if (boolOverride) 1 else 0
-                return server
-            }
-            if (server == 0) return 0
-            if (boolOverride == false || intOverride == 0) return 0
-            return intOverride?.coerceIn(0, 5) ?: server
+            if (isDebug) return override ?: serverOn
+            if (!serverOn) return false
+            return override ?: true
         }
 
-    /** Экспериментальный редизайн мобильного UI (включён при варианте 1, 2 или 3). */
-    val uiExperiment2612: Boolean get() = uiExperimentVariant > 0
+    /** Вторая вариация экспериментального UI в стиле Google Material 3 Expressive. */
+    val uiExperiment2613: Boolean
+        get() {
+            val override = overrideOf(UI_EXPERIMENT_2613)
+            val serverOn = when (val v = serverClaims[UI_EXPERIMENT_2613]) {
+                is Boolean -> v
+                is Number -> v.toInt() > 0
+                is String -> v.trim().toIntOrNull()?.let { it > 0 } ?: v.equals("true", ignoreCase = true)
+                else -> false
+            }
+            if (isDebug) return override ?: serverOn
+            if (!serverOn) return false
+            return override ?: true
+        }
+
+    /** Включена любая из вариаций экспериментального UI (`2612` или `2613`). */
+    val uiExperimentAny: Boolean get() = uiExperiment2612 || uiExperiment2613
 
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
@@ -154,6 +158,7 @@ data class AppFlags(
         const val WINTER_THEME = "winter_theme_enabled"
         const val WRAPPED = "wrapped_enabled"
         const val UI_EXPERIMENT_2612 = "vl_ui_expirement_2612"
+        const val UI_EXPERIMENT_2613 = "vl_ui_expirement_2613"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
@@ -171,6 +176,7 @@ data class AppFlags(
             WINTER_THEME,
             WRAPPED,
             UI_EXPERIMENT_2612,
+            UI_EXPERIMENT_2613,
             AEGIS_DEBUG,
         )
 

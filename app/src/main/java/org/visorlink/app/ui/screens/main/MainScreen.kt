@@ -134,7 +134,7 @@ fun MainScreen(
     // Под флагом vl_ui_expirement_2612 постоянной последней вкладкой становится «Настройки» (с профилем внутри).
     val flagsRepository: FlagsRepository = koinInject()
     val flags by flagsRepository.flags.collectAsStateWithLifecycle()
-    val uiExperiment = flags.uiExperiment2612
+    val uiExperiment = flags.uiExperimentAny
     val optionalTabsCount = listOf(discoverEnabled, musicEnabled, diaryEnabled).count { it }
     val settingsTabEnabled = uiExperiment
     val signalTabEnabled = if (uiExperiment) {

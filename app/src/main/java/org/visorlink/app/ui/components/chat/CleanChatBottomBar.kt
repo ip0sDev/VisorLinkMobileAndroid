@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -70,6 +71,7 @@ import org.visorlink.app.ui.components.stickers.StickerPickerContent
 import org.visorlink.app.ui.components.vlBackdropBlur
 import org.visorlink.app.ui.screens.chat.ChatUiState
 import org.visorlink.app.ui.screens.stickers.StickerPackViewModel
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -118,6 +120,7 @@ fun CleanChatBottomBar(
     val density = LocalDensity.current
     val matte = isVlMatte()
     val isDark = cs.surface.luminance() < 0.5f
+    val isM3E = LocalUiExperiment2613.current
 
     // ── 1. Канал: неподписанный гость ─────────────────────────────────────────
     if (uiState.chatType == ChatType.CHANNEL && !uiState.isChannelMember) {
@@ -281,85 +284,56 @@ fun CleanChatBottomBar(
     val showPrimaryAction = hasTextOrEdit || (uiState.isRecording && isRecordLocked)
     val sendEnabled = !uiState.isCooldown && !uiState.isBotGenerating && (!isBot || inputText.length <= 600)
 
+    // Editorial Glass + лёгкая глубина (2612) vs Material 3 Expressive (2613)
     val accentColor = tokens.led?.color ?: cs.primary
-    val variant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
-    val capsuleShape = when (variant) {
-        2 -> RoundedCornerShape(20.dp)
-        3 -> RoundedCornerShape(12.dp)
-        else -> RoundedCornerShape(24.dp)
-    }
-    val actionBtnShape = when (variant) {
-        2 -> RoundedCornerShape(16.dp)
-        3 -> RoundedCornerShape(12.dp)
-        else -> CircleShape
-    }
-    val capsuleBg = when (variant) {
-        2 -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
-        3 -> cs.surface
-        4 -> (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(alpha = if (matte) 0.80f else 0.96f)
-        5 -> cs.surface.copy(alpha = if (isDark) 0.44f else 0.56f)
-        else -> (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-            alpha = if (matte) (if (isDark) 0.88f else 0.94f) else 1f
+    val capsuleShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)
+    val actionBtnSize = if (isM3E) 50.dp else 48.dp
+    // В M3E кнопка действия меняет форму: сквиркл 18dp в покое микрофона -> круг 25dp при удержании/отправке
+    val m3eActionCorner by animateDpAsState(
+        targetValue = if (showPrimaryAction || isHoldingMic) 25.dp else 18.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "m3e_chat_action_corner"
+    )
+    val actionBtnShape = RoundedCornerShape(if (isM3E) m3eActionCorner else 16.dp)
+    val capsuleBg = if (isM3E) {
+        cs.surfaceContainerHighest
+    } else {
+        (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+            alpha = if (matte) (if (isDark) 0.78f else 0.88f) else 0.96f
         )
     }
-    val capsuleShadowMod = when (variant) {
-        4 -> Modifier.shadow(
-            elevation = 16.dp,
+    val capsuleShadowMod = if (isM3E) {
+        Modifier
+    } else {
+        Modifier.shadow(
+            elevation = 14.dp,
             shape = capsuleShape,
-            ambientColor = accentColor.copy(alpha = 0.25f),
-            spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.28f)
+            ambientColor = accentColor.copy(alpha = 0.22f),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
         )
-        5 -> Modifier.shadow(
-            elevation = 18.dp,
-            shape = capsuleShape,
-            ambientColor = accentColor.copy(alpha = 0.35f),
-            spotColor = accentColor.copy(alpha = 0.24f)
-        )
-        else -> Modifier
     }
-    val actionShadowMod = when (variant) {
-        4, 5 -> Modifier.shadow(
-            elevation = 12.dp,
+    val actionShadowMod = if (isM3E) {
+        Modifier
+    } else {
+        Modifier.shadow(
+            elevation = 10.dp,
             shape = actionBtnShape,
-            ambientColor = accentColor.copy(alpha = 0.48f),
-            spotColor = accentColor.copy(alpha = 0.40f)
+            ambientColor = accentColor.copy(alpha = 0.40f),
+            spotColor = accentColor.copy(alpha = 0.30f)
         )
-        else -> Modifier
     }
-    val capsuleBorder = remember(isDark, cs, tokens.isForge, accentColor, variant) {
-        when (variant) {
-            3 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.50f))
-            2 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f))
-            4 -> BorderStroke(
-                1.1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.26f else 0.95f),
-                        cs.outlineVariant.copy(alpha = 0.16f),
-                        accentColor.copy(alpha = 0.20f)
-                    )
+    val capsuleBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    if (tokens.isForge) accentColor.copy(alpha = 0.30f)
+                    else Color.White.copy(alpha = if (isDark) 0.22f else 0.90f),
+                    cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
+                    accentColor.copy(alpha = 0.16f)
                 )
             )
-            5 -> BorderStroke(
-                1.25.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.38f else 0.92f),
-                        accentColor.copy(alpha = 0.30f),
-                        Color.White.copy(alpha = if (isDark) 0.14f else 0.55f)
-                    )
-                )
-            )
-            else -> {
-                val top = when {
-                    tokens.isForge -> accentColor.copy(alpha = 0.25f)
-                    isDark -> Color.White.copy(alpha = 0.14f)
-                    else -> Color.White.copy(alpha = 0.85f)
-                }
-                val bottom = if (isDark) cs.outlineVariant.copy(alpha = 0.16f) else cs.outlineVariant.copy(alpha = 0.28f)
-                BorderStroke(1.dp, Brush.verticalGradient(listOf(top, bottom)))
-            }
-        }
+        )
     }
 
     // Мягкий нижний градиент, чтобы обои и сообщения красиво уходили под парящую капсулу
@@ -476,35 +450,28 @@ fun CleanChatBottomBar(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                // Цельная матовая капсула (включает в себя ответ/редактирование сверху, чтобы не было «коробки в коробке»)
+                // Цельная капсула ввода (в 2612 — матовое стекло с бликом, в 2613 — плотная тональная капсула M3E)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .then(capsuleShadowMod)
                         .clip(capsuleShape)
-                        .vlBackdropBlur()
+                        .then(if (isM3E) Modifier else Modifier.vlBackdropBlur())
                         .background(capsuleBg, capsuleShape)
                         .then(
-                            if (variant == 5) Modifier.background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDark) 0.14f else 0.36f),
-                                        Color.Transparent,
-                                        accentColor.copy(alpha = 0.10f)
-                                    )
-                                ),
-                                capsuleShape
-                            ) else if (variant == 4) Modifier.background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDark) 0.08f else 0.45f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                capsuleShape
-                            ) else Modifier
+                            if (isM3E) Modifier
+                            else Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (isDark) 0.08f else 0.42f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    capsuleShape
+                                )
+                                .border(capsuleBorder, capsuleShape)
                         )
-                        .border(capsuleBorder, capsuleShape)
                 ) {
                     // Полоса ответа на сообщение внутри капсулы
                     AnimatedVisibility(
@@ -685,12 +652,10 @@ fun CleanChatBottomBar(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (variant == 3) "REC $timeStr" else timeStr,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = if (variant == 3) androidx.compose.ui.text.font.FontFamily.Monospace else null
-                                ),
+                                text = timeStr,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (variant == 3) cs.error else cs.onSurface
+                                color = cs.onSurface
                             )
                             Spacer(Modifier.width(12.dp))
                             if (!isRecordLocked) {
@@ -866,23 +831,17 @@ fun CleanChatBottomBar(
 
                 Spacer(Modifier.width(8.dp))
 
-                // ── Уравновешенная кнопка действия 48dp (круг / сквиркл / графичный блок) ──
+                // ── Уравновешенная кнопка действия (в 2613 — M3E shape-morph 18dp <-> 25dp) ──
                 if (showPrimaryAction) {
                     val isSendingLockedVoice = uiState.isRecording && isRecordLocked
                     val activeEnabled = if (isSendingLockedVoice) true else sendEnabled
-                    val btnBg = when {
-                        !activeEnabled -> cs.surfaceVariant
-                        variant == 3 -> cs.onSurface
-                        else -> accentColor
-                    }
-                    val btnFg = when {
-                        !activeEnabled -> cs.onSurfaceVariant
-                        variant == 3 -> cs.surface
-                        else -> cs.onPrimary
-                    }
+                    val btnBg = if (activeEnabled) {
+                        if (isM3E) cs.primary else accentColor
+                    } else cs.surfaceVariant
+                    val btnFg = if (activeEnabled) cs.onPrimary else cs.onSurfaceVariant
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(actionBtnSize)
                             .then(actionShadowMod)
                             .clip(actionBtnShape)
                             .background(btnBg, actionBtnShape)
@@ -924,37 +883,37 @@ fun CleanChatBottomBar(
                         label = "mic_pulse_scale"
                     )
                     val micBg = when {
-                        isHoldingMic -> if (variant == 3) cs.onSurface else accentColor
+                        isHoldingMic -> if (isM3E) cs.tertiary else accentColor
                         uiState.isBotGenerating -> cs.surfaceVariant
-                        variant == 3 -> cs.surface
+                        isM3E -> cs.secondaryContainer
                         else -> if (isDark) cs.surfaceContainerHigh else cs.primaryContainer
                     }
                     val micTint = when {
-                        isHoldingMic -> if (variant == 3) cs.surface else cs.onPrimary
+                        isHoldingMic -> if (isM3E) cs.onTertiary else cs.onPrimary
                         uiState.isBotGenerating -> cs.onSurfaceVariant.copy(alpha = 0.4f)
-                        variant == 3 -> cs.onSurface
+                        isM3E -> cs.onSecondaryContainer
                         else -> if (isDark) accentColor else cs.onPrimaryContainer
                     }
                     Box(
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(actionBtnSize),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isHoldingMic) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(actionBtnSize)
                                     .graphicsLayer {
                                         scaleX = pulseRing
                                         scaleY = pulseRing
                                         alpha = 0.25f
                                     }
                                     .clip(actionBtnShape)
-                                    .background(accentColor, actionBtnShape)
+                                    .background(if (isM3E) cs.tertiary else accentColor, actionBtnShape)
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(actionBtnSize)
                                 .graphicsLayer {
                                     scaleX = micScale
                                     scaleY = micScale
@@ -963,12 +922,8 @@ fun CleanChatBottomBar(
                                 .clip(actionBtnShape)
                                 .background(micBg, actionBtnShape)
                                 .then(
-                                    if (!isHoldingMic && !uiState.isBotGenerating) {
-                                        Modifier.border(
-                                            1.dp,
-                                            if (variant == 3) cs.outlineVariant.copy(alpha = 0.50f) else accentColor.copy(alpha = 0.22f),
-                                            actionBtnShape
-                                        )
+                                    if (!isM3E && !isHoldingMic && !uiState.isBotGenerating) {
+                                        Modifier.border(1.dp, accentColor.copy(alpha = 0.24f), actionBtnShape)
                                     } else Modifier
                                 )
                                 .pointerInput(Unit) {

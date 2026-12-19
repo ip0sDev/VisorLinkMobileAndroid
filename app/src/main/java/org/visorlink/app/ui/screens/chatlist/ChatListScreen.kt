@@ -104,7 +104,7 @@ fun ChatListScreen(
 
     val isLed = VlTheme.tokens.led != null
     val uiExperiment = LocalUiExperiment2612.current
-    val uiVariant = LocalUiExperimentVariant.current
+    val isM3E = LocalUiExperiment2613.current
     val totalUnread = remember(chats, viewModel.currentUid) {
         chats.sumOf { it.unreadCountFor(viewModel.currentUid) }
     }
@@ -182,44 +182,33 @@ fun ChatListScreen(
                 title = {
                     Column {
                         if (uiExperiment) {
-                            when (uiVariant) {
-                                2 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.nav_tab_chats),
-                                        fontSize = 27.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.6).sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (totalUnread > 0) {
-                                        Spacer(Modifier.width(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.nav_tab_chats),
+                                    fontSize = if (isM3E) 28.sp else 26.sp,
+                                    fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
+                                    letterSpacing = if (isM3E) (-0.7).sp else (-0.5).sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (totalUnread > 0) {
+                                    Spacer(Modifier.width(8.dp))
+                                    if (isM3E) {
+                                        Surface(
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                            color = MaterialTheme.colorScheme.tertiaryContainer
+                                        ) {
+                                            Text(
+                                                text = if (totalUnread > 99) "99+" else totalUnread.toString(),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    } else {
                                         ChatUnreadBadge(count = totalUnread)
                                     }
                                 }
-                                3 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.nav_tab_chats).uppercase(),
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "[${chats.size.toString().padStart(2, '0')}]",
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                else -> Text(
-                                    text = stringResource(R.string.nav_tab_chats),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.4).sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
                             }
                         } else {
                             VlBarBrandText(stringResource(R.string.chatlist_title))
@@ -483,74 +472,52 @@ fun ChatListScreen(
                             bottom = padding.calculateBottomPadding() + if (uiExperiment) 98.dp else 88.dp
                         )
                     ) {
-                        // Встроенная пилюля-поиск прямо в начале ленты чатов (удобно тянуться большим пальцем)
+                        // Встроенная пилюля-поиск прямо в начале ленты чатов (Editorial Glass / M3 Expressive)
                         if (uiExperiment) {
                             item(key = "clean_search_pill") {
                                 val cs = MaterialTheme.colorScheme
-                                val searchShape = when (uiVariant) {
-                                    2 -> RoundedCornerShape(18.dp)
-                                    3 -> RoundedCornerShape(10.dp)
-                                    4, 5 -> RoundedCornerShape(24.dp)
-                                    else -> RoundedCornerShape(22.dp)
-                                }
-                                val searchBg = when (uiVariant) {
-                                    2 -> cs.surfaceContainerLow
-                                    3 -> cs.surface
-                                    4 -> cs.surfaceContainerLowest
-                                    5 -> cs.surface.copy(alpha = 0.48f)
-                                    else -> cs.surfaceContainerHigh.copy(alpha = 0.72f)
-                                }
-                                val searchBorder = when (uiVariant) {
-                                    2 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f))
-                                    3 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f))
-                                    4 -> BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.26f))
-                                    5 -> BorderStroke(
-                                        1.1.dp,
-                                        androidx.compose.ui.graphics.Brush.linearGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.35f),
-                                                cs.primary.copy(alpha = 0.22f),
-                                                Color.White.copy(alpha = 0.14f)
-                                            )
-                                        )
-                                    )
-                                    else -> BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.14f))
-                                }
+                                val searchShape = if (isM3E) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(22.dp)
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = if (uiVariant == 2) 12.dp else 14.dp, vertical = 8.dp)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
                                         .clip(searchShape)
                                         .clickable {
                                             haptic.perform(HapticType.CLICK, hapticEnabled)
                                             onOpenSearch()
                                         },
                                     shape = searchShape,
-                                    color = searchBg,
-                                    border = searchBorder
+                                    color = if (isM3E) cs.surfaceContainerHighest else cs.surfaceContainerLow.copy(alpha = 0.82f),
+                                    tonalElevation = if (isM3E) 0.dp else 2.dp,
+                                    shadowElevation = if (isM3E) 0.dp else 3.dp,
+                                    border = if (isM3E) null else BorderStroke(
+                                        1.dp,
+                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.22f),
+                                                cs.outlineVariant.copy(alpha = 0.18f)
+                                            )
+                                        )
+                                    )
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                                            .padding(horizontal = 16.dp, vertical = if (isM3E) 13.dp else 11.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = stringResource(R.string.action_search),
-                                            tint = cs.onSurfaceVariant.copy(alpha = 0.75f),
-                                            modifier = Modifier.size(19.dp)
+                                            tint = if (isM3E) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Text(
-                                            text = if (uiVariant == 3) stringResource(R.string.chatlist_search_placeholder).uppercase()
-                                            else stringResource(R.string.chatlist_search_placeholder),
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = if (uiVariant == 3) androidx.compose.ui.text.font.FontFamily.Monospace else null,
-                                                fontSize = if (uiVariant == 3) 12.sp else 14.sp,
-                                                letterSpacing = if (uiVariant == 3) 0.5.sp else 0.sp
-                                            ),
-                                            color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                                            text = stringResource(R.string.chatlist_search_placeholder),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isM3E) FontWeight.Medium else FontWeight.Normal,
+                                            color = cs.onSurfaceVariant.copy(alpha = 0.78f),
                                             maxLines = 1
                                         )
                                     }

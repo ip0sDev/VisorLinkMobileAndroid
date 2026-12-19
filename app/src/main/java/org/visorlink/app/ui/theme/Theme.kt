@@ -201,10 +201,10 @@ fun UserProfile.proAccent(): Color? = ProAccent.of(this)
 
 val LocalViewerTheme = staticCompositionLocalOf<ViewerTheme?> { null }
 val LocalWinterThemeActive = compositionLocalOf { false }
-/** Включён ли редизайн мобильного UI под флагом `vl_ui_expirement_2612`. По умолчанию `false`. */
+/** Включён ли редизайн мобильного UI под флагом `vl_ui_expirement_2612` или `2613`. По умолчанию `false`. */
 val LocalUiExperiment2612 = compositionLocalOf { false }
-/** Номер варианта UI под флагом `vl_ui_expirement_2612`: 0 — старый, 1 — Glass, 2 — Editorial, 3 — Precision. */
-val LocalUiExperimentVariant = compositionLocalOf { 0 }
+/** Вторая вариация экспериментального UI — Google Material 3 Expressive (`vl_ui_expirement_2613`). */
+val LocalUiExperiment2613 = compositionLocalOf { false }
 
 // ── User Profile Theme Wrapper ─────────────────────────────────────────────
 

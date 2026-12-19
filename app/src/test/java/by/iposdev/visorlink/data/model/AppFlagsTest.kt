@@ -195,17 +195,23 @@ class AppFlagsTest {
         val debugFlags = flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to true), isDebug = true)
         assertTrue(AppFlags.UI_EXPERIMENT_2612 in debugFlags.flippableKeys)
         assertTrue(debugFlags.uiExperiment2612)
-        assertEquals(1, debugFlags.uiExperimentVariant)
+        // Поддержка числовых значений с сервера (0 — выкл, >0 — вкл)
+        assertTrue(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 1)).uiExperiment2612)
+        assertFalse(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 0)).uiExperiment2612)
+    }
 
-        // Числовые варианты 0..5 с сервера и через локальные int-переопределения
-        assertEquals(2, flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 2)).uiExperimentVariant)
-        assertEquals(3, flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to "3")).uiExperimentVariant)
-        assertEquals(4, flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 4)).uiExperimentVariant)
-        assertEquals(5, flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 5)).uiExperimentVariant)
-        assertTrue(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 5)).uiExperiment2612)
-        assertEquals(0, flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 0)).uiExperimentVariant)
-        val debugVariant4 = AppFlags(localIntOverrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to 4), isDebug = true)
-        assertEquals(4, debugVariant4.uiExperimentVariant)
-        assertTrue(debugVariant4.uiExperiment2612)
+    @Test
+    fun `ui experiment 2613 flag enables M3 Expressive variation`() {
+        assertEquals("vl_ui_expirement_2613", AppFlags.UI_EXPERIMENT_2613)
+        assertFalse(flags().uiExperiment2613)
+        assertFalse(flags().uiExperimentAny)
+        val serverOn = flags(mapOf(AppFlags.UI_EXPERIMENT_2613 to true))
+        assertTrue(serverOn.uiExperiment2613)
+        assertTrue(serverOn.uiExperimentAny)
+        assertFalse(serverOn.uiExperiment2612)
+        val debugOn = flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2613 to true), isDebug = true)
+        assertTrue(AppFlags.UI_EXPERIMENT_2613 in debugOn.flippableKeys)
+        assertTrue(debugOn.uiExperiment2613)
+        assertTrue(debugOn.uiExperimentAny)
     }
 }

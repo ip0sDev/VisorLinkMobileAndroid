@@ -4,6 +4,7 @@ import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -130,11 +131,11 @@ internal fun ExperimentSettingsContent(
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
+    val isM3E = LocalUiExperiment2613.current
 
     val discoverEnabled by themeViewModel.discoverEnabled.collectAsStateWithLifecycle()
     val musicEnabled by themeViewModel.musicEnabled.collectAsStateWithLifecycle()
     val idModeState = org.visorlink.app.ui.idcard.LocalIdModeState.current
-    val variant = LocalUiExperimentVariant.current
 
     var showThemeSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
@@ -165,57 +166,65 @@ internal fun ExperimentSettingsContent(
             UserProfileTheme(profile = p, currentUser = p, applyAccentHex = true) {
                 val appearance = ProfileAppearance.resolve(owner = p, viewer = p)
                 val pcs = MaterialTheme.colorScheme
-                val heroShape = when (variant) {
-                    2 -> RoundedCornerShape(28.dp)
-                    3 -> RoundedCornerShape(12.dp)
-                    else -> RoundedCornerShape(24.dp)
-                }
+                val isDarkHero = pcs.surface.luminance() < 0.5f
+                val heroShape = RoundedCornerShape(if (isM3E) 32.dp else 26.dp)
                 val heroInteraction = remember { MutableInteractionSource() }
                 val heroPressed by heroInteraction.collectIsPressedAsState()
                 val heroScale by animateFloatAsState(
                     targetValue = if (heroPressed) 0.985f else 1f,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                    animationSpec = spring(dampingRatio = if (isM3E) 0.72f else 0.85f, stiffness = 520f),
                     label = "profile_hero_scale"
                 )
-                val isDarkHero = pcs.surface.luminance() < 0.5f
-                val heroShadow = when (variant) {
-                    4 -> Modifier.shadow(
-                        elevation = 14.dp,
-                        shape = heroShape,
-                        ambientColor = pcs.primary.copy(alpha = 0.28f),
-                        spotColor = Color.Black.copy(alpha = if (isDarkHero) 0.50f else 0.25f)
+                val heroBg = if (isM3E) {
+                    pcs.primaryContainer.copy(alpha = if (isDarkHero) 0.42f else 0.55f)
+                } else {
+                    (if (isDarkHero) pcs.surfaceContainer else pcs.surfaceContainerLowest).copy(
+                        alpha = if (isDarkHero) 0.78f else 0.88f
                     )
-                    5 -> Modifier.shadow(
-                        elevation = 16.dp,
-                        shape = heroShape,
-                        ambientColor = pcs.primary.copy(alpha = 0.36f),
-                        spotColor = pcs.primary.copy(alpha = 0.24f)
-                    )
-                    else -> Modifier
-                }
-                val heroBg = when (variant) {
-                    3 -> pcs.surface
-                    5 -> pcs.surfaceContainerLow.copy(alpha = if (isDarkHero) 0.48f else 0.62f)
-                    else -> pcs.surfaceContainerLow
                 }
 
+                // Hero-блок профиля: Editorial Glass с мягкой глубиной (2612) или плотный тональный M3E (2613)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                         .graphicsLayer {
                             scaleX = heroScale
                             scaleY = heroScale
                         }
-                        .then(heroShadow)
+                        .then(
+                            if (isM3E) Modifier
+                            else Modifier.shadow(
+                                elevation = 10.dp,
+                                shape = heroShape,
+                                ambientColor = pcs.primary.copy(alpha = 0.22f),
+                                spotColor = Color.Black.copy(alpha = if (isDarkHero) 0.42f else 0.20f)
+                            )
+                        )
                         .clip(heroShape)
-                        .then(if (variant == 5) Modifier.vlBackdropBlur() else Modifier)
                         .background(heroBg, heroShape)
-                        .border(
-                            if (variant == 3 || variant == 5) 1.dp else 0.75.dp,
-                            if (variant == 5) Color.White.copy(alpha = if (isDarkHero) 0.26f else 0.85f)
-                            else pcs.outlineVariant.copy(alpha = if (variant == 3) 0.45f else 0.16f),
-                            heroShape
+                        .then(
+                            if (isM3E) Modifier
+                            else Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (isDarkHero) 0.06f else 0.40f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    heroShape
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (isDarkHero) 0.18f else 0.90f),
+                                            pcs.outlineVariant.copy(alpha = 0.16f)
+                                        )
+                                    ),
+                                    heroShape
+                                )
                         )
                         .clickable(
                             interactionSource = heroInteraction,
@@ -231,156 +240,102 @@ internal fun ExperimentSettingsContent(
                             contentDescription = null,
                             modifier = Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop,
-                            alpha = if (variant == 3) 0.16f else 0.28f,
+                            alpha = 0.26f,
                         )
                     }
-                    if (variant == 2) {
-                        // Вариант 2 (Editorial): крупный центрированный портретный блок профиля
-                        Column(
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val avatarOuterCorner = if (isM3E) 28.dp else 26.dp
+                        val avatarOuterSize = if (isM3E) 86.dp else 84.dp
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(84.dp)
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .background(pcs.primary.copy(alpha = 0.14f))
-                                    .padding(3.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(modifier = Modifier.clip(RoundedCornerShape(23.dp))) {
-                                    AvatarWithPresence(
-                                        avatarUrl = p.avatarUrl,
-                                        displayName = p.displayName.ifEmpty { p.username },
-                                        isOnline = true,
-                                        size = 78.dp
+                                .size(avatarOuterSize)
+                                .then(
+                                    if (isM3E) Modifier
+                                    else Modifier.shadow(
+                                        elevation = 8.dp,
+                                        shape = RoundedCornerShape(avatarOuterCorner),
+                                        ambientColor = pcs.primary.copy(alpha = 0.30f),
+                                        spotColor = Color.Black.copy(alpha = 0.25f)
                                     )
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = p.displayName.ifEmpty { p.username } + (appearance.emojis?.let { " $it" } ?: ""),
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 22.sp
-                                ),
-                                color = pcs.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = pcs.primary.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = "@${p.username}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = pcs.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                                 )
-                            }
-                            if (p.bio?.isNotBlank() == true) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = p.bio,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = pcs.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    } else {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        appearance.bannerUrl?.let { url ->
-                            AsyncImage(
-                                model = url,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(68.dp)
-                                    .background(pcs.surfaceContainerHighest),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .background(
+                                .clip(RoundedCornerShape(avatarOuterCorner))
+                                .then(
+                                    if (isM3E) Modifier.background(pcs.primary, RoundedCornerShape(avatarOuterCorner))
+                                    else Modifier.background(
                                         Brush.linearGradient(listOf(pcs.primary, pcs.tertiary)),
-                                        CircleShape
+                                        RoundedCornerShape(avatarOuterCorner)
                                     )
-                                    .padding(2.5.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                                )
+                                .padding(if (isM3E) 3.dp else 2.5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(modifier = Modifier.clip(RoundedCornerShape(if (isM3E) 25.dp else 23.5.dp))) {
                                 AvatarWithPresence(
                                     avatarUrl = p.avatarUrl,
                                     displayName = p.displayName.ifEmpty { p.username },
                                     isOnline = true,
-                                    size = 67.dp
-                                )
-                            }
-                            Spacer(Modifier.width(15.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = p.displayName.ifEmpty { p.username },
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp
-                                        ),
-                                        color = pcs.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    appearance.emojis?.let { Text(" $it", style = MaterialTheme.typography.titleMedium) }
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "@${p.username}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = pcs.primary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                if (p.bio?.isNotBlank() == true) {
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = p.bio,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = pcs.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(pcs.surfaceContainerHigh.copy(alpha = 0.85f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.action_edit),
-                                    tint = pcs.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    size = if (isM3E) 80.dp else 79.dp
                                 )
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = p.displayName.ifEmpty { p.username } + (appearance.emojis?.let { " $it" } ?: ""),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
+                                fontSize = if (isM3E) 24.sp else 22.sp
+                            ),
+                            color = pcs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isM3E) pcs.tertiaryContainer else pcs.primary.copy(alpha = 0.13f)
+                        ) {
+                            Text(
+                                text = "@${p.username}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isM3E) pcs.onTertiaryContainer else pcs.primary,
+                                fontWeight = if (isM3E) FontWeight.Bold else FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (p.bio?.isNotBlank() == true) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = p.bio,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = pcs.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(14.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isM3E) pcs.surfaceContainerLowest.copy(alpha = 0.85f)
+                                else pcs.surfaceContainerHigh.copy(alpha = 0.80f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.action_edit),
+                            tint = if (isM3E) pcs.onSurface else pcs.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -399,6 +354,8 @@ internal fun ExperimentSettingsContent(
                     title = "PRO",
                     subtitle = if (isProActive) "Активен" else "Открыть",
                     highlighted = isProActive,
+                    m3eContainerColor = cs.tertiaryContainer,
+                    m3eContentColor = cs.onTertiaryContainer,
                     onClick = {
                         haptic.perform(HapticType.CLICK, hapticEnabled)
                         onOpenPro()
@@ -412,6 +369,8 @@ internal fun ExperimentSettingsContent(
                         accent = VlCategoryTint.Emerald,
                         title = stringResource(R.string.idcard_title),
                         subtitle = "Режим",
+                        m3eContainerColor = cs.secondaryContainer,
+                        m3eContentColor = cs.onSecondaryContainer,
                         onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
                             onOpenIdCard()
@@ -426,6 +385,8 @@ internal fun ExperimentSettingsContent(
                         accent = if (p.streak > 0) VlTheme.tokens.status.warning else cs.primary,
                         title = stringResource(R.string.signal_title),
                         subtitle = if (p.streak > 0) "${p.streak} дн." else "Вехи",
+                        m3eContainerColor = cs.primaryContainer,
+                        m3eContentColor = cs.onPrimaryContainer,
                         onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
                             onOpenSignal()
@@ -1047,57 +1008,38 @@ private fun BentoQuickTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    m3eContainerColor: Color? = null,
+    m3eContentColor: Color? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    val variant = LocalUiExperimentVariant.current
+    val isDark = cs.surface.luminance() < 0.5f
+    val isM3E = LocalUiExperiment2613.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 540f),
+        animationSpec = spring(dampingRatio = if (isM3E) 0.72f else 0.85f, stiffness = 540f),
         label = "bento_tile_scale"
     )
-    val isDark = cs.surface.luminance() < 0.5f
-    val shape = when (variant) {
-        2 -> RoundedCornerShape(22.dp)
-        3 -> RoundedCornerShape(12.dp)
-        4, 5 -> RoundedCornerShape(20.dp)
-        else -> RoundedCornerShape(18.dp)
-    }
+    // В M3E плитка меняет радиус скруглений при нажатии (24dp -> 14dp)
+    val m3eCorner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 24.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "bento_tile_m3e_corner"
+    )
+    val shape = RoundedCornerShape(if (isM3E) m3eCorner else 20.dp)
     val bg = when {
-        variant == 3 -> if (highlighted) cs.onSurface else cs.surface
-        variant == 5 -> (if (highlighted) accent.copy(alpha = 0.24f) else cs.surfaceContainerLow).copy(alpha = if (isDark) 0.52f else 0.64f)
-        highlighted -> accent.copy(alpha = 0.14f)
-        variant == 4 -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
-        else -> cs.surfaceContainerLow
+        isM3E -> m3eContainerColor ?: cs.secondaryContainer
+        highlighted -> accent.copy(alpha = if (isDark) 0.20f else 0.14f)
+        else -> (if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest).copy(alpha = if (isDark) 0.78f else 0.88f)
     }
-    val border = when {
-        variant == 3 -> cs.outlineVariant.copy(alpha = 0.45f)
-        variant == 5 -> if (highlighted) accent.copy(alpha = 0.55f) else Color.White.copy(alpha = if (isDark) 0.24f else 0.82f)
-        highlighted -> accent.copy(alpha = 0.30f)
-        else -> cs.outlineVariant.copy(alpha = 0.14f)
-    }
-    val bentoShadow = when (variant) {
-        4 -> Modifier.shadow(
-            elevation = if (isPressed) 2.dp else 10.dp,
-            shape = shape,
-            ambientColor = accent.copy(alpha = 0.28f),
-            spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
+    val m3eFg = m3eContentColor ?: cs.onSecondaryContainer
+    val border = Brush.verticalGradient(
+        listOf(
+            if (highlighted) accent.copy(alpha = 0.42f) else Color.White.copy(alpha = if (isDark) 0.16f else 0.88f),
+            if (highlighted) accent.copy(alpha = 0.16f) else cs.outlineVariant.copy(alpha = 0.14f)
         )
-        5 -> Modifier.shadow(
-            elevation = if (isPressed) 3.dp else 12.dp,
-            shape = shape,
-            ambientColor = accent.copy(alpha = 0.38f),
-            spotColor = accent.copy(alpha = 0.25f)
-        )
-        else -> Modifier
-    }
-    val titleColor = if (variant == 3 && highlighted) cs.surface else cs.onSurface
-    val subColor = when {
-        variant == 3 && highlighted -> cs.surface.copy(alpha = 0.78f)
-        highlighted -> accent
-        else -> cs.onSurfaceVariant
-    }
+    )
 
     Box(
         modifier = modifier
@@ -1105,44 +1047,54 @@ private fun BentoQuickTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(bentoShadow)
+            .then(
+                if (isM3E) Modifier
+                else Modifier.shadow(
+                    elevation = if (isPressed) 1.dp else 6.dp,
+                    shape = shape,
+                    ambientColor = accent.copy(alpha = if (highlighted) 0.28f else 0.12f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.16f)
+                )
+            )
             .clip(shape)
-            .then(if (variant == 5) Modifier.vlBackdropBlur() else Modifier)
             .background(bg, shape)
-            .border(if (variant == 5) 1.dp else 0.75.dp, border, shape)
+            .then(if (isM3E) Modifier else Modifier.border(1.dp, border, shape))
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.16f)),
+                    .size(34.dp)
+                    .clip(if (isM3E) CircleShape else RoundedCornerShape(11.dp))
+                    .background(if (isM3E) m3eFg.copy(alpha = 0.14f) else accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = accent,
+                    tint = if (isM3E) m3eFg else accent,
                     modifier = Modifier.size(18.dp)
                 )
             }
             Column {
                 Text(
-                    text = if (variant == 3) title.uppercase() else title,
-                    fontFamily = if (variant == 3) androidx.compose.ui.text.font.FontFamily.Monospace else null,
-                    fontSize = if (variant == 3) 12.sp else 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = titleColor,
+                    text = title,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isM3E) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (isM3E) m3eFg else cs.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.5.sp,
-                    color = subColor,
-                    fontWeight = if (highlighted) FontWeight.Medium else FontWeight.Normal,
+                    color = when {
+                        isM3E -> m3eFg.copy(alpha = 0.78f)
+                        highlighted -> accent
+                        else -> cs.onSurfaceVariant
+                    },
+                    fontWeight = if (highlighted || isM3E) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1160,6 +1112,7 @@ private fun ThemeModeSegmentedRow(
     onSelect: (ThemeMode) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val isM3E = LocalUiExperiment2613.current
     val modes = listOf(
         Triple(ThemeMode.SYSTEM, Icons.Rounded.BrightnessAuto, stringResource(R.string.settings_dark_system)),
         Triple(ThemeMode.LIGHT, Icons.Rounded.LightMode, stringResource(R.string.settings_dark_light)),
@@ -1170,27 +1123,35 @@ private fun ThemeModeSegmentedRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(cs.surfaceContainerHigh.copy(alpha = 0.7f))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .clip(if (isM3E) CircleShape else RoundedCornerShape(14.dp))
+            .background(if (isM3E) cs.surfaceContainerHighest else cs.surfaceContainerHigh.copy(alpha = 0.7f))
+            .padding(if (isM3E) 4.dp else 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isM3E) 4.dp else 3.dp)
     ) {
         modes.forEach { (mode, icon, label) ->
             val selected = currentMode == mode
             val bg by animateColorAsState(
-                targetValue = if (selected) cs.primary.copy(alpha = 0.16f) else Color.Transparent,
+                targetValue = when {
+                    selected && isM3E -> cs.primary
+                    selected -> cs.primary.copy(alpha = 0.16f)
+                    else -> Color.Transparent
+                },
                 animationSpec = tween(160),
                 label = "theme_seg_bg_${mode.name}"
             )
             val fg by animateColorAsState(
-                targetValue = if (selected) cs.primary else cs.onSurfaceVariant,
+                targetValue = when {
+                    selected && isM3E -> cs.onPrimary
+                    selected -> cs.primary
+                    else -> cs.onSurfaceVariant
+                },
                 animationSpec = tween(160),
                 label = "theme_seg_fg_${mode.name}"
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(if (isM3E) CircleShape else RoundedCornerShape(11.dp))
                     .background(bg)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1214,7 +1175,11 @@ private fun ThemeModeSegmentedRow(
                     Text(
                         text = label,
                         fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = when {
+                            selected && isM3E -> FontWeight.Bold
+                            selected -> FontWeight.SemiBold
+                            else -> FontWeight.Medium
+                        },
                         color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

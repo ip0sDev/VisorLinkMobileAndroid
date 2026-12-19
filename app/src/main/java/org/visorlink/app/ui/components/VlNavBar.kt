@@ -165,9 +165,9 @@ const val NAV_TAB_SIGNAL = 5
 const val NAV_TAB_SETTINGS = 6
 
 /**
- * Парящий матовый док под флагом `vl_ui_expirement_2612` (V2 — «спокойная выразительность»):
- * фиксированные слоты равной ширины (иконки не прыгают), но с живой упругой скользящей
- * подложкой (`dampingRatio = 0.86f`, без желейного растяжения) и тонким световым бликом.
+ * Парящий Editorial Glass док с лёгкой глубиной под флагом `vl_ui_expirement_2612`:
+ * компактный матовый стеклянный остров (`vlBackdropBlur` + мягкая тень + верхний блик),
+ * внутри которого активная вкладка раскрывается в контрастную акцентную пилюлю без желейной болтанки.
  */
 @Composable
 private fun CleanExperimentNavBar(
@@ -220,24 +220,29 @@ private fun CleanExperimentNavBar(
         }
     }
 
-    val activeIndex = navTabs.indexOfFirst { it.tabId == selectedTab }.coerceAtLeast(0)
+    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
     val accentColor = tokens.led?.color ?: cs.primary
-    val variant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
+    val dockShape = CircleShape
 
-    // ── Вариант 2: Editorial Soft — компактный центрированный остров с акцентной пилюлей ──
-    if (variant == 2) {
+    // ── Вариация 2613: Google Material 3 Expressive Floating Toolbar ──
+    if (isM3E) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest, CircleShape)
-                    .border(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.35f), CircleShape)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = dockShape,
+                        ambientColor = Color.Black.copy(alpha = 0.16f),
+                        spotColor = Color.Black.copy(alpha = 0.22f)
+                    )
+                    .clip(dockShape)
+                    .background(cs.surfaceContainerHigh, dockShape)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -246,27 +251,35 @@ private fun CleanExperimentNavBar(
                     val isSelected = tab.tabId == selectedTab
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.92f else 1f,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 560f),
-                        label = "ed_tab_scale_${tab.tabId}"
+
+                    // Фирменный M3 Expressive shape-morph при нажатии (капсула -> сквиркл 14dp)
+                    val cornerRadius by androidx.compose.animation.core.animateDpAsState(
+                        targetValue = if (isPressed) 14.dp else 26.dp,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                        label = "m3e_tab_radius_${tab.tabId}"
                     )
-                    val bg by animateColorAsState(
-                        targetValue = if (isSelected) accentColor else Color.Transparent,
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.08f else 1f,
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+                        label = "m3e_tab_icon_scale_${tab.tabId}"
+                    )
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isSelected) cs.secondaryContainer else Color.Transparent,
                         animationSpec = tween(180),
-                        label = "ed_tab_bg_${tab.tabId}"
+                        label = "m3e_tab_bg_${tab.tabId}"
                     )
-                    val fg by animateColorAsState(
-                        targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                    val itemTint by animateColorAsState(
+                        targetValue = if (isSelected) cs.onSecondaryContainer else cs.onSurfaceVariant,
                         animationSpec = tween(180),
-                        label = "ed_tab_fg_${tab.tabId}"
+                        label = "m3e_tab_fg_${tab.tabId}"
                     )
+                    val itemShape = RoundedCornerShape(cornerRadius)
+
                     Row(
                         modifier = Modifier
-                            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-                            .clip(CircleShape)
-                            .background(bg, CircleShape)
-                            .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 500f))
+                            .clip(itemShape)
+                            .background(pillBg, itemShape)
+                            .animateContentSize(spring(dampingRatio = 0.74f, stiffness = 460f))
                             .semantics { selected = isSelected }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -277,23 +290,25 @@ private fun CleanExperimentNavBar(
                                     tab.onClick()
                                 }
                             )
-                            .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
+                            .padding(horizontal = if (isSelected) 18.dp else 13.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = if (isSelected) tab.selectedIcon else tab.icon,
                             contentDescription = tab.label,
-                            tint = fg,
-                            modifier = Modifier.size(21.dp)
+                            tint = itemTint,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                         )
                         if (isSelected) {
-                            Spacer(Modifier.width(7.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = tab.label,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = fg,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = itemTint,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -306,156 +321,21 @@ private fun CleanExperimentNavBar(
         return
     }
 
-    // ── Вариант 3: Precision Swiss — графичный док 14dp с инверсным контрастом активной вкладки ──
-    if (variant == 3) {
-        val barShape = RoundedCornerShape(14.dp)
-        val slotShape = RoundedCornerShape(10.dp)
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-                    .clip(barShape)
-                    .background(cs.surface, barShape)
-                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.50f), barShape)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                navTabs.forEach { tab ->
-                    val isSelected = tab.tabId == selectedTab
-                    val bg by animateColorAsState(
-                        targetValue = if (isSelected) cs.onSurface else Color.Transparent,
-                        animationSpec = tween(130),
-                        label = "sw_tab_bg_${tab.tabId}"
-                    )
-                    val fg by animateColorAsState(
-                        targetValue = if (isSelected) cs.surface else cs.onSurfaceVariant,
-                        animationSpec = tween(130),
-                        label = "sw_tab_fg_${tab.tabId}"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(slotShape)
-                            .background(bg, slotShape)
-                            .semantics { selected = isSelected }
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (!isSelected) haptic.perform(HapticType.SELECTION)
-                                    tab.onClick()
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                                contentDescription = tab.label,
-                                tint = fg,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 0.6.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = fg
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    val dockShape = CircleShape
-
-    val isDepth = variant == 4
-    val isSpatial = variant == 5
-
-    val dockBg = when {
-        isSpatial -> cs.surface.copy(alpha = if (isDark) 0.44f else 0.54f)
-        isDepth -> (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(alpha = if (matte) 0.78f else 0.96f)
-        matte -> (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(alpha = if (isDark) 0.86f else 0.92f)
-        else -> if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
-    }
-    val dockBorder = remember(isDark, cs, tokens.isForge, accentColor, variant) {
-        when (variant) {
-            5 -> BorderStroke(
-                1.25.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.36f else 0.92f),
-                        accentColor.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = if (isDark) 0.14f else 0.55f),
-                    )
-                )
-            )
-            4 -> BorderStroke(
-                1.1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.28f else 0.95f),
-                        cs.outlineVariant.copy(alpha = 0.18f),
-                        accentColor.copy(alpha = 0.24f),
-                    )
-                )
-            )
-            else -> {
-                val topEdge = when {
-                    tokens.isForge -> accentColor.copy(alpha = 0.28f)
-                    isDark -> Color.White.copy(alpha = 0.14f)
-                    else -> Color.White.copy(alpha = 0.85f)
-                }
-                val bottomEdge = if (isDark) cs.outlineVariant.copy(alpha = 0.14f) else cs.outlineVariant.copy(alpha = 0.28f)
-                BorderStroke(1.dp, Brush.verticalGradient(listOf(topEdge, bottomEdge)))
-            }
-        }
-    }
-
-    // Упругий скользящий индикатор на критически демпфированной пружине (без желейного перелёта)
-    val indicatorIndex by animateFloatAsState(
-        targetValue = activeIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 500f),
-        label = "floating_dock_indicator"
+    val dockBg = (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+        alpha = if (matte) (if (isDark) 0.78f else 0.86f) else 0.96f
     )
-
-    val dockShadowMod = when (variant) {
-        4 -> Modifier.shadow(
-            elevation = 18.dp,
-            shape = dockShape,
-            ambientColor = accentColor.copy(alpha = 0.32f),
-            spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.30f)
+    val dockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    if (tokens.isForge) accentColor.copy(alpha = 0.34f)
+                    else Color.White.copy(alpha = if (isDark) 0.22f else 0.90f),
+                    cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
+                    accentColor.copy(alpha = 0.16f)
+                )
+            )
         )
-        5 -> Modifier.shadow(
-            elevation = 20.dp,
-            shape = dockShape,
-            ambientColor = accentColor.copy(alpha = 0.42f),
-            spotColor = accentColor.copy(alpha = 0.28f)
-        )
-        else -> Modifier
     }
 
     Box(
@@ -465,163 +345,103 @@ private fun CleanExperimentNavBar(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .then(dockShadowMod)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = dockShape,
+                    ambientColor = accentColor.copy(alpha = 0.24f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
+                )
                 .clip(dockShape)
                 .vlBackdropBlur()
                 .background(dockBg, dockShape)
-                .then(
-                    if (isSpatial) Modifier.background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDark) 0.14f else 0.38f),
-                                Color.Transparent,
-                                accentColor.copy(alpha = 0.12f)
-                            )
-                        ),
-                        dockShape
-                    ) else if (isDepth) Modifier.background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDark) 0.08f else 0.45f),
-                                Color.Transparent
-                            )
-                        ),
-                        dockShape
-                    ) else Modifier
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDark) 0.08f else 0.38f),
+                            Color.Transparent
+                        )
+                    ),
+                    dockShape
                 )
                 .border(dockBorder, dockShape)
-                .padding(horizontal = 6.dp, vertical = 5.dp)
+                .padding(horizontal = 7.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val count = navTabs.size.coerceAtLeast(1)
-            val slotWidth = maxWidth / count
+            navTabs.forEach { tab ->
+                val isSelected = tab.tabId == selectedTab
+                val interactionSource = remember { MutableInteractionSource() }
+                val isPressed by interactionSource.collectIsPressedAsState()
 
-            // Скользящая капсула под активной вкладкой (объёмная линза в Depth 4 и светящееся стекло в Spatial 5)
-            val indicatorFill = when {
-                isSpatial -> accentColor.copy(alpha = if (isDark) 0.28f else 0.20f)
-                isDepth -> if (isDark) cs.surfaceContainerHighest else cs.surface
-                tokens.isForge && tokens.isDark -> (tokens.led?.screen ?: cs.surfaceContainerLowest)
-                else -> accentColor.copy(alpha = if (isDark) 0.18f else 0.13f)
-            }
-            Box(
-                modifier = Modifier
-                    .offset(x = slotWidth * indicatorIndex)
-                    .width(slotWidth)
-                    .fillMaxHeight()
-                    .padding(horizontal = 2.dp)
-                    .then(
-                        if (isDepth) Modifier.shadow(
-                            elevation = 6.dp,
-                            shape = CircleShape,
-                            ambientColor = accentColor.copy(alpha = 0.28f),
-                            spotColor = Color.Black.copy(alpha = 0.32f)
-                        ) else Modifier
-                    )
-                    .clip(CircleShape)
-                    .background(indicatorFill, CircleShape)
-                    .then(
-                        when {
-                            isSpatial -> Modifier.border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.45f),
-                                        accentColor.copy(alpha = 0.45f)
-                                    )
-                                ),
-                                CircleShape
-                            )
-                            isDepth -> Modifier.border(
-                                0.75.dp,
-                                Color.White.copy(alpha = if (isDark) 0.16f else 0.80f),
-                                CircleShape
-                            )
-                            tokens.isForge -> Modifier.border(
-                                0.75.dp,
-                                accentColor.copy(alpha = 0.35f),
-                                CircleShape
-                            )
-                            else -> Modifier
+                val pressScale by animateFloatAsState(
+                    targetValue = if (isPressed) 0.92f else 1f,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 560f),
+                    label = "eg_tab_scale_${tab.tabId}"
+                )
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) accentColor else Color.Transparent,
+                    animationSpec = tween(180),
+                    label = "eg_tab_bg_${tab.tabId}"
+                )
+                val itemTint by animateColorAsState(
+                    targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                    animationSpec = tween(180),
+                    label = "eg_tab_fg_${tab.tabId}"
+                )
+
+                Row(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
                         }
-                    )
-            )
-
-            // Фиксированные равные слоты вкладок
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                navTabs.forEach { tab ->
-                    val isSelected = tab.tabId == selectedTab
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.90f else 1f,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 560f),
-                        label = "dock_tab_press_${tab.tabId}"
-                    )
-                    val itemTint by animateColorAsState(
-                        targetValue = if (isSelected) accentColor else cs.onSurfaceVariant,
-                        animationSpec = tween(160),
-                        label = "dock_tab_tint_${tab.tabId}"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
+                        .then(
+                            if (isSelected) Modifier.shadow(
+                                elevation = 5.dp,
+                                shape = CircleShape,
+                                ambientColor = accentColor.copy(alpha = 0.38f),
+                                spotColor = accentColor.copy(alpha = 0.30f)
+                            ) else Modifier
+                        )
+                        .clip(CircleShape)
+                        .background(pillBg, CircleShape)
+                        .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 500f))
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = {
+                                if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
+                                tab.onClick()
                             }
-                            .semantics { selected = isSelected }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
-                                    tab.onClick()
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                                contentDescription = tab.label,
-                                tint = itemTint,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = itemTint
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (tokens.isForge && isSelected) {
-                                Spacer(Modifier.height(2.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(14.dp)
-                                        .height(2.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor)
-                                )
-                            }
+                        )
+                        .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                        contentDescription = tab.label,
+                        tint = itemTint,
+                        modifier = Modifier.size(21.dp)
+                    )
+                    if (isSelected) {
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = tab.label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = itemTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (tokens.isForge) {
+                            Spacer(Modifier.width(5.dp))
+                            VlLedDot(size = 3.5.dp, color = itemTint)
                         }
                     }
                 }

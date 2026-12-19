@@ -221,24 +221,29 @@ fun ChatListFab(
             if (tokens.isForge) tokens.shapes.button else CircleShape
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
-        val uiVariant = org.visorlink.app.ui.theme.LocalUiExperimentVariant.current
+        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        // M3 Expressive (2613): крупный сквиркл FAB 58dp в tertiaryContainer, морфирующийся в круг при нажатии/раскрытии
+        val m3eFabRadius by androidx.compose.animation.core.animateDpAsState(
+            targetValue = if (isPressed || showMenu) 29.dp else 20.dp,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+            label = "m3e_fab_radius"
+        )
         val fabShape = when {
             !uiExperiment -> VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
-            uiVariant == 2 -> CircleShape
-            uiVariant == 3 -> RoundedCornerShape(12.dp)
-            else -> RoundedCornerShape(18.dp)
+            isM3E -> RoundedCornerShape(m3eFabRadius)
+            else -> CircleShape
         }
-        val resolvedFabBg = if (uiExperiment && uiVariant == 3 && !showMenu) cs.onSurface else fabContainerColor
-        val resolvedFabFg = if (uiExperiment && uiVariant == 3 && !showMenu) cs.surface else fabContentColor
+        val resolvedFabBg = if (isM3E && !showMenu) cs.tertiaryContainer else fabContainerColor
+        val resolvedFabFg = if (isM3E && !showMenu) cs.onTertiaryContainer else fabContentColor
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
 
-        val fabShadowMod = if (uiExperiment && (uiVariant == 4 || uiVariant == 5) && !showMenu) {
+        val fabShadowMod = if (uiExperiment && !isM3E && !showMenu) {
             Modifier.shadow(
-                elevation = 16.dp,
+                elevation = 12.dp,
                 shape = fabShape,
-                ambientColor = cs.primary.copy(alpha = 0.50f),
-                spotColor = cs.primary.copy(alpha = 0.45f)
+                ambientColor = cs.primary.copy(alpha = 0.42f),
+                spotColor = cs.primary.copy(alpha = 0.34f)
             )
         } else Modifier
 
@@ -248,7 +253,11 @@ fun ChatListFab(
                 .semantics { contentDescription = fabLabel }
                 .then(fabShadowMod)
                 .then(if (allowJelly) Modifier.liquidJelly(fabJelly) else Modifier),
-            size = if (uiExperiment) 54.dp else 56.dp,
+            size = when {
+                isM3E -> 58.dp
+                uiExperiment -> 54.dp
+                else -> 56.dp
+            },
             containerColor = resolvedFabBg,
             glowActive = !showMenu && !uiExperiment,
             shape = fabShape,
