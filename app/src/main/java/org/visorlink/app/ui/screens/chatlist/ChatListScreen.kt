@@ -103,6 +103,7 @@ fun ChatListScreen(
     val triggerKey = remember(isActive, chats.isEmpty()) { "${isActive}_${chats.isNotEmpty()}" }
 
     val isLed = VlTheme.tokens.led != null
+    val uiExperiment = LocalUiExperiment2612.current
     val totalUnread = remember(chats, viewModel.currentUid) {
         chats.sumOf { it.unreadCountFor(viewModel.currentUid) }
     }
@@ -180,40 +181,61 @@ fun ChatListScreen(
                 title = {
                     Column {
                         VlBarBrandText(stringResource(R.string.chatlist_title))
-                        AnimatedVisibility(
-                            visible = !isScrolled,
-                            enter = expandVertically(
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
-                            ) + fadeIn(tween(200)),
-                            exit = shrinkVertically(tween(150)) + fadeOut(tween(100))
-                        ) {
-                            AnimatedContent(
-                                targetState = syncState,
-                                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
-                                label = "chatlist_sync_status"
-                            ) { state ->
-                                val (statusText, statusColor) = when (state) {
+                        if (uiExperiment) {
+                            // В редизайне подзаголовок показываем только при проблемах или синхронизации сети
+                            AnimatedVisibility(
+                                visible = syncState != SyncState.SYNCED,
+                                enter = expandVertically(tween(150)) + fadeIn(tween(150)),
+                                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+                            ) {
+                                val (statusText, statusColor) = when (syncState) {
                                     SyncState.WAITING_FOR_NETWORK -> stringResource(R.string.status_waiting_for_network) to MaterialTheme.colorScheme.error
                                     SyncState.CONNECTING -> stringResource(R.string.status_connecting) to MaterialTheme.colorScheme.primary
                                     SyncState.UPDATING -> stringResource(R.string.status_updating) to MaterialTheme.colorScheme.primary
-                                    SyncState.SYNCED -> {
-                                        val text = if (chats.isEmpty()) "" else {
-                                            val count = chats.size
-                                            pluralStringResource(
-                                                R.plurals.chatlist_chats_count,
-                                                count,
-                                                count
-                                            )
-                                        }
-                                        text to MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    SyncState.SYNCED -> "" to MaterialTheme.colorScheme.onSurfaceVariant
                                 }
-
                                 Text(
                                     text = statusText,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = statusColor
                                 )
+                            }
+                        } else {
+                            AnimatedVisibility(
+                                visible = !isScrolled,
+                                enter = expandVertically(
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                                ) + fadeIn(tween(200)),
+                                exit = shrinkVertically(tween(150)) + fadeOut(tween(100))
+                            ) {
+                                AnimatedContent(
+                                    targetState = syncState,
+                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                                    label = "chatlist_sync_status"
+                                ) { state ->
+                                    val (statusText, statusColor) = when (state) {
+                                        SyncState.WAITING_FOR_NETWORK -> stringResource(R.string.status_waiting_for_network) to MaterialTheme.colorScheme.error
+                                        SyncState.CONNECTING -> stringResource(R.string.status_connecting) to MaterialTheme.colorScheme.primary
+                                        SyncState.UPDATING -> stringResource(R.string.status_updating) to MaterialTheme.colorScheme.primary
+                                        SyncState.SYNCED -> {
+                                            val text = if (chats.isEmpty()) "" else {
+                                                val count = chats.size
+                                                pluralStringResource(
+                                                    R.plurals.chatlist_chats_count,
+                                                    count,
+                                                    count
+                                                )
+                                            }
+                                            text to MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    }
+
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = statusColor
+                                    )
+                                }
                             }
                         }
                     }
@@ -226,23 +248,26 @@ fun ChatListScreen(
                         Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
                     }
 
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
-                        Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
-                    }
+                    // Под флагом редизайна настройки и профиль перенесены в постоянную вкладку навбара
+                    if (!uiExperiment) {
+                        VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
+                            Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
+                        }
 
-                    if (showProfileButton) {
-                        AvatarChip(
-                            avatarUrl = currentUser?.avatarUrl,
-                            displayName = currentUser?.displayName ?: "",
-                            hapticEnabled = hapticEnabled,
-                            onClick = { onOpenProfile() }
-                        )
+                        if (showProfileButton) {
+                            AvatarChip(
+                                avatarUrl = currentUser?.avatarUrl,
+                                displayName = currentUser?.displayName ?: "",
+                                hapticEnabled = hapticEnabled,
+                                onClick = { onOpenProfile() }
+                            )
+                        }
                     }
                 }
             )
         },
         floatingActionButton = {
-            Box(modifier = Modifier.padding(bottom = 80.dp)) {
+            Box(modifier = Modifier.padding(bottom = if (uiExperiment) 68.dp else 80.dp)) {
                 ChatListFab(
                     showMenu = showFabMenu,
                     hapticEnabled = hapticEnabled,
@@ -279,7 +304,7 @@ fun ChatListScreen(
                             .fillMaxSize()
                             .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
                     ) {
-                        if (isLed) {
+                        if (isLed && !uiExperiment) {
                             ChatBoard(
                                 unread = 0,
                                 online = isOnline,
@@ -335,64 +360,67 @@ fun ChatListScreen(
                             )
                         }
 
-                        val diagInfo by viewModel.diagInfo.collectAsStateWithLifecycle()
-                        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                        val ctx = LocalContext.current
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 12.dp)
-                                .clickable {
-                                    val full = "VisorLink Diag (Chats Empty):\n" +
-                                            "UID: ${diagInfo.uid}\n" +
-                                            "Direct: ${diagInfo.directCount} (err: ${diagInfo.lastDirectError})\n" +
-                                            "Group: ${diagInfo.groupCount} (err: ${diagInfo.lastGroupError})\n" +
-                                            "Emer: ${diagInfo.emerCount}\n" +
-                                            "SyncTs: ${diagInfo.lastSyncTs}\n\n" +
-                                            "Recent Logs:\n" +
-                                            org.visorlink.app.utils.DiagnosticLogBuffer.getFormattedLogs()
-                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(full))
-                                    android.widget.Toast.makeText(ctx, "Диагностические логи скопированы!", android.widget.Toast.LENGTH_SHORT).show()
-                                },
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
-                            ),
-                            shape = VlTheme.tokens.shapes.card
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                        // Диагностическую карточку Firestore в редизайне скрываем от обычного пользователя
+                        if (!uiExperiment || LocalShowDebugIds.current) {
+                            val diagInfo by viewModel.diagInfo.collectAsStateWithLifecycle()
+                            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                            val ctx = LocalContext.current
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                                    .clickable {
+                                        val full = "VisorLink Diag (Chats Empty):\n" +
+                                                "UID: ${diagInfo.uid}\n" +
+                                                "Direct: ${diagInfo.directCount} (err: ${diagInfo.lastDirectError})\n" +
+                                                "Group: ${diagInfo.groupCount} (err: ${diagInfo.lastGroupError})\n" +
+                                                "Emer: ${diagInfo.emerCount}\n" +
+                                                "SyncTs: ${diagInfo.lastSyncTs}\n\n" +
+                                                "Recent Logs:\n" +
+                                                org.visorlink.app.utils.DiagnosticLogBuffer.getFormattedLogs()
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(full))
+                                        android.widget.Toast.makeText(ctx, "Диагностические логи скопированы!", android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                                ),
+                                shape = VlTheme.tokens.shapes.card
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Диагностика Firestore",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "Нажмите, чтобы скопировать",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Диагностика Firestore",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "UID: ${diagInfo.uid.ifBlank { "нет (auth listener пустой)" }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                                     )
                                     Text(
-                                        text = "Нажмите, чтобы скопировать",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        text = "Прямые: ${diagInfo.directCount}${if (diagInfo.lastDirectError != null) " [ERR: ${diagInfo.lastDirectError}]" else ""}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (diagInfo.lastDirectError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Групповые: ${diagInfo.groupCount}${if (diagInfo.lastGroupError != null) " [ERR: ${diagInfo.lastGroupError}]" else ""}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (diagInfo.lastGroupError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "UID: ${diagInfo.uid.ifBlank { "нет (auth listener пустой)" }}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                )
-                                Text(
-                                    text = "Прямые: ${diagInfo.directCount}${if (diagInfo.lastDirectError != null) " [ERR: ${diagInfo.lastDirectError}]" else ""}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (diagInfo.lastDirectError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Групповые: ${diagInfo.groupCount}${if (diagInfo.lastGroupError != null) " [ERR: ${diagInfo.lastGroupError}]" else ""}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (diagInfo.lastGroupError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
                     }
@@ -412,7 +440,7 @@ fun ChatListScreen(
                             bottom = padding.calculateBottomPadding() + 88.dp
                         )
                     ) {
-                        if (isLed) {
+                        if (isLed && !uiExperiment) {
                             item(key = "forge_chat_board") {
                                 ChatBoard(
                                     unread = totalUnread,
@@ -467,18 +495,71 @@ fun ChatListScreen(
                                 )
                             }
                         }
+                            // В редизайне компактный баннер приглашений показывается только при наличии входящих инвайтов
+                            if (uiExperiment && invites.isNotEmpty()) {
+                                item(key = "clean_invites_banner") {
+                                    val cs = MaterialTheme.colorScheme
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                haptic.perform(HapticType.CLICK, hapticEnabled)
+                                                onOpenNotifications()
+                                            },
+                                        color = cs.primaryContainer.copy(alpha = 0.45f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.20f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.GroupAdd,
+                                                contentDescription = null,
+                                                tint = cs.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = stringResource(R.string.notifications_title),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = cs.onSurface
+                                                )
+                                                Text(
+                                                    text = invitesPreview,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = cs.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            ChatUnreadBadge(count = invites.size)
+                                        }
+                                    }
+                                }
+                            }
                             // 📌 SAVED MESSAGES
                             item(key = "saved_messages") {
                                 val savedChat = viewModel.savedMessagesEntry
-                                Box(
-                                    modifier = Modifier
+                                val savedMod = if (uiExperiment) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier
                                         .animateItem(
                                             fadeInSpec = listTokens.itemFadeSpec(),
                                             placementSpec = listTokens.itemPlacementSpec(),
                                             fadeOutSpec = listTokens.itemFadeSpec(),
                                         )
                                         .fillMaxWidth()
-                                ) {
+                                }
+                                Box(modifier = savedMod) {
                                     ChatListItem(
                                         chat = savedChat,
                                         chatType = ChatType.DIRECT,
@@ -492,8 +573,13 @@ fun ChatListScreen(
                                     )
                                 }
                             }
+                            val visibleEntries = if (uiExperiment) {
+                                entries.filterNot { viewModel.isInvitesEntry(it) }
+                            } else {
+                                entries
+                            }
                             itemsIndexed(
-                                items = entries,
+                                items = visibleEntries,
                                 key = { _, chat -> chat.id },
                                 contentType = { _, _ -> "chat_item" }
                             ) { index, chat ->
@@ -527,15 +613,24 @@ fun ChatListScreen(
                                     else -> chat.id
                                 }
 
-                                Box(
-                                    modifier = Modifier
+                                val rowMod = if (uiExperiment) {
+                                    Modifier
+                                        .animateItem(
+                                            fadeInSpec = null,
+                                            placementSpec = tween(180),
+                                            fadeOutSpec = null,
+                                        )
+                                        .fillMaxWidth()
+                                } else {
+                                    Modifier
                                         .animateItem(
                                             fadeInSpec = listTokens.itemFadeSpec(),
                                             placementSpec = listTokens.itemPlacementSpec(),
                                             fadeOutSpec = listTokens.itemFadeSpec(),
                                         )
                                         .fillMaxWidth()
-                                ) {
+                                }
+                                Box(modifier = rowMod) {
                                     ChatListItem(
                                         chat = chat,
                                         chatType = chatType,

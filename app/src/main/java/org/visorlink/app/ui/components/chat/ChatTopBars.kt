@@ -312,6 +312,7 @@ fun ChatTopBar(
             }
         },
         actions = {
+            val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
             if (isAegisEnabled) {
                 VlTopAppBarButton(onClick = {
                     haptic.perform(HapticType.REACTION, hapticEnabled)
@@ -320,35 +321,115 @@ fun ChatTopBar(
                     Icon(Icons.Default.SmartToy, null, modifier = Modifier.size(20.dp))
                 }
             }
-            if (canSetWallpaper) {
-                VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onWallpaperClick() }) {
-                    Icon(
-                        Icons.Default.Wallpaper,
-                        contentDescription = stringResource(R.string.wallpaper),
-                        tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
+            if (uiExperiment) {
+                // В редизайне в шапке оставляем только контекстные кнопки, а обои, настройки и выход прячем в меню ⋮
+                if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
+                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
+                        Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
+                    }
                 }
-            }
-            if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
-                VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
-                    Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
+                val showGroupSettings = uiState.chatType != ChatType.DIRECT && isAdmin
+                val showLeave = uiState.chatType != ChatType.DIRECT && !isOwner &&
+                    (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)
+                if (canSetWallpaper || showGroupSettings || showLeave) {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        VlTopAppBarButton(onClick = {
+                            haptic.perform(HapticType.CLICK, hapticEnabled)
+                            menuExpanded = true
+                        }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            if (canSetWallpaper) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.wallpaper)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Wallpaper,
+                                            contentDescription = null,
+                                            tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onWallpaperClick()
+                                    }
+                                )
+                            }
+                            if (showGroupSettings) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenChatSettings(chatId)
+                                    }
+                                )
+                            }
+                            if (showLeave) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.leave),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.ExitToApp,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onLeaveClick()
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-            if (uiState.chatType != ChatType.DIRECT && isAdmin) {
-                VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenChatSettings(chatId) }) {
-                    Icon(Icons.Default.Settings, stringResource(R.string.settings), modifier = Modifier.size(20.dp))
+            } else {
+                if (canSetWallpaper) {
+                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onWallpaperClick() }) {
+                        Icon(
+                            Icons.Default.Wallpaper,
+                            contentDescription = stringResource(R.string.wallpaper),
+                            tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-            }
-            if (uiState.chatType != ChatType.DIRECT && !isOwner && (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)) {
-                VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onLeaveClick() }) {
-                    Icon(
-                        Icons.Default.ExitToApp,
-                        stringResource(R.string.leave),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
+                if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
+                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
+                        Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
+                    }
+                }
+                if (uiState.chatType != ChatType.DIRECT && isAdmin) {
+                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenChatSettings(chatId) }) {
+                        Icon(Icons.Default.Settings, stringResource(R.string.settings), modifier = Modifier.size(20.dp))
+                    }
+                }
+                if (uiState.chatType != ChatType.DIRECT && !isOwner && (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)) {
+                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onLeaveClick() }) {
+                        Icon(
+                            Icons.Default.ExitToApp,
+                            stringResource(R.string.leave),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

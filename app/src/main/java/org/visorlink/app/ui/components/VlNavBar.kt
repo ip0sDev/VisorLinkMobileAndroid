@@ -24,9 +24,11 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -84,8 +86,26 @@ fun VlNavigationBar(
     profileEnabled: Boolean = false,
     /** Вкладка «Сигнал» (флаг `enable_signal_tab`) — значок пульса; включённый профиль прячет. */
     signalEnabled: Boolean = false,
+    /** Постоянная вкладка «Настройки» (объединяет Профиль и Настройки под флагом `vl_ui_expirement_2612`). */
+    settingsEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        CleanExperimentNavBar(
+            selectedTab = selectedTab,
+            onTabSelected = onTabSelected,
+            diaryEnabled = diaryEnabled,
+            discoverEnabled = discoverEnabled,
+            musicEnabled = musicEnabled,
+            onOpenDiary = onOpenDiary,
+            onOpenMusic = onOpenMusic,
+            signalEnabled = signalEnabled,
+            settingsEnabled = settingsEnabled,
+            modifier = modifier,
+        )
+        return
+    }
+
     val tokens = VlTheme.tokens
     if (tokens.isForge) {
         ForgeKeyDock(
@@ -139,6 +159,162 @@ const val NAV_TAB_PROFILE = 4
 
 /** Вкладка «Сигнал» (флаг `enable_signal_tab`): стрик, шаги, достижения. Слот забирает у профиля. */
 const val NAV_TAB_SIGNAL = 5
+
+/** Вкладка «Настройки» (объединяет Профиль и Настройки под флагом `vl_ui_expirement_2612`). */
+const val NAV_TAB_SETTINGS = 6
+
+/**
+ * Спокойная компактная нижняя навигация под флагом `vl_ui_expirement_2612`:
+ * фиксированные слоты равной ширины без желейного бегунка и смещения иконок.
+ */
+@Composable
+private fun CleanExperimentNavBar(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    diaryEnabled: Boolean,
+    discoverEnabled: Boolean,
+    musicEnabled: Boolean,
+    onOpenDiary: () -> Unit,
+    onOpenMusic: () -> Unit,
+    signalEnabled: Boolean,
+    settingsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val tokens = VlTheme.tokens
+    val haptic = rememberHaptic()
+    val matte = isVlMatte()
+
+    val chatsLabel = stringResource(R.string.nav_tab_chats)
+    val feedLabel = stringResource(R.string.feed_title)
+    val musicLabel = stringResource(R.string.nav_tab_music)
+    val diaryLabel = stringResource(R.string.diary_title)
+    val signalLabel = stringResource(R.string.signal_title)
+    val settingsLabel = stringResource(R.string.settings_title)
+
+    val navTabs = remember(
+        chatsLabel, feedLabel, musicLabel, diaryLabel, signalLabel, settingsLabel,
+        diaryEnabled, discoverEnabled, musicEnabled, signalEnabled, settingsEnabled,
+        onOpenDiary, onOpenMusic
+    ) {
+        buildList {
+            add(VlNavTabDef(0, Icons.Outlined.ChatBubbleOutline, Icons.Filled.ChatBubble, chatsLabel) { onTabSelected(0) })
+            if (discoverEnabled) {
+                add(VlNavTabDef(1, Icons.Outlined.Explore, Icons.Filled.Explore, feedLabel) { onTabSelected(1) })
+            }
+            if (musicEnabled) {
+                add(VlNavTabDef(3, Icons.Default.Audiotrack, Icons.Default.Audiotrack, musicLabel, onOpenMusic))
+            }
+            if (diaryEnabled) {
+                add(VlNavTabDef(2, Icons.Default.Edit, Icons.Default.Edit, diaryLabel, onOpenDiary))
+            }
+            if (signalEnabled) {
+                add(VlNavTabDef(NAV_TAB_SIGNAL, IcSignal, IcSignal, signalLabel) { onTabSelected(NAV_TAB_SIGNAL) })
+            }
+            if (settingsEnabled) {
+                add(VlNavTabDef(NAV_TAB_SETTINGS, Icons.Outlined.Settings, Icons.Filled.Settings, settingsLabel) { onTabSelected(NAV_TAB_SETTINGS) })
+            }
+        }
+    }
+
+    val accentColor = tokens.led?.color ?: cs.primary
+    val topLineColor = if (tokens.isForge) accentColor.copy(alpha = 0.30f) else cs.outlineVariant.copy(alpha = 0.22f)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .vlBackdropBlur()
+            .background(cs.surface.copy(alpha = if (matte) 0.92f else 1f))
+            .navigationBarsPadding()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(topLineColor)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            navTabs.forEach { tab ->
+                val isSelected = tab.tabId == selectedTab
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) accentColor.copy(alpha = 0.15f) else Color.Transparent,
+                    animationSpec = tween(150),
+                    label = "clean_nav_pill_${tab.tabId}"
+                )
+                val itemTint by animateColorAsState(
+                    targetValue = if (isSelected) accentColor else cs.onSurfaceVariant,
+                    animationSpec = tween(150),
+                    label = "clean_nav_tint_${tab.tabId}"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = {
+                                if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
+                                tab.onClick()
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(pillBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                                contentDescription = tab.label,
+                                tint = itemTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            if (tokens.isForge && isSelected) {
+                                VlLedDot(size = 3.dp, color = accentColor)
+                                Spacer(Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = itemTint
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Описание вкладки для жидкостного бара

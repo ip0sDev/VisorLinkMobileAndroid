@@ -176,12 +176,13 @@ fun MaskToolbarButton() {
     val dark = tokens.isDark
     val borderColor = cs.outlineVariant.copy(alpha = if (dark) 0.15f else 0.30f)
 
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     if (mask.active) {
         Row(
             modifier = Modifier
                 .defaultMinSize(minHeight = 36.dp)
                 .then(
-                    if (tokens.structure.enabled) Modifier.vlStructure(tokens.structure, VlDepth.Raised, shape)
+                    if (tokens.structure.enabled && !uiExperiment) Modifier.vlStructure(tokens.structure, VlDepth.Raised, shape)
                     else Modifier
                 )
                 .clip(shape)

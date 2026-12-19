@@ -203,6 +203,7 @@ class MainActivity : AppCompatActivity() {
                   org.visorlink.app.ui.theme.LocalViewerTheme provides shownTheme,
                   org.visorlink.app.ui.idcard.LocalIdModeState provides idModeState,
                   org.visorlink.app.ui.components.LocalVlHazeSession provides vlHazeSession,
+                  org.visorlink.app.ui.theme.LocalUiExperiment2612 provides appFlags.uiExperiment2612,
               ) {
                 ServiceModeGuard(authViewModel = authViewModel) {
                     AppCheckGuard {

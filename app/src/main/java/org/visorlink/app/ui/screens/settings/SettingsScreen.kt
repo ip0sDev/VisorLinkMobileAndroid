@@ -97,6 +97,10 @@ fun SettingsScreen(
     onOpenPro: () -> Unit = {},
     onOpenSignal: () -> Unit = {},
     onOpenFolders: () -> Unit = {},
+    /** Отображение в качестве вкладки нижнего бара (скрывает стрелку «Назад»). */
+    asTab: Boolean = false,
+    /** «Сигнал» уже показан отдельной вкладкой навбара — не дублируем его в настройках. */
+    signalInNavbar: Boolean = false,
     themeViewModel: ThemeViewModel = koinViewModel(),
     userRepository: UserRepository = koinInject(),
     authRepository: AuthRepository = koinInject(),
@@ -199,6 +203,8 @@ fun SettingsScreen(
         }
     }
 
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Источник backdrop-блюра шапки: свечение за баром
         VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
@@ -208,21 +214,107 @@ fun SettingsScreen(
             topBar = {
                 VlTopAppBar(
                     modifier = Modifier.liquidJelly(topBarJelly),
-                    title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        VlTopAppBarButton(
-                            onClick = {
-                                haptic.perform(HapticType.CLICK, hapticEnabled)
-                                topBarJelly.press(0.06f)
-                                onNavigateBack()
+                    title = { Text(stringResource(R.string.settings_title), fontWeight = if (uiExperiment) FontWeight.SemiBold else FontWeight.Bold) },
+                    navigationIcon = if (asTab) null else {
+                        {
+                            VlTopAppBarButton(
+                                onClick = {
+                                    haptic.perform(HapticType.CLICK, hapticEnabled)
+                                    topBarJelly.press(0.06f)
+                                    onNavigateBack()
+                                }
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                             }
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                         }
                     }
                 )
             }
         ) { padding ->
+            if (uiExperiment) {
+                ExperimentSettingsContent(
+                    padding = padding,
+                    asTab = asTab,
+                    signalInNavbar = signalInNavbar,
+                    profile = profile,
+                    flags = flags,
+                    currentTheme = currentTheme,
+                    currentMode = currentMode,
+                    currentPreset = currentPreset,
+                    hapticEnabled = hapticEnabled,
+                    notifEnabled = notifEnabled,
+                    currentLang = currentLang,
+                    showDebugIds = showDebugIds,
+                    winterThemeEnabled = winterThemeEnabled,
+                    isStealthEnabled = isStealthEnabled,
+                    hasStealthPin = hasStealthPin,
+                    isStealthBiometricEnabled = isStealthBiometricEnabled,
+                    telegramLinked = telegramLinked,
+                    devSettingsVisible = devSettingsVisible,
+                    versionString = versionString,
+                    themeViewModel = themeViewModel,
+                    userRepository = userRepository,
+                    flagsRepository = flagsRepository,
+                    security = security,
+                    stealthManager = stealthManager,
+                    scope = scope,
+                    onOpenProfile = onOpenProfile,
+                    onOpenPro = onOpenPro,
+                    onOpenSignal = onOpenSignal,
+                    onOpenCustomization = onOpenCustomization,
+                    onOpenIdCard = onOpenIdCard,
+                    onOpenFolders = onOpenFolders,
+                    onOpenCacheSettings = onOpenCacheSettings,
+                    onOpenStorageManager = onOpenStorageManager,
+                    onOpenSessions = onOpenSessions,
+                    onOpenBots = onOpenBots,
+                    onOpenStatus = onOpenStatus,
+                    onOpenAegisDebug = onOpenAegisDebug,
+                    onOpenFlagFlipper = onOpenFlagFlipper,
+                    onOpenAnimationTest = onOpenAnimationTest,
+                    onNavigateToAppCheckDiagnostic = onNavigateToAppCheckDiagnostic,
+                    onStealthEnabledChange = { isStealthEnabled = it },
+                    onStealthBiometricChange = { isStealthBiometricEnabled = it },
+                    onRequestStealthSetup = { showStealthSetup = true },
+                    onRequestStealthDisable = { showStealthDisable = true },
+                    onRequestStealthChangePin = { showStealthChangePin = true },
+                    onRequestChangePassword = { showPasswordDialog = true },
+                    onRequestTelegramLink = {
+                        showTgBindingDialog = true; isGeneratingTgCode = true; tgCode = null; tgError = null
+                        scope.launch {
+                            try {
+                                val result = Firebase.functions("europe-west1").getHttpsCallable("generateTgCode").call().await()
+                                val data = result.data as Map<*, *>
+                                if (data["success"] == true) tgCode = data["code"] as String
+                                else tgError = "Ошибка: ${data["error"]}"
+                            } catch (e: Exception) {
+                                tgError = e.message ?: "Ошибка сети"
+                            } finally {
+                                isGeneratingTgCode = false
+                            }
+                        }
+                    },
+                    onRequestChannelDialog = { showChannelDialog = true },
+                    onRequestBugReport = { showBugReportSheet = true },
+                    onRequestLegalDialog = { showLegalDialog = true },
+                    onVersionTap = {
+                        val now = System.currentTimeMillis()
+                        if (now - lastDevTapTime > 1500L) devTapCount = 1 else devTapCount++
+                        lastDevTapTime = now
+                        if (devTapCount >= 5) {
+                            devTapCount = 0
+                            haptic.perform(HapticType.SUCCESS, hapticEnabled)
+                            if (!devSettingsVisible) {
+                                setDevSettingsVisible(true)
+                                Toast.makeText(context, "Настройки разработчика включены", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onHideDevSettings = { setDevSettingsVisible(false) },
+                    onRequestLogout = { showLogoutDialog = true },
+                    onRequestDeleteAccount = { showDeleteAccountDialog = true },
+                )
+            } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -898,6 +990,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(padding.calculateBottomPadding() + 32.dp))
             }
+            }
         }
     }
 
@@ -1237,7 +1330,7 @@ fun ChangePasswordDialog(
 private const val KEY_DEV_SETTINGS = "dev_settings_visible"
 
 @Composable
-private fun DevSettingsSection(
+internal fun DevSettingsSection(
     onNavigateToAppCheckDiagnostic: () -> Unit,
     onOpenAnimationTest: () -> Unit,
     onOpenAegisDebug: () -> Unit,

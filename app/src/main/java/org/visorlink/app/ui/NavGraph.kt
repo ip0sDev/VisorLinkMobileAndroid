@@ -316,7 +316,19 @@ fun VisorLinkNavGraph(
                 onOpenStickers = { navController.navigate(Screen.Stickers.route) },
                 onOpenSignal = { navController.navigate(Screen.Signal.route) },
                 onOpenSignalSteps = { navController.navigate(Screen.SignalSteps.route) },
-                onOpenFolders = { navController.navigate(Screen.ChatFolders.route) }
+                onOpenFolders = { navController.navigate(Screen.ChatFolders.route) },
+                onOpenCacheSettings = { navController.navigate(Screen.CacheSettings.route) },
+                onOpenStorageManager = { navController.navigate(Screen.StorageManager.route) },
+                onOpenSessions = { navController.navigate(Screen.Sessions.route) },
+                onOpenBots = { navController.navigate(Screen.Bots.route) },
+                onOpenStatus = { navController.navigate(Screen.Status.route) },
+                onOpenCustomization = { navController.navigate(Screen.Customization.route) },
+                onOpenIdCard = { navController.navigate(Screen.IdCardSettings.route) },
+                onOpenAegisDebug = { navController.navigate(Screen.AegisDebug.route) },
+                onOpenFlagFlipper = { navController.navigate(Screen.FlagFlipper.route) },
+                onOpenAnimationTest = { navController.navigate(Screen.AnimationTest.route) },
+                onNavigateToAppCheckDiagnostic = { navController.navigate(Screen.AppCheckDiagnostic.route) },
+                onOpenPro = { navController.navigate(Screen.Pro.route) }
             )
         }
 

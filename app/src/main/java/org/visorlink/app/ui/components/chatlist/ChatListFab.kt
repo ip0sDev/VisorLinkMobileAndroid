@@ -78,6 +78,7 @@ fun ChatListFab(
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
 
     Column(
         horizontalAlignment = Alignment.End,
@@ -177,7 +178,7 @@ fun ChatListFab(
         )
 
         val fabJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.72f, stiffness = 320f)
-        val allowJelly = !tokens.reduceMotion && !tokens.glitchMotion
+        val allowJelly = !tokens.reduceMotion && !tokens.glitchMotion && !uiExperiment
 
         LaunchedEffectAfterFirst(isPressed) {
             if (allowJelly) {
@@ -219,7 +220,11 @@ fun ChatListFab(
             if (tokens.isForge) tokens.shapes.button else CircleShape
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
-        val fabShape = VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
+        val fabShape = if (uiExperiment) {
+            RoundedCornerShape(16.dp)
+        } else {
+            VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
+        }
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
 
@@ -228,8 +233,9 @@ fun ChatListFab(
             modifier = Modifier
                 .semantics { contentDescription = fabLabel }
                 .then(if (allowJelly) Modifier.liquidJelly(fabJelly) else Modifier),
+            size = if (uiExperiment) 52.dp else 56.dp,
             containerColor = fabContainerColor,
-            glowActive = !showMenu,
+            glowActive = !showMenu && !uiExperiment,
             shape = fabShape,
             interactionSource = interactionSource,
             hapticEnabled = false
@@ -289,8 +295,53 @@ private fun FabMenuItem(
     iconTint: Color
 ) {
     val tokens = VlTheme.tokens
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+        ) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerHigh,
+                tonalElevation = 2.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f))
+            ) {
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = chipText
+                )
+            }
+            androidx.compose.material3.Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = iconBg,
+                tonalElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = iconTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
 
     val itemScale by animateFloatAsState(
         targetValue = if (isPressed && !tokens.reduceMotion) 0.94f else 1f,

@@ -1,0 +1,943 @@
+package org.visorlink.app.ui.components.chat
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.PermissionState
+import com.google.accompanist.permissions.isGranted
+import kotlinx.coroutines.delay
+import org.koin.compose.viewmodel.koinViewModel
+import org.visorlink.app.R
+import org.visorlink.app.data.model.ChatType
+import org.visorlink.app.data.model.StickerItem
+import org.visorlink.app.ui.components.isVlMatte
+import org.visorlink.app.ui.components.stickers.StickerPickerContent
+import org.visorlink.app.ui.components.vlBackdropBlur
+import org.visorlink.app.ui.screens.chat.ChatUiState
+import org.visorlink.app.ui.screens.stickers.StickerPackViewModel
+import org.visorlink.app.ui.theme.VlTheme
+import org.visorlink.app.utils.HapticType
+import org.visorlink.app.utils.rememberHaptic
+
+/**
+ * Чистая однослойная нижняя панель чата под флагом `vl_ui_expirement_2612`:
+ * - без эффекта «коробка в коробке» и желейного морфинга;
+ * - при открытии стикеров строка ввода остаётся на месте над панелью стикеров;
+ * - счётчик символов показывается только при приближении к лимиту (< 150 символов);
+ * - микрофон работает по удержанию со свайпом вверх для фиксации (замка) и подсказкой при одиночном тапе.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalPermissionsApi::class)
+@Composable
+fun CleanChatBottomBar(
+    uiState: ChatUiState,
+    inputText: String,
+    canSendMessage: Boolean,
+    canSendMedia: Boolean,
+    canSendStickers: Boolean = true,
+    hapticEnabled: Boolean,
+    showStickerSheet: Boolean,
+    audioPermission: PermissionState,
+    focusRequester: FocusRequester,
+    onInputChange: (String) -> Unit,
+    onAttach: () -> Unit,
+    onStickerClick: () -> Unit,
+    onCloseStickers: () -> Unit,
+    onSend: () -> Unit,
+    onStartRecord: () -> Unit,
+    onRequestAudioPerm: () -> Unit,
+    onCancelRecord: () -> Unit,
+    onSendRecord: () -> Unit,
+    onClearReply: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onJoinChannel: () -> Unit,
+    onStickerSelected: (packId: String, sticker: StickerItem) -> Unit,
+    onOpenScheduled: () -> Unit,
+    onSchedule: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val tokens = VlTheme.tokens
+    val haptic = rememberHaptic()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val matte = isVlMatte()
+
+    // ── 1. Канал: неподписанный гость ─────────────────────────────────────────
+    if (uiState.chatType == ChatType.CHANNEL && !uiState.isChannelMember) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+            color = cs.surface,
+            tonalElevation = 1.dp
+        ) {
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant.copy(alpha = 0.22f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = uiState.chat?.name ?: "",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.channel_subscribers_count, uiState.chat?.memberCount ?: 0),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = onJoinChannel,
+                        enabled = !uiState.isJoiningChannel,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+                    ) {
+                        if (uiState.isJoiningChannel) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = cs.onPrimary
+                            )
+                        } else {
+                            Text(stringResource(R.string.channel_subscribe))
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // ── 2. Канал: подписчик без прав публикации ───────────────────────────────
+    if (uiState.chatType == ChatType.CHANNEL && !canSendMessage) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+            color = cs.surface
+        ) {
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant.copy(alpha = 0.22f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.channel_only_admins_post),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    // ── 3. Личный чат с блокировкой ───────────────────────────────────────────
+    if (uiState.isBlockedDirect) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+            color = cs.surface
+        ) {
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant.copy(alpha = 0.22f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (uiState.blockedByPeer) R.string.chat_blocked_by_peer else R.string.chat_blocked_by_me
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    // Состояние удержания / замка записи ГС и подсказки при быстром тапе
+    var isRecordLocked by remember { mutableStateOf(false) }
+    var isHoldingMic by remember { mutableStateOf(false) }
+    var showHoldHint by remember { mutableStateOf(false) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var recordingSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(uiState.isRecording) {
+        if (!uiState.isRecording) {
+            isRecordLocked = false
+            isHoldingMic = false
+            dragOffsetX = 0f
+            dragOffsetY = 0f
+            recordingSeconds = 0
+        } else {
+            recordingSeconds = 0
+            while (true) {
+                delay(1000)
+                recordingSeconds++
+            }
+        }
+    }
+
+    LaunchedEffect(showHoldHint) {
+        if (showHoldHint) {
+            delay(1800)
+            showHoldHint = false
+        }
+    }
+
+    BackHandler(enabled = showStickerSheet) {
+        onCloseStickers()
+    }
+
+    val currentOnStartRecord by rememberUpdatedState(onStartRecord)
+    val currentOnCancelRecord by rememberUpdatedState(onCancelRecord)
+    val currentOnSendRecord by rememberUpdatedState(onSendRecord)
+    val currentOnRequestAudioPerm by rememberUpdatedState(onRequestAudioPerm)
+    val currentHapticEnabled by rememberUpdatedState(hapticEnabled)
+    val hasAudioPermission by rememberUpdatedState(audioPermission.status.isGranted)
+    val canStartVoice by rememberUpdatedState(!uiState.isCooldown && !uiState.isBotGenerating && canSendMedia)
+
+    val cancelThresholdPx = with(density) { 100.dp.toPx() }
+    val lockThresholdPx = with(density) { 60.dp.toPx() }
+
+    val isBot = uiState.otherUser?.isBot == true
+    val maxChars = if (isBot) 600 else 2000
+    val showCharCounter = (maxChars - inputText.length) <= 150
+    val hasTextOrEdit = inputText.isNotBlank() || uiState.editingMessage != null
+    val showPrimaryAction = hasTextOrEdit || (uiState.isRecording && isRecordLocked)
+    val sendEnabled = !uiState.isCooldown && !uiState.isBotGenerating && (!isBot || inputText.length <= 600)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        // Плавающая подсказка «Удерживайте для записи» или индикатор свайпа вверх для замка
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 12.dp, bottom = 6.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showHoldHint && !uiState.isRecording,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(140))
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = cs.inverseSurface,
+                    contentColor = cs.inverseOnSurface,
+                    tonalElevation = 2.dp
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_hold_to_record_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isHoldingMic && uiState.isRecording && !isRecordLocked,
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(100))
+            ) {
+                val lockProgress = (-dragOffsetY / lockThresholdPx).coerceIn(0f, 1f)
+                Surface(
+                    modifier = Modifier.graphicsLayer {
+                        translationY = (dragOffsetY * 0.45f).coerceAtLeast(-42f)
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = cs.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                    tonalElevation = 3.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (lockProgress > 0.7f) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = null,
+                            tint = if (lockProgress > 0.7f) cs.primary else cs.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Основной пристыкованный контейнер панели ввода
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .vlBackdropBlur()
+                .background(cs.surface.copy(alpha = if (matte) 0.94f else 1f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(cs.outlineVariant.copy(alpha = 0.22f))
+            )
+
+            val restriction = when {
+                uiState.myMember?.banned == true -> stringResource(R.string.you_are_banned_from_this_chat)
+                uiState.myMember?.muted == true -> stringResource(R.string.you_are_muted)
+                else -> null
+            }
+            AnimatedVisibility(
+                visible = restriction != null,
+                enter = expandVertically(tween(150)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+            ) {
+                Surface(color = cs.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = restriction ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // Полоса ответа на сообщение
+            AnimatedVisibility(
+                visible = uiState.replyingTo != null,
+                enter = expandVertically(tween(150)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+            ) {
+                uiState.replyingTo?.let { msg ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .height(30.dp)
+                                .background(cs.primary, RoundedCornerShape(2.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "@${msg.senderUsername}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = msg.text ?: stringResource(R.string.image),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = onClearReply, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, stringResource(R.string.action_cancel), tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // Полоса редактирования сообщения
+            AnimatedVisibility(
+                visible = uiState.editingMessage != null,
+                enter = expandVertically(tween(150)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+            ) {
+                uiState.editingMessage?.let { msg ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .height(30.dp)
+                                .background(cs.primary, RoundedCornerShape(2.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Icon(Icons.Default.Edit, null, tint = cs.primary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.action_edit),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = msg.text ?: msg.caption ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = onCancelEdit, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, stringResource(R.string.action_cancel), tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // Индикатор загрузки вложения
+            AnimatedVisibility(
+                visible = uiState.isUploading,
+                enter = expandVertically(tween(140)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = cs.primary,
+                    trackColor = Color.Transparent
+                )
+            }
+
+            // Полоса генерации ответа AI-бота
+            AnimatedVisibility(
+                visible = uiState.isBotGenerating,
+                enter = expandVertically(tween(140)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        strokeWidth = 2.dp,
+                        color = cs.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.bot_generating_banner),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.primary
+                    )
+                }
+            }
+
+            // Главная строка ввода (остаётся видимой при открытой панели стикеров)
+            if (canSendMessage) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    if (uiState.isRecording) {
+                        // Левая и центральная часть строки во время записи ГС
+                        val dotAlpha by rememberInfiniteTransition(label = "clean_rec_dot").animateFloat(
+                            initialValue = 1f,
+                            targetValue = 0.25f,
+                            animationSpec = infiniteRepeatable(tween(550, easing = LinearEasing), RepeatMode.Reverse),
+                            label = "clean_rec_dot_alpha"
+                        )
+                        val timeStr = "${recordingSeconds / 60}:${(recordingSeconds % 60).toString().padStart(2, '0')}"
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isRecordLocked) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.perform(HapticType.ERROR, hapticEnabled)
+                                        onCancelRecord()
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.action_cancel),
+                                        tint = cs.error,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(cs.error.copy(alpha = dotAlpha))
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = timeStr,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurface
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            if (!isRecordLocked) {
+                                val slideAlpha = (1f + dragOffsetX / cancelThresholdPx).coerceIn(0.2f, 1f)
+                                Row(
+                                    modifier = Modifier.graphicsLayer {
+                                        translationX = (dragOffsetX * 0.35f).coerceAtLeast(-48f)
+                                        alpha = slideAlpha
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronLeft,
+                                        contentDescription = null,
+                                        tint = cs.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.chat_slide_to_cancel),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.chat_recording_label),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        // Кнопка вложений слева
+                        if (canSendMedia) {
+                            IconButton(
+                                onClick = {
+                                    haptic.perform(HapticType.CLICK, hapticEnabled)
+                                    onAttach()
+                                },
+                                enabled = !uiState.isCooldown && !uiState.isBotGenerating,
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.action_upload),
+                                    tint = if (uiState.isBotGenerating) cs.onSurfaceVariant.copy(alpha = 0.38f) else cs.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(4.dp))
+                        }
+
+                        // Однослойная чистая капсула поля ввода
+                        val capsuleShape = RoundedCornerShape(22.dp)
+                        val capsuleBg = if (tokens.isDark) cs.surfaceContainerHigh else cs.surfaceContainerLow
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(capsuleShape)
+                                .background(capsuleBg, capsuleShape)
+                                .border(1.dp, cs.outlineVariant.copy(alpha = 0.22f), capsuleShape)
+                                .padding(start = 14.dp, end = 4.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            BasicTextField(
+                                value = inputText,
+                                onValueChange = {
+                                    if (!isBot || it.length <= 600) onInputChange(it)
+                                    else onInputChange(it.take(600))
+                                },
+                                enabled = !uiState.isBotGenerating,
+                                cursorBrush = SolidColor(cs.primary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(focusRequester)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused && showStickerSheet) {
+                                            onCloseStickers()
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                maxLines = 6,
+                                textStyle = TextStyle(
+                                    color = if (uiState.isBotGenerating) cs.onSurface.copy(alpha = 0.5f) else cs.onSurface,
+                                    fontSize = 15.sp,
+                                    lineHeight = 20.sp
+                                ),
+                                decorationBox = { inner ->
+                                    if (inputText.isEmpty()) {
+                                        Text(
+                                            text = if (uiState.isBotGenerating) stringResource(R.string.bot_generating_placeholder)
+                                            else stringResource(R.string.chat_input_placeholder),
+                                            fontSize = 15.sp,
+                                            color = cs.onSurfaceVariant.copy(alpha = 0.65f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    inner()
+                                }
+                            )
+
+                            // Счётчик символов появляется только при приближении к лимиту (< 150 символов)
+                            if (showCharCounter) {
+                                Text(
+                                    text = "${inputText.length}/$maxChars",
+                                    style = tokens.data.dataSmall,
+                                    fontSize = 11.sp,
+                                    color = if (inputText.length >= maxChars) cs.error else cs.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 11.dp, end = 4.dp)
+                                )
+                            }
+
+                            // Индикатор отложенных сообщений встроен в строку вместо плавающего пузыря над чатом
+                            if (uiState.scheduledMessages.isNotEmpty() && inputText.isEmpty()) {
+                                val hasFailed = uiState.scheduledMessages.any { it.failed }
+                                IconButton(
+                                    onClick = {
+                                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                                        onOpenScheduled()
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (hasFailed) Icons.Default.Warning else Icons.Default.AccessTime,
+                                        contentDescription = stringResource(R.string.chat_scheduled_title),
+                                        tint = if (hasFailed) cs.error else cs.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            if (canSendStickers) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                                        if (showStickerSheet) {
+                                            onCloseStickers()
+                                            focusRequester.requestFocus()
+                                            keyboardController?.show()
+                                        } else {
+                                            onStickerClick()
+                                        }
+                                    },
+                                    enabled = !uiState.isBotGenerating,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (showStickerSheet) Icons.Default.Keyboard else Icons.Default.EmojiEmotions,
+                                        contentDescription = stringResource(R.string.sticker),
+                                        tint = when {
+                                            uiState.isBotGenerating -> cs.onSurfaceVariant.copy(alpha = 0.38f)
+                                            showStickerSheet -> cs.primary
+                                            else -> cs.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    // Правая кнопка: Отправить / Сохранить (для текста или зафиксированного ГС) либо Микрофон с удержанием
+                    if (showPrimaryAction) {
+                        val isSendingLockedVoice = uiState.isRecording && isRecordLocked
+                        val activeEnabled = if (isSendingLockedVoice) true else sendEnabled
+                        val btnBg = if (activeEnabled) cs.primary else cs.surfaceVariant
+                        val btnFg = if (activeEnabled) cs.onPrimary else cs.onSurfaceVariant
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(btnBg, CircleShape)
+                                .combinedClickable(
+                                    enabled = activeEnabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                                        if (isSendingLockedVoice) {
+                                            onSendRecord()
+                                        } else {
+                                            onSend()
+                                        }
+                                    },
+                                    onLongClick = if (!isSendingLockedVoice && onSchedule != null && uiState.editingMessage == null) {
+                                        {
+                                            haptic.perform(HapticType.LONG_PRESS, hapticEnabled)
+                                            onSchedule()
+                                        }
+                                    } else null
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (!isSendingLockedVoice && uiState.editingMessage != null) Icons.Default.Check else Icons.AutoMirrored.Filled.Send,
+                                contentDescription = stringResource(R.string.action_send),
+                                tint = btnFg,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else {
+                        // Контейнер микрофона остаётся смонтированным на всё время удержания (!isRecordLocked),
+                        // чтобы Compose не обрывал жест pointerInput при переходе isRecording = true.
+                        val micScale by animateFloatAsState(
+                            targetValue = if (isHoldingMic) 1.18f else 1f,
+                            animationSpec = tween(120),
+                            label = "clean_mic_scale"
+                        )
+                        val micBg = when {
+                            isHoldingMic -> cs.primary
+                            !uiState.isBotGenerating -> cs.surfaceContainerHigh
+                            else -> cs.surfaceVariant
+                        }
+                        val micTint = when {
+                            isHoldingMic -> cs.onPrimary
+                            !uiState.isBotGenerating -> cs.primary
+                            else -> cs.onSurfaceVariant.copy(alpha = 0.4f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .graphicsLayer {
+                                    scaleX = micScale
+                                    scaleY = micScale
+                                }
+                                .clip(CircleShape)
+                                .background(micBg, CircleShape)
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        if (!canStartVoice) return@awaitEachGesture
+
+                                        if (!hasAudioPermission) {
+                                            // Дожидаемся отпускания и запрашиваем разрешение на микрофон
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                if (ev.changes.none { it.pressed }) break
+                                            }
+                                            currentOnRequestAudioPerm()
+                                            return@awaitEachGesture
+                                        }
+
+                                        // Определяем, одиночный это тап (< 160 мс) или удержание
+                                        var releasedEarly = false
+                                        val earlyUp = withTimeoutOrNull(160L) {
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                if (ev.changes.none { it.pressed }) {
+                                                    releasedEarly = true
+                                                    break
+                                                }
+                                            }
+                                        }
+                                        if (releasedEarly || earlyUp != null) {
+                                            haptic.perform(HapticType.CLICK, currentHapticEnabled)
+                                            showHoldHint = true
+                                            return@awaitEachGesture
+                                        }
+
+                                        // Удержание подтверждено — запускаем запись ГС
+                                        val startedAt = SystemClock.uptimeMillis()
+                                        isHoldingMic = true
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                        haptic.perform(HapticType.LONG_PRESS, currentHapticEnabled)
+                                        currentOnStartRecord()
+
+                                        var cancelled = false
+                                        var locked = false
+                                        var totalDx = 0f
+                                        var totalDy = 0f
+                                        try {
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                val change = ev.changes.firstOrNull() ?: break
+                                                if (!change.pressed) break
+                                                val dx = change.position.x - change.previousPosition.x
+                                                val dy = change.position.y - change.previousPosition.y
+                                                change.consume()
+                                                totalDx += dx
+                                                totalDy += dy
+                                                dragOffsetX = totalDx.coerceAtMost(0f)
+                                                dragOffsetY = totalDy.coerceAtMost(0f)
+
+                                                if (totalDx < -cancelThresholdPx) {
+                                                    cancelled = true
+                                                    haptic.perform(HapticType.ERROR, currentHapticEnabled)
+                                                    currentOnCancelRecord()
+                                                    break
+                                                }
+                                                if (totalDy < -lockThresholdPx) {
+                                                    locked = true
+                                                    haptic.perform(HapticType.THRESHOLD, currentHapticEnabled)
+                                                    isRecordLocked = true
+                                                    break
+                                                }
+                                            }
+                                        } finally {
+                                            isHoldingMic = false
+                                            dragOffsetX = 0f
+                                            dragOffsetY = 0f
+                                        }
+
+                                        if (!cancelled && !locked) {
+                                            if (SystemClock.uptimeMillis() - startedAt < 400L) {
+                                                currentOnCancelRecord()
+                                                showHoldHint = true
+                                            } else {
+                                                haptic.perform(HapticType.SUCCESS, currentHapticEnabled)
+                                                currentOnSendRecord()
+                                            }
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = stringResource(R.string.chat_input_record),
+                                tint = micTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Встроенная панель стикеров ПОД строкой ввода (клавиатурной высоты)
+            AnimatedVisibility(
+                visible = showStickerSheet,
+                enter = expandVertically(tween(180)) + fadeIn(tween(140)),
+                exit = shrinkVertically(tween(150)) + fadeOut(tween(100))
+            ) {
+                val stickerVm: StickerPackViewModel = koinViewModel()
+                val stickerUiState by stickerVm.uiState.collectAsStateWithLifecycle()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant.copy(alpha = 0.20f))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp)
+                    ) {
+                        StickerPickerContent(
+                            userPacks = stickerUiState.userPacks,
+                            storePacks = stickerUiState.storePacks,
+                            isLoading = stickerUiState.isLoading,
+                            currentUid = stickerVm.currentUid,
+                            onStickerSelected = { packId, sticker ->
+                                stickerVm.recordPackUsage(packId)
+                                onStickerSelected(packId, sticker)
+                            },
+                            onDeletePack = { packId, isOwner ->
+                                stickerVm.deletePack(packId, isOwner)
+                            },
+                            onInstallPack = { packId ->
+                                stickerVm.addForeignPack(packId) {}
+                            },
+                            onClose = {
+                                haptic.perform(HapticType.CLICK, hapticEnabled)
+                                onCloseStickers()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

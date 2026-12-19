@@ -755,8 +755,60 @@ fun VlSettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-
+    val tokens = VlTheme.tokens
     val titleColor = if (isPremium) Color(0xFFC5A059) else cs.primary
+
+    // Экспериментальный редизайн: спокойные плоские карточки с чётким заголовком без двойных теней
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        val sectionShape = RoundedCornerShape(16.dp)
+        Column(modifier = modifier) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, top = 18.dp, bottom = 6.dp, end = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    if (tokens.isForge) {
+                        org.visorlink.app.ui.components.led.VlLedDot(
+                            size = 4.dp,
+                            color = if (isPremium) Color(0xFFC5A059) else (tokens.led?.color ?: cs.primary),
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        color = if (isPremium) Color(0xFFC5A059) else cs.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.4.sp,
+                    )
+                }
+                if (isPremium) {
+                    Icon(
+                        Icons.Default.WorkspacePremium,
+                        contentDescription = null,
+                        tint = Color(0xFFC5A059),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .clip(sectionShape)
+                    .background(cs.surfaceContainerLow, sectionShape)
+                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.18f), sectionShape)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    content()
+                }
+            }
+        }
+        return
+    }
 
     Column(modifier = modifier) {
         Row(
@@ -867,6 +919,86 @@ fun VlSettingsItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+
+    // Экспериментальный редизайн: компактная строка настроек с плоской иконкой и тонким разделителем
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        val cleanIconShape = RoundedCornerShape(10.dp)
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(if (isPressed || isFocused) cs.onSurface.copy(alpha = 0.05f) else Color.Transparent)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = onClick != null || onLongClick != null,
+                    onClick = { if (onClick != null) { haptic.perform(HapticType.CLICK, hapticEnabled); onClick() } },
+                    onLongClick = onLongClick?.let { action ->
+                        {
+                            haptic.perform(HapticType.LONG_PRESS, hapticEnabled)
+                            action()
+                        }
+                    },
+                )
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(cleanIconShape)
+                        .background(color.copy(alpha = 0.12f), cleanIconShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
+                        color = if (isDestructive) color else cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    subtitle?.let {
+                        Text(
+                            text = it,
+                            color = cs.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                } else if (onClick != null) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open $title",
+                        tint = cs.onSurfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            if (total > 1 && index < total - 1) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 62.dp, end = 14.dp)
+                        .height(0.5.dp)
+                        .background(cs.outlineVariant.copy(alpha = 0.16f))
+                )
+            }
+        }
+        return
+    }
 
     Box(
         modifier = modifier

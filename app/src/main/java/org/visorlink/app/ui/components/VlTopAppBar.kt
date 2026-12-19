@@ -49,6 +49,41 @@ fun VlTopAppBarButton(
     val cs = MaterialTheme.colorScheme
     val dark = tokens.isDark
     val isPressed by interactionSource.collectIsPressedAsState()
+
+    // Экспериментальный редизайн: чистая плоская кнопка без неоморфных плиток и рамок
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        val press by animateFloatAsState(
+            targetValue = if (isPressed && enabled) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 100),
+            label = "vltopbarbtn_clean_press",
+        )
+        val cleanShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+        Box(
+            modifier = modifier
+                .defaultMinSize(minWidth = 38.dp, minHeight = 38.dp)
+                .graphicsLayer {
+                    val s = 1f - 0.05f * press
+                    scaleX = s; scaleY = s
+                }
+                .clip(cleanShape)
+                .background(cs.onSurface.copy(alpha = if (isPressed && enabled) 0.08f else 0f))
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(contentPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides if (enabled) cs.onSurface else cs.onSurface.copy(alpha = 0.38f),
+            ) {
+                content()
+            }
+        }
+        return
+    }
     val shape = tokens.shapes.rounded(12.dp)
     val depth = if (tokens.structure.enabled) {
         if (isPressed && enabled) VlDepth.Inset else VlDepth.Raised
@@ -112,20 +147,30 @@ fun VlTopAppBar(
 ) {
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     // Матовый бар (F vl_chrome.dart:197-230): в Biolume/Forge — настоящий backdrop blur
     // поверх него — полупрозрачный tint alpha(surface, 0.70/0.85). При «убрать анимации»
     // и в M3E — сплошная поверхность.
     val matte = isVlMatte()
-    val bgColor = if (matte) cs.surface.copy(alpha = if (tokens.isDark) 0.70f else 0.85f) else cs.surface
+    val bgColor = when {
+        uiExperiment -> cs.surface.copy(alpha = if (matte) 0.90f else 1f)
+        matte -> cs.surface.copy(alpha = if (tokens.isDark) 0.70f else 0.85f)
+        else -> cs.surface
+    }
 
-    val titleStyle = if (tokens.isForge) {
-        MaterialTheme.typography.titleLarge.copy(
+    val titleStyle = when {
+        uiExperiment -> MaterialTheme.typography.titleLarge.copy(
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = cs.onSurface,
+            letterSpacing = (-0.1).sp,
+        )
+        tokens.isForge -> MaterialTheme.typography.titleLarge.copy(
             fontWeight = FontWeight.Light,
             color = cs.onSurface,
             letterSpacing = 0.sp,
         )
-    } else {
-        MaterialTheme.typography.titleLarge.copy(
+        else -> MaterialTheme.typography.titleLarge.copy(
             fontWeight = FontWeight.ExtraBold,
             color = cs.onSurface,
             letterSpacing = (-0.2).sp,
@@ -191,6 +236,34 @@ fun VlBottomLedHairline(modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val ledColor = tokens.led?.color ?: cs.primary
     val hasLed = tokens.led != null || tokens.isForge
+
+    // Под флагом редизайна убираем размытое неоновое свечение шапки, оставляя тонкий чёткий разделитель
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        if (tokens.isForge) {
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                cs.outlineVariant.copy(alpha = 0.08f),
+                                ledColor.copy(alpha = 0.45f),
+                                cs.outlineVariant.copy(alpha = 0.08f),
+                            )
+                        )
+                    )
+            )
+        } else {
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(cs.outlineVariant.copy(alpha = 0.22f))
+            )
+        }
+        return
+    }
 
     if (hasLed && !tokens.reduceMotion) {
         Box(

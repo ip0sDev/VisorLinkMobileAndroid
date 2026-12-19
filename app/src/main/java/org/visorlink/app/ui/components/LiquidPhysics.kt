@@ -131,7 +131,8 @@ fun rememberLiquidJellyState(
     stiffness: Float = 320f
 ): LiquidJellyState {
     val scope = rememberCoroutineScope()
-    val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion
+    val calmUi = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion || calmUi
     return remember(softness, damping, stiffness, glitch) {
         LiquidJellyState(scope, softness, damping, stiffness, glitch)
     }
@@ -317,13 +318,17 @@ fun rememberLiquidPopProgress(
 ): Float {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
-    // Forge v2: без пружинного перелёта (liquidPopIn тогда не «желирует»)
+    // Forge v2 и эксперимент 2612: без пружинного перелёта (liquidPopIn тогда не «желирует»)
+    val calmUi = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion
 
     val progress by animateFloatAsState(
         targetValue = if (started) 1f else 0f,
-        animationSpec = if (glitch) TerminalMotion.tween(220)
-        else spring(dampingRatio = damping, stiffness = stiffness),
+        animationSpec = when {
+            calmUi -> tween(durationMillis = 160, easing = FastOutSlowInEasing)
+            glitch -> TerminalMotion.tween(220)
+            else -> spring(dampingRatio = damping, stiffness = stiffness)
+        },
         label = "liquid_pop"
     )
     return progress
@@ -357,6 +362,7 @@ fun Modifier.liquidPillCardSlideOut(
     index: Int,
     triggerKey: Any? = Unit
 ): Modifier {
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) return this
     val animProgress = remember(triggerKey) { Animatable(0f) }
     val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion
     if (glitch) return terminalCardBoot(index, triggerKey)

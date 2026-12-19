@@ -1736,4 +1736,14 @@
     <string name="wrapped_new_year_greeting">Happy New Year! May 2027 be warm and bright.</string>
     <string name="wrapped_dev_test_frost_title">Wrapped 2026 + VL Frost gift (preview)</string>
     <string name="wrapped_dev_test_frost_sub">Preview the finale with the New Year ID card gift button and box opening</string>
+
+    <!-- UI Experiment 2612 -->
+    <string name="chat_hold_to_record_hint">Hold to record</string>
+    <string name="chat_slide_to_cancel">Slide to cancel</string>
+    <string name="chat_scheduled_title">Scheduled messages</string>
+    <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_chats_interface_section">Chats &amp; Interface</string>
+    <string name="settings_privacy_security_section">Privacy &amp; Sign-In</string>
+    <string name="settings_data_services_section">Data &amp; Services</string>
+    <string name="settings_style_row_title">Interface Style</string>
 </resources>

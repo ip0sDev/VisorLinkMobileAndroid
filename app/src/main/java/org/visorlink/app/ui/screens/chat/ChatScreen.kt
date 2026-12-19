@@ -169,12 +169,15 @@ fun ChatScreen(
     var showScheduledSheet by remember { mutableStateOf(false) }
     var editorUri by remember { mutableStateOf<Uri?>(null) }
 
+    val uiExperiment = LocalUiExperiment2612.current
+
     // Автоматическое закрытие меню стикеров и вложений при начале листания чата
     val isChatDragged by listState.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(isChatDragged) {
         if (isChatDragged) {
             if (showStickerSheet) showStickerSheet = false
-            if (showMediaPicker) showMediaPicker = false
+            // В редизайне медиа-пикер открывается как модальная шторка, её не сбрасываем по скроллу фона
+            if (!uiExperiment && showMediaPicker) showMediaPicker = false
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
         }
@@ -421,138 +424,185 @@ fun ChatScreen(
                     }
                 },
                 bottomBar = {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        val scheduledList = uiState.scheduledMessages
-                        if (scheduledList.isNotEmpty()) {
-                            val failedCount = scheduledList.count { it.failed }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Box(
+                    if (uiExperiment) {
+                        CleanChatBottomBar(
+                            uiState = uiState,
+                            inputText = inputText,
+                            canSendMessage = canSendMessage,
+                            canSendMedia = canSendMedia,
+                            hapticEnabled = hapticEnabled,
+                            showStickerSheet = showStickerSheet,
+                            audioPermission = audioPermission,
+                            focusRequester = inputFocusRequester,
+                            onInputChange = { inputText = it; viewModel.onTextChanged(it) },
+                            onAttach = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus(force = true)
+                                showStickerSheet = false
+                                showMediaPicker = true
+                            },
+                            onStickerClick = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus(force = true)
+                                showStickerSheet = !showStickerSheet
+                                showMediaPicker = false
+                            },
+                            onCloseStickers = { showStickerSheet = false },
+                            onSend = {
+                                val t = inputText
+                                inputText = ""
+                                if (uiState.editingMessage != null) viewModel.saveEdit(t)
+                                else viewModel.sendText(t)
+                            },
+                            onStartRecord = { viewModel.startRecording() },
+                            onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                            onCancelRecord = { viewModel.cancelRecording() },
+                            onSendRecord = { viewModel.stopRecordingAndSend() },
+                            onClearReply = { viewModel.clearReply() },
+                            onCancelEdit = { viewModel.cancelEditing(); inputText = "" },
+                            onJoinChannel = { viewModel.joinChannel() },
+                            onStickerSelected = { packId, sticker ->
+                                viewModel.sendSticker(sticker = sticker, packId = packId, packName = "", packEmoji = "")
+                            },
+                            onOpenScheduled = { showScheduledSheet = true },
+                            onSchedule = if (uiState.currentUser?.isPro == true && inputText.isNotBlank()) {
+                                { showScheduleDialog = true }
+                            } else null
+                        )
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val scheduledList = uiState.scheduledMessages
+                            if (scheduledList.isNotEmpty()) {
+                                val failedCount = scheduledList.count { it.failed }
+                                Row(
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (failedCount > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer)
-                                        .clickable { showScheduledSheet = true }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(if (failedCount > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer)
+                                            .clickable { showScheduledSheet = true }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            if (failedCount > 0) Icons.Default.Warning else Icons.Default.AccessTime,
-                                            contentDescription = null,
-                                            tint = if (failedCount > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            if (failedCount > 0) "Не отправлено: $failedCount" else "Запланировано: ${scheduledList.size}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (failedCount > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                if (failedCount > 0) Icons.Default.Warning else Icons.Default.AccessTime,
+                                                contentDescription = null,
+                                                tint = if (failedCount > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                if (failedCount > 0) "Не отправлено: $failedCount" else "Запланировано: ${scheduledList.size}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (failedCount > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        LiquidMorphingChatBottomBar(
-                        uiState = uiState,
-                        inputText = inputText,
-                        canSendMessage = canSendMessage,
-                        canSendMedia = canSendMedia,
-                        hapticEnabled = hapticEnabled,
-                        showStickerSheet = showStickerSheet,
-                        showMediaPicker = showMediaPicker,
-                        audioPermission = audioPermission,
-                        focusRequester = inputFocusRequester,
-                        onInputChange = { inputText = it; viewModel.onTextChanged(it) },
-                        onAttach = {
-                            keyboardController?.hide()
-                            focusManager.clearFocus(force = true)
-                            showMediaPicker = !showMediaPicker
-                            showStickerSheet = false
-                        },
-                        onStickerClick = {
-                            keyboardController?.hide()
-                            focusManager.clearFocus(force = true)
-                            showStickerSheet = !showStickerSheet
-                            showMediaPicker = false
-                        },
-                        onCloseStickers = { showStickerSheet = false },
-                        onCloseMediaPicker = { showMediaPicker = false },
-                        onSend = {
-                            val t = inputText
-                            inputText = ""
-                            if (uiState.editingMessage != null) viewModel.saveEdit(t)
-                            else viewModel.sendText(t)
-                        },
-                        onStartRecord = { viewModel.startRecording() },
-                        onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
-                        onCancelRecord = { viewModel.cancelRecording() },
-                        onSendRecord = { viewModel.stopRecordingAndSend() },
-                        onClearReply = { viewModel.clearReply() },
-                        onCancelEdit = { viewModel.cancelEditing(); inputText = "" },
-                        onJoinChannel = { viewModel.joinChannel() },
-                        onStickerSelected = { packId, sticker ->
-                            viewModel.sendSticker(sticker = sticker, packId = packId, packName = "", packEmoji = "")
-                        },
-                        onOpenAudioPicker = {
-                            showMediaPicker = false
-                            keyboardController?.hide()
-                            focusManager.clearFocus(force = true)
-                            audioPicker.launch("audio/*")
-                        },
-                        onOpenEditor = { uri ->
-                            showMediaPicker = false
-                            keyboardController?.hide()
-                            focusManager.clearFocus(force = true)
-                            editorUri = uri
-                        },
-                        onMediaSelected = { items ->
-                            showMediaPicker = false
-                            keyboardController?.hide()
-                            focusManager.clearFocus(force = true)
-                            if (items.isNotEmpty()) {
-                                if (items.size == 1) {
-                                    val item = items.first()
-                                    if (item.type == MediaType.VIDEO) {
-                                        viewModel.sendVideo(item.uri)
-                                    } else {
-                                        // Одно фото — через редактор с подписью (спека §1.3)
-                                        viewModel.onImagesPicked(listOf(item.uri))
+                            LiquidMorphingChatBottomBar(
+                                uiState = uiState,
+                                inputText = inputText,
+                                canSendMessage = canSendMessage,
+                                canSendMedia = canSendMedia,
+                                hapticEnabled = hapticEnabled,
+                                showStickerSheet = showStickerSheet,
+                                showMediaPicker = showMediaPicker,
+                                audioPermission = audioPermission,
+                                focusRequester = inputFocusRequester,
+                                onInputChange = { inputText = it; viewModel.onTextChanged(it) },
+                                onAttach = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    showMediaPicker = !showMediaPicker
+                                    showStickerSheet = false
+                                },
+                                onStickerClick = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    showStickerSheet = !showStickerSheet
+                                    showMediaPicker = false
+                                },
+                                onCloseStickers = { showStickerSheet = false },
+                                onCloseMediaPicker = { showMediaPicker = false },
+                                onSend = {
+                                    val t = inputText
+                                    inputText = ""
+                                    if (uiState.editingMessage != null) viewModel.saveEdit(t)
+                                    else viewModel.sendText(t)
+                                },
+                                onStartRecord = { viewModel.startRecording() },
+                                onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                                onCancelRecord = { viewModel.cancelRecording() },
+                                onSendRecord = { viewModel.stopRecordingAndSend() },
+                                onClearReply = { viewModel.clearReply() },
+                                onCancelEdit = { viewModel.cancelEditing(); inputText = "" },
+                                onJoinChannel = { viewModel.joinChannel() },
+                                onStickerSelected = { packId, sticker ->
+                                    viewModel.sendSticker(sticker = sticker, packId = packId, packName = "", packEmoji = "")
+                                },
+                                onOpenAudioPicker = {
+                                    showMediaPicker = false
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    audioPicker.launch("audio/*")
+                                },
+                                onOpenEditor = { uri ->
+                                    showMediaPicker = false
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    editorUri = uri
+                                },
+                                onMediaSelected = { items ->
+                                    showMediaPicker = false
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    if (items.isNotEmpty()) {
+                                        if (items.size == 1) {
+                                            val item = items.first()
+                                            if (item.type == MediaType.VIDEO) {
+                                                viewModel.sendVideo(item.uri)
+                                            } else {
+                                                // Одно фото — через редактор с подписью (спека §1.3)
+                                                viewModel.onImagesPicked(listOf(item.uri))
+                                            }
+                                        } else {
+                                            val photosOnly = items.filter { it.type == MediaType.IMAGE }.map { it.uri }
+                                            if (photosOnly.isNotEmpty()) {
+                                                viewModel.onImagesPicked(photosOnly)
+                                            } else {
+                                                val firstVideo = items.firstOrNull { it.type == MediaType.VIDEO }
+                                                firstVideo?.let { viewModel.sendVideo(it.uri) }
+                                            }
+                                        }
                                     }
-                                } else {
-                                    val photosOnly = items.filter { it.type == MediaType.IMAGE }.map { it.uri }
-                                    if (photosOnly.isNotEmpty()) {
-                                        viewModel.onImagesPicked(photosOnly)
-                                    } else {
-                                        val firstVideo = items.firstOrNull { it.type == MediaType.VIDEO }
-                                        firstVideo?.let { viewModel.sendVideo(it.uri) }
-                                    }
-                                }
-                            }
-                        },
-                        onPhotoTaken = { uri ->
-                            showMediaPicker = false
-                            editorUri = uri
-                        },
-                        onVideoRecorded = { uri ->
-                            showMediaPicker = false
-                            viewModel.sendVideo(uri)
-                        },
-                        onOpenIdTrade = openIdTrade,
-                        onOpenGiftPicker = openGift,
-                        onSchedule = if (uiState.currentUser?.isPro == true && inputText.isNotBlank()) {
-                            { showScheduleDialog = true }
-                        } else null
-                    )
+                                },
+                                onPhotoTaken = { uri ->
+                                    showMediaPicker = false
+                                    editorUri = uri
+                                },
+                                onVideoRecorded = { uri ->
+                                    showMediaPicker = false
+                                    viewModel.sendVideo(uri)
+                                },
+                                onOpenIdTrade = openIdTrade,
+                                onOpenGiftPicker = openGift,
+                                onSchedule = if (uiState.currentUser?.isPro == true && inputText.isNotBlank()) {
+                                    { showScheduleDialog = true }
+                                } else null
+                            )
+                        }
+                    }
                 }
-            }
             ) { innerPadding ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (uiState.messageListItems.isEmpty() && !uiState.isLoadingMore) {
@@ -614,10 +664,16 @@ fun ChatScreen(
                                     }
                                     is MessageListItem.MessageItem -> {
                                         val isMine = item.message.senderId == viewModel.currentUid
-                                        val popProgress = rememberLiquidPopProgress()
+                                        // В редизайне отключаем подпрыгивание liquidPopIn на каждом сообщении при прокрутке
+                                        val msgModifier = if (uiExperiment) {
+                                            itemAnimMod
+                                        } else {
+                                            val popProgress = rememberLiquidPopProgress()
+                                            itemAnimMod.liquidPopIn(popProgress)
+                                        }
                                         SwipeableMessage(
                                             message = item.message, isMine = isMine, hapticEnabled = hapticEnabled,
-                                            modifier = itemAnimMod.liquidPopIn(popProgress),
+                                            modifier = msgModifier,
                                             onReply = {
                                                 haptic.perform(HapticType.SELECTION, hapticEnabled)
                                                 viewModel.setReplyTo(item.message)
@@ -760,6 +816,58 @@ fun ChatScreen(
                 )
             }
         }
+    }
+
+    if (uiExperiment && showMediaPicker) {
+        VlMediaPickerSheet(
+            maxSelection = 10,
+            onDismiss = { showMediaPicker = false },
+            onOpenAudioPicker = {
+                showMediaPicker = false
+                keyboardController?.hide()
+                focusManager.clearFocus(force = true)
+                audioPicker.launch("audio/*")
+            },
+            onOpenEditor = { uri ->
+                showMediaPicker = false
+                keyboardController?.hide()
+                focusManager.clearFocus(force = true)
+                editorUri = uri
+            },
+            onMediaSelected = { items ->
+                showMediaPicker = false
+                keyboardController?.hide()
+                focusManager.clearFocus(force = true)
+                if (items.isNotEmpty()) {
+                    if (items.size == 1) {
+                        val item = items.first()
+                        if (item.type == MediaType.VIDEO) {
+                            viewModel.sendVideo(item.uri)
+                        } else {
+                            viewModel.onImagesPicked(listOf(item.uri))
+                        }
+                    } else {
+                        val photosOnly = items.filter { it.type == MediaType.IMAGE }.map { it.uri }
+                        if (photosOnly.isNotEmpty()) {
+                            viewModel.onImagesPicked(photosOnly)
+                        } else {
+                            val firstVideo = items.firstOrNull { it.type == MediaType.VIDEO }
+                            firstVideo?.let { viewModel.sendVideo(it.uri) }
+                        }
+                    }
+                }
+            },
+            onPhotoTaken = { uri ->
+                showMediaPicker = false
+                editorUri = uri
+            },
+            onVideoRecorded = { uri ->
+                showMediaPicker = false
+                viewModel.sendVideo(uri)
+            },
+            onOpenIdTrade = openIdTrade,
+            onOpenGiftPicker = openGift,
+        )
     }
 
     if (showWallpaperSheet) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import org.visorlink.app.R
 import org.visorlink.app.ui.components.NAV_TAB_PROFILE
+import org.visorlink.app.ui.components.NAV_TAB_SETTINGS
 import org.visorlink.app.ui.components.NAV_TAB_SIGNAL
 import org.visorlink.app.ui.components.led.VlLedFace
 import org.visorlink.app.ui.components.led.VlLedExpression
@@ -85,6 +86,18 @@ fun MainScreen(
     onOpenSignal: () -> Unit = {},
     onOpenSignalSteps: () -> Unit = {},
     onOpenFolders: () -> Unit = {},
+    onOpenCacheSettings: () -> Unit = {},
+    onOpenStorageManager: () -> Unit = {},
+    onOpenSessions: () -> Unit = {},
+    onOpenBots: () -> Unit = {},
+    onOpenStatus: () -> Unit = {},
+    onOpenCustomization: () -> Unit = {},
+    onOpenIdCard: () -> Unit = {},
+    onOpenAegisDebug: () -> Unit = {},
+    onOpenFlagFlipper: () -> Unit = {},
+    onOpenAnimationTest: () -> Unit = {},
+    onNavigateToAppCheckDiagnostic: () -> Unit = {},
+    onOpenPro: () -> Unit = {},
     mainViewModel: MainViewModel = koinViewModel(),
     themeViewModel: ThemeViewModel = koinViewModel()
 ) {
@@ -118,12 +131,20 @@ fun MainScreen(
 
     // Профиль — вкладкой навбара вместо кнопки-аватара в шапке чатов (флаг enable_profile_navbar).
     // Вкладка «Сигнал» (enable_signal_tab) забирает слот у профиля: профиль возвращается к аватару в шапке.
+    // Под флагом vl_ui_expirement_2612 постоянной последней вкладкой становится «Настройки» (с профилем внутри).
     val flagsRepository: FlagsRepository = koinInject()
     val flags by flagsRepository.flags.collectAsStateWithLifecycle()
-    val signalTabEnabled = flags.signalNavbar
-    val profileTabEnabled = flags.profileNavbar && !flags.signalNavbar
+    val uiExperiment = flags.uiExperiment2612
+    val optionalTabsCount = listOf(discoverEnabled, musicEnabled, diaryEnabled).count { it }
+    val settingsTabEnabled = uiExperiment
+    val signalTabEnabled = if (uiExperiment) {
+        flags.signalNavbar && optionalTabsCount < 3
+    } else {
+        flags.signalNavbar
+    }
+    val profileTabEnabled = !uiExperiment && flags.profileNavbar && !flags.signalNavbar
 
-    val showNavbar = diaryEnabled || discoverEnabled || musicEnabled || profileTabEnabled || signalTabEnabled
+    val showNavbar = uiExperiment || diaryEnabled || discoverEnabled || musicEnabled || profileTabEnabled || signalTabEnabled
     val isOnline by mainViewModel.isOnline.collectAsStateWithLifecycle()
 
     if (showFullscreenPlayer) {
@@ -191,12 +212,16 @@ fun MainScreen(
                 val chatTabActive = selectedTab == 0
                 val chatAlpha by animateFloatAsState(
                     targetValue = if (chatTabActive) 1f else 0f,
-                    animationSpec = if (reduceMotion) snap() else tween(VlDurations.D2, easing = VlCurves.Standard),
+                    animationSpec = when {
+                        reduceMotion -> snap()
+                        uiExperiment -> tween(140)
+                        else -> tween(VlDurations.D2, easing = VlCurves.Standard)
+                    },
                     label = "main_chats_alpha",
                 )
                 val chatScale by animateFloatAsState(
-                    targetValue = if (chatTabActive || reduceMotion) 1f else 0.96f,
-                    animationSpec = if (reduceMotion) snap() else tween(VlDurations.D3, easing = VlCurves.Key),
+                    targetValue = if (chatTabActive || reduceMotion || uiExperiment) 1f else 0.96f,
+                    animationSpec = if (reduceMotion || uiExperiment) snap() else tween(VlDurations.D3, easing = VlCurves.Key),
                     label = "main_chats_scale",
                 )
 
@@ -215,7 +240,7 @@ fun MainScreen(
                         onOpenTopicList = onOpenTopicList,
                         onOpenSearch = onOpenSearch,
                         onOpenProfile = onOpenProfile,
-                        showProfileButton = !profileTabEnabled,
+                        showProfileButton = !profileTabEnabled && !uiExperiment,
                         onOpenSettings = onOpenSettings,
                         onCreateChat = onCreateChat,
                         onFindChannel = onFindChannel,
@@ -232,6 +257,7 @@ fun MainScreen(
                     transitionSpec = {
                         when {
                             reduceMotion -> EnterTransition.None togetherWith ExitTransition.None
+                            uiExperiment -> fadeIn(tween(150)) togetherWith fadeOut(tween(120))
                             glitchMotion -> {
                                 val dir = if (targetState > initialState) 1 else -1
                                 (fadeIn(TerminalMotion.tween(200)) + slideInHorizontally(TerminalMotion.tween(220)) { dir * it / 12 }) togetherWith
@@ -320,6 +346,33 @@ fun MainScreen(
                                 } else {
                                     LaunchedEffect(Unit) { selectedTab = 0 }
                                 }
+                                NAV_TAB_SETTINGS -> if (settingsTabEnabled) {
+                                    org.visorlink.app.ui.screens.settings.SettingsScreen(
+                                        onNavigateBack = { selectedTab = 0 },
+                                        onOpenProfile = onOpenProfile,
+                                        onOpenCacheSettings = onOpenCacheSettings,
+                                        onOpenStorageManager = onOpenStorageManager,
+                                        onOpenStatus = onOpenStatus,
+                                        onOpenSessions = onOpenSessions,
+                                        onOpenBots = onOpenBots,
+                                        onOpenCustomization = onOpenCustomization,
+                                        onOpenIdCard = onOpenIdCard,
+                                        onOpenAegisDebug = onOpenAegisDebug,
+                                        onOpenFlagFlipper = onOpenFlagFlipper,
+                                        onOpenAnimationTest = onOpenAnimationTest,
+                                        onNavigateToAppCheckDiagnostic = onNavigateToAppCheckDiagnostic,
+                                        onOpenPro = onOpenPro,
+                                        onOpenSignal = {
+                                            if (signalTabEnabled) selectedTab = NAV_TAB_SIGNAL else onOpenSignal()
+                                        },
+                                        onOpenFolders = onOpenFolders,
+                                        asTab = true,
+                                        signalInNavbar = signalTabEnabled,
+                                        themeViewModel = themeViewModel
+                                    )
+                                } else {
+                                    LaunchedEffect(Unit) { selectedTab = 0 }
+                                }
                             }
                         }
                     }
@@ -357,7 +410,8 @@ fun MainScreen(
                             onOpenDiary = onOpenDiaryTab,
                             onOpenMusic = onOpenMusicTab,
                             profileEnabled = profileTabEnabled,
-                            signalEnabled = signalTabEnabled
+                            signalEnabled = signalTabEnabled,
+                            settingsEnabled = settingsTabEnabled
                         )
                     }
                 }

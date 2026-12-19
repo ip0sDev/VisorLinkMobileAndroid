@@ -16,7 +16,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -98,6 +103,23 @@ fun ChatListItem(
     previewOverride: String? = null,
     onClick: () -> Unit
 ) {
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        CleanChatListItem(
+            chat = chat,
+            chatType = chatType,
+            currentUid = currentUid,
+            otherProfile = otherProfile,
+            draftText = draftText,
+            unreadCount = unreadCount,
+            isSavedMessages = isSavedMessages,
+            isTyping = isTyping,
+            isInvites = isInvites,
+            previewOverride = previewOverride,
+            onClick = onClick
+        )
+        return
+    }
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -444,6 +466,13 @@ fun GroupChannelAvatar(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
+        } else if (isChannel && org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+            Icon(
+                imageVector = Icons.Default.Campaign,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size((size.value * 0.48f).dp)
+            )
         } else {
             Text(
                 text = if (isChannel) "📢" else (name.firstOrNull()?.uppercase() ?: "G"),
@@ -494,6 +523,241 @@ private fun SpecialChatIcon(icon: androidx.compose.ui.graphics.vector.ImageVecto
             contentDescription = null,
             modifier = Modifier.size((size.value * 0.45f).dp),
             tint = accent
+        )
+    }
+}
+
+/**
+ * Чистая плоская строка чата под флагом `vl_ui_expirement_2612`:
+ * без карточных рамок, двойных теней и текстовых эмодзи в заголовках.
+ */
+@Composable
+private fun CleanChatListItem(
+    chat: Chat,
+    chatType: ChatType,
+    currentUid: String,
+    otherProfile: UserProfile?,
+    draftText: String?,
+    unreadCount: Int,
+    isSavedMessages: Boolean,
+    isTyping: Boolean,
+    isInvites: Boolean,
+    previewOverride: String?,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cs = MaterialTheme.colorScheme
+    val tokens = VlTheme.tokens
+    val accentColor = tokens.led?.color ?: cs.primary
+
+    val isOwnLast = !isSavedMessages && !isInvites && (chat.lastMessageSenderId == currentUid ||
+            chat.lastMessageInfo()?.senderId == currentUid)
+    val isRead = remember(chat, currentUid) { isLastMessageRead(chat, currentUid) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (isPressed) cs.onSurface.copy(alpha = 0.05f) else Color.Transparent)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(48.dp)) {
+                if (isInvites) {
+                    InvitesIcon(size = 48.dp)
+                } else if (isSavedMessages) {
+                    SavedMessagesIcon(size = 48.dp)
+                } else {
+                    when (chatType) {
+                        ChatType.DIRECT, ChatType.EMERGENCY -> {
+                            val otherUsername = chat.otherUsername(currentUid)
+                            val isFaulty = otherProfile?.uid == "bot_faultywire" || otherUsername == "faultywire"
+                            val resolvedAvatarUrl = otherProfile?.avatarUrl?.takeIf { it.isNotBlank() }
+                                ?: chat.otherAvatarUrl(currentUid)?.takeIf { it.isNotBlank() }
+                                ?: chat.avatarUrl?.takeIf { it.isNotBlank() }
+                            AvatarWithPresence(
+                                avatarUrl = resolvedAvatarUrl,
+                                displayName = chat.otherDisplayName(currentUid),
+                                isOnline = otherProfile?.online ?: false,
+                                size = 48.dp,
+                                isFaultyWireBot = isFaulty
+                            )
+                        }
+                        ChatType.GROUP, ChatType.CHANNEL -> GroupChannelAvatar(
+                            avatarUrl = chat.avatarUrl?.takeIf { it.isNotBlank() },
+                            name = chat.name,
+                            isChannel = chatType == ChatType.CHANNEL,
+                            size = 48.dp
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        // Векторные иконки типа чата вместо эмодзи
+                        if (chatType == ChatType.EMERGENCY) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        } else if (chatType != ChatType.DIRECT && !isSavedMessages) {
+                            Icon(
+                                imageVector = when {
+                                    chatType == ChatType.CHANNEL -> Icons.Default.Campaign
+                                    chat.isForumActive -> Icons.Default.Forum
+                                    else -> Icons.Default.Group
+                                },
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        val otherUsername = if (chatType == ChatType.DIRECT || chatType == ChatType.EMERGENCY) chat.otherUsername(currentUid) else ""
+                        val isOfficial = chatType == ChatType.DIRECT && (
+                            otherProfile?.botBadge == "official" ||
+                            otherProfile?.uid == "bot_faultywire" ||
+                            otherUsername == "faultywire"
+                        )
+                        Text(
+                            text = when {
+                                isInvites -> stringResource(R.string.notifications_title)
+                                isSavedMessages -> stringResource(R.string.saved_messages_title)
+                                chatType == ChatType.EMERGENCY -> {
+                                    val name = chat.otherDisplayName(currentUid).ifEmpty { chat.name }
+                                    "$name [SOS]"
+                                }
+                                chatType == ChatType.DIRECT -> chat.otherDisplayName(currentUid).ifEmpty { "@$otherUsername" }
+                                else -> chat.name
+                            },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (isOfficial) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = "Official Bot",
+                                tint = cs.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    chat.lastMessageAt?.let {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = formatTime(it.toDate()),
+                            style = MaterialTheme.typography.labelSmall.terminalData(),
+                            color = if (unreadCount > 0) accentColor else cs.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (isTyping) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (tokens.led != null) {
+                                    VlLedTyping()
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.chat_typing),
+                                    fontSize = 14.sp,
+                                    color = accentColor,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else if (!draftText.isNullOrEmpty()) {
+                            Row {
+                                Text(
+                                    text = stringResource(R.string.chatlist_draft_prefix),
+                                    fontSize = 14.sp,
+                                    color = cs.error,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = draftText,
+                                    fontSize = 14.sp,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (isOwnLast) {
+                                    MessageStatusIcon(isRead = isRead)
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                val tradePreview = stringResource(R.string.preview_id_trade)
+                                val messageText = remember(chat.lastMessage, tradePreview) {
+                                    if (org.visorlink.app.data.model.isIdTradePreview(chat.lastMessage)) tradePreview
+                                    else org.visorlink.app.utils.MarkdownTextParser.stripMarkdown(chat.lastMessageText())
+                                }
+                                Text(
+                                    text = previewOverride
+                                        ?: if (messageText.isNotEmpty()) messageText else stringResource(R.string.chatlist_no_messages),
+                                    fontSize = 14.sp,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        }
+                    }
+                    if (unreadCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        ChatUnreadBadge(count = unreadCount)
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 76.dp, end = 16.dp)
+                .height(0.5.dp)
+                .background(cs.outlineVariant.copy(alpha = 0.20f))
         )
     }
 }

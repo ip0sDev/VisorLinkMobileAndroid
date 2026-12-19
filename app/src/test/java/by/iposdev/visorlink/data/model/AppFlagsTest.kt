@@ -182,4 +182,18 @@ class AppFlagsTest {
         val f = flags(mapOf("force_update_min_version" to 999), overrides = mapOf("force_update_min_version" to false))
         assertTrue(f.forceUpdateRequired(versionCode = 180))
     }
+
+    @Test
+    fun `ui experiment 2612 flag follows server and override rules`() {
+        assertEquals("vl_ui_expirement_2612", AppFlags.UI_EXPERIMENT_2612)
+        assertFalse(flags().uiExperiment2612)
+        assertTrue(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to true)).uiExperiment2612)
+        // В релизе локальное переопределение может только выключить флаг
+        assertFalse(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to true), mapOf(AppFlags.UI_EXPERIMENT_2612 to false)).uiExperiment2612)
+        assertFalse(flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to true)).uiExperiment2612)
+        // В debug флаг доступен во Flipper и может быть включён локально без сервера
+        val debugFlags = flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to true), isDebug = true)
+        assertTrue(AppFlags.UI_EXPERIMENT_2612 in debugFlags.flippableKeys)
+        assertTrue(debugFlags.uiExperiment2612)
+    }
 }

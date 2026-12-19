@@ -334,6 +334,7 @@ fun SwipeableMessage(
 ) {
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val triggerThreshold = 80f
@@ -375,7 +376,7 @@ fun SwipeableMessage(
                 // Прозрачность накручивается снаружи: vlRaised рисует тень независимо от
                 // цвета фона, иначе рельеф висел бы на каждой строке в покое.
                 .alpha(replyIconAlpha)
-                .vlRaised(tokens.structure, dropShape)
+                .then(if (uiExperiment) Modifier else Modifier.vlRaised(tokens.structure, dropShape))
                 .background(
                     replyIconColor.copy(alpha = 0.16f),
                     dropShape
@@ -393,7 +394,7 @@ fun SwipeableMessage(
         Box(
             modifier = Modifier
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .liquidDragStretch(offsetX.value, maxOffset, maxStretch = 0.07f)
+                .liquidDragStretch(offsetX.value, maxOffset, enabled = !uiExperiment, maxStretch = 0.07f)
                 .liquidJelly(bubbleJelly)
                 .pointerInput(message.id) {
                     var totalDragX = 0f
@@ -451,14 +452,18 @@ fun SwipeableMessage(
 
                                     val bounceBackTarget = if (offsetX.value > 0) triggerThreshold * 0.45f else -triggerThreshold * 0.45f
                                     scope.launch {
-                                        offsetX.animateTo(bounceBackTarget, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
-                                        delay(90)
-                                        offsetX.animateTo(
-                                            0f,
-                                            spring(dampingRatio = 0.48f, stiffness = 280f)
-                                        )
+                                        if (uiExperiment) {
+                                            offsetX.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f))
+                                        } else {
+                                            offsetX.animateTo(bounceBackTarget, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
+                                            delay(90)
+                                            offsetX.animateTo(
+                                                0f,
+                                                spring(dampingRatio = 0.48f, stiffness = 280f)
+                                            )
+                                        }
                                     }
-                                    rawOffsetX = bounceBackTarget
+                                    rawOffsetX = if (uiExperiment) 0f else bounceBackTarget
                                 }
                             }
                         }
@@ -467,7 +472,8 @@ fun SwipeableMessage(
                             scope.launch {
                                 offsetX.animateTo(
                                     0f,
-                                    spring(dampingRatio = 0.48f, stiffness = 300f)
+                                    if (uiExperiment) spring(dampingRatio = 0.82f, stiffness = 420f)
+                                    else spring(dampingRatio = 0.48f, stiffness = 300f)
                                 )
                             }
                         }

@@ -75,6 +75,9 @@ data class AppFlags(
     /** Итоги года VisorLink Wrapped (баннер на главном экране и полноэкранная презентация). */
     val wrapped: Boolean get() = isEnabled(WRAPPED)
 
+    /** Экспериментальный редизайн мобильного UI (чистые списки, спокойные анимации, новое поле ввода и настройки). */
+    val uiExperiment2612: Boolean get() = isEnabled(UI_EXPERIMENT_2612)
+
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
         if (canonical(key) == AEGIS_DEBUG) AEGIS_DEBUG_ALIASES.any { serverClaims[it] == true }
@@ -124,6 +127,7 @@ data class AppFlags(
         const val STEP_ACTIVITIES = "enable_step_activities"
         const val WINTER_THEME = "winter_theme_enabled"
         const val WRAPPED = "wrapped_enabled"
+        const val UI_EXPERIMENT_2612 = "vl_ui_expirement_2612"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
@@ -140,6 +144,7 @@ data class AppFlags(
             STEP_ACTIVITIES,
             WINTER_THEME,
             WRAPPED,
+            UI_EXPERIMENT_2612,
             AEGIS_DEBUG,
         )
 

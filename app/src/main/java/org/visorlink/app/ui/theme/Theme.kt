@@ -201,6 +201,8 @@ fun UserProfile.proAccent(): Color? = ProAccent.of(this)
 
 val LocalViewerTheme = staticCompositionLocalOf<ViewerTheme?> { null }
 val LocalWinterThemeActive = compositionLocalOf { false }
+/** Включён ли редизайн мобильного UI под флагом `vl_ui_expirement_2612`. По умолчанию `false`. */
+val LocalUiExperiment2612 = compositionLocalOf { false }
 
 // ── User Profile Theme Wrapper ─────────────────────────────────────────────
 
