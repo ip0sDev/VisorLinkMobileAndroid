@@ -107,7 +107,7 @@ class ContentKeyManager(
     // ─── PIN-обёртка ──────────────────────────────────────────────────────────
 
     fun pinWrapExists(uid: String, domain: String): Boolean =
-        prefs.getString("ck_pin_$domain", null) != null
+        prefs.getString("ck_pin_${uid}_$domain", null) != null
 
     /** Проверка PIN = попытка разворота PIN-обёртки. null — неверный PIN (учёт в lockout на вызывающем). */
     fun ckByPin(uid: String, domain: String, pin: String): SecretKey? {

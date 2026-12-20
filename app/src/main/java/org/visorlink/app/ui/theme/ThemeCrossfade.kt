@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
@@ -48,6 +49,7 @@ fun <T> ThemeCrossfade(
     }
     var shownKey by remember { mutableStateOf(key(value)) }
     var snapshot by remember { mutableStateOf<ImageBitmap?>(null) }
+    var captureRequested by remember { mutableStateOf(false) }
     val fade = remember { Animatable(0f) }
     val layer = rememberGraphicsLayer()
     val targetKey = key(value)
@@ -62,10 +64,17 @@ fun <T> ThemeCrossfade(
             snapshot = null
             return@LaunchedEffect
         }
-        // Кадр ещё в старой теме: тема меняется только после снимка
-        val frame = if (reduceMotion) null else runCatching { layer.toImageBitmap() }.getOrNull()
+        // В покое не записываем весь экран в offscreen GraphicsLayer на каждом кадре:
+        // включаем запись ровно на один кадр перед сменой темы.
+        val frame = if (reduceMotion) null else {
+            captureRequested = true
+            withFrameNanos { }
+            withFrameNanos { }
+            captureRequested = false
+            runCatching { layer.toImageBitmap() }.getOrNull()
+        }
         // Снимок полностью закрывает экран раньше, чем применится новая тема: ни одного кадра
-        // «новая тема без покрытия» (раньше прозрачность выставлялась уже после смены)
+        // «новая тема без покрытия»
         fade.snapTo(1f)
         snapshot = frame
         shownKey = targetKey
@@ -84,10 +93,16 @@ fun <T> ThemeCrossfade(
         Box(
             Modifier
                 .fillMaxSize()
-                .drawWithContent {
-                    layer.record { this@drawWithContent.drawContent() }
-                    drawLayer(layer)
-                },
+                .then(
+                    if (captureRequested) {
+                        Modifier.drawWithContent {
+                            layer.record { this@drawWithContent.drawContent() }
+                            drawLayer(layer)
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
         ) { content(shown) }
         snapshot?.let { bmp ->
             Image(

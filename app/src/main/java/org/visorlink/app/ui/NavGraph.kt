@@ -92,13 +92,16 @@ fun VisorLinkNavGraph(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Тема чата — по верхнему экрану чата в стеке: меняется в момент навигации, до анимации
-    // перехода (а не когда экран чата появился или, при выходе, уже исчез)
+    // Тема чата — по верхнему экрану чата в стеке: слушаем через LaunchedEffect,
+    // чтобы изменение currentBackStack не перекомпозировало весь VisorLinkNavGraph на каждом переходе
     val chatThemeController: org.visorlink.app.ui.idcard.ChatThemeController = org.koin.compose.koinInject()
-    val backStack by navController.currentBackStack.collectAsStateWithLifecycle()
-    val topChat = backStack.lastOrNull { it.destination.route == Screen.Chat.route }
-    val topChatId = topChat?.arguments?.getString("chatId")
-    androidx.compose.runtime.SideEffect { chatThemeController.setActive(topChat?.id, topChatId) }
+    LaunchedEffect(navController, chatThemeController) {
+        navController.currentBackStack.collect { backStack ->
+            val topChat = backStack.lastOrNull { it.destination.route == Screen.Chat.route }
+            val topChatId = topChat?.arguments?.getString("chatId")
+            chatThemeController.setActive(topChat?.id, topChatId)
+        }
+    }
 
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val showOnboarding by themeViewModel.showOnboarding.collectAsStateWithLifecycle()
@@ -178,95 +181,57 @@ fun VisorLinkNavGraph(
     val vlTokens = VlTheme.tokens
     val glitchNav = vlTokens.glitchMotion
     val reduceMotion = vlTokens.reduceMotion
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
             startDestination = start,
         contentAlignment = Alignment.TopStart,
-        // Переходы учитывают reduceMotion, эксперимент (лёгкий переход без scaleOut — убирает лаги Haze),
-        // терминальный стиль Forge и кривые Biolume/M3E
+        // Лёгкие быстрые переходы без scaleOut/scaleIn во всех темах:
+        // исключают перемасштабирование Haze-слоёв и убирают лаги при навигации
         enterTransition = {
             when {
                 reduceMotion -> EnterTransition.None
-                uiExperiment -> slideInHorizontally(
+                glitchNav -> fadeIn(TerminalMotion.tween(220)) + slideInHorizontally(TerminalMotion.tween(220)) { it / 10 }
+                else -> slideInHorizontally(
                     initialOffsetX = { fullWidth -> fullWidth / 10 },
                     animationSpec = tween(durationMillis = 200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 ) + fadeIn(tween(durationMillis = 160))
-                glitchNav -> fadeIn(TerminalMotion.tween(280)) + slideInHorizontally(TerminalMotion.tween(280)) { it / 10 }
-                else -> slideInHorizontally(
-                    initialOffsetX = { fullWidth -> fullWidth },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                ) + fadeIn(tween(durationMillis = VlDurations.D2, easing = VlCurves.Standard))
             }
         },
         exitTransition = {
             when {
                 reduceMotion -> ExitTransition.None
-                uiExperiment -> fadeOut(tween(durationMillis = 140))
-                glitchNav -> fadeOut(TerminalMotion.tween(180))
-                else -> slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> -fullWidth / 4 },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                ) + scaleOut(
-                    targetScale = 0.95f,
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Standard)
-                ) + fadeOut(tween(durationMillis = VlDurations.D3, easing = VlCurves.Exit))
+                glitchNav -> fadeOut(TerminalMotion.tween(150))
+                else -> fadeOut(tween(durationMillis = 140))
             }
         },
         popEnterTransition = {
             when {
                 reduceMotion -> EnterTransition.None
-                uiExperiment -> fadeIn(tween(durationMillis = 160))
-                glitchNav -> fadeIn(TerminalMotion.tween(280)) + slideInHorizontally(TerminalMotion.tween(280)) { -it / 10 }
-                else -> slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -fullWidth / 4 },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                ) + scaleIn(
-                    initialScale = 0.95f,
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Standard)
-                ) + fadeIn(tween(durationMillis = VlDurations.D2, easing = VlCurves.Standard))
+                glitchNav -> fadeIn(TerminalMotion.tween(220)) + slideInHorizontally(TerminalMotion.tween(220)) { -it / 10 }
+                else -> fadeIn(tween(durationMillis = 160))
             }
         },
         popExitTransition = {
             when {
                 reduceMotion -> ExitTransition.None
-                uiExperiment -> slideOutHorizontally(
+                glitchNav -> fadeOut(TerminalMotion.tween(150)) + slideOutHorizontally(TerminalMotion.tween(150)) { it / 10 }
+                else -> slideOutHorizontally(
                     targetOffsetX = { fullWidth -> fullWidth / 8 },
                     animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 ) + fadeOut(tween(durationMillis = 140))
-                glitchNav -> fadeOut(TerminalMotion.tween(180)) + slideOutHorizontally(TerminalMotion.tween(180)) { it / 10 }
-                else -> slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> fullWidth },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                ) + fadeOut(tween(durationMillis = VlDurations.D2, easing = VlCurves.Exit))
             }
         },
         predictivePopEnterTransition = {
-            when {
-                reduceMotion -> EnterTransition.None
-                uiExperiment -> fadeIn(tween(durationMillis = 160))
-                else -> slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -fullWidth / 4 },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                ) + scaleIn(
-                    initialScale = 0.95f,
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Standard)
-                )
-            }
+            if (reduceMotion) EnterTransition.None
+            else fadeIn(tween(durationMillis = 160))
         },
         predictivePopExitTransition = {
-            when {
-                reduceMotion -> ExitTransition.None
-                uiExperiment -> slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> fullWidth / 6 },
-                    animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                ) + fadeOut(tween(durationMillis = 140))
-                else -> slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> fullWidth },
-                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-                )
-            }
+            if (reduceMotion) ExitTransition.None
+            else slideOutHorizontally(
+                targetOffsetX = { fullWidth -> fullWidth / 6 },
+                animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            ) + fadeOut(tween(durationMillis = 140))
         }
     ) {
 

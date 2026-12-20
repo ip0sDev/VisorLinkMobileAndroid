@@ -1753,4 +1753,17 @@
     <string name="settings_data_services_section">Данные и сервисы</string>
     <string name="settings_style_row_title">Стиль интерфейса</string>
     <string name="chatlist_search_placeholder">Поиск чатов и людей…</string>
+    <string name="settings_wrapped_title">VisorLink Wrapped %1$d</string>
+    <string name="settings_wrapped_sub">Пересмотреть итоги года</string>
+    <string name="settings_compact_chats_title">Компактный список чатов</string>
+    <string name="settings_compact_chats_sub">Меньше аватары и плотнее строки в списке чатов</string>
+    <string name="comments_title">Комментарии</string>
+    <string name="comments_off">Комментарии отключены</string>
+    <string name="comments_leave">Оставить комментарий</string>
+    <string name="comments_count_one">1 комментарий</string>
+    <string name="comments_count_many">Комментариев: %1$d</string>
+    <string name="comments_empty_title">Комментариев пока нет</string>
+    <string name="comments_empty_sub">Станьте первым, кто оставит комментарий</string>
+    <string name="comments_delete_title">Удалить комментарий?</string>
+    <string name="comments_delete_desc">Это действие нельзя отменить.</string>
 </resources>

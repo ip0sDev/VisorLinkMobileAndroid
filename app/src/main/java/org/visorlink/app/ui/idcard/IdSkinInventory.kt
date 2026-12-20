@@ -355,13 +355,21 @@ private fun RollButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier
     val tokens = VlTheme.tokens
     val shape: Shape = tokens.shapes.pill
     val live = enabled && !tokens.reduceMotion
-    val transition = rememberInfiniteTransition(label = "rollBtn")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "rim")
-    val sweep by transition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(keyframes { durationMillis = 2800; 0f at 0; 1f at 1120; 1f at 2800 }, initialStartOffset = StartOffset(600)),
-        label = "sweep",
-    )
+    // Не создаём бесконечную анимацию, пока кнопка неактивна или reduceMotion == true
+    val angle: Float
+    val sweep: Float
+    if (live) {
+        val transition = rememberInfiniteTransition(label = "rollBtn")
+        angle = transition.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "rim").value
+        sweep = transition.animateFloat(
+            0f, 1f,
+            infiniteRepeatable(keyframes { durationMillis = 2800; 0f at 0; 1f at 1120; 1f at 2800 }, initialStartOffset = StartOffset(600)),
+            label = "sweep",
+        ).value
+    } else {
+        angle = 0f
+        sweep = 0f
+    }
     val fg = if (enabled) cs.onPrimary else cs.onSurfaceVariant
     Row(
         modifier

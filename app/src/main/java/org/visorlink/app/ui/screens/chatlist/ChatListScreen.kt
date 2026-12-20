@@ -91,6 +91,7 @@ fun ChatListScreen(
     val totalFolderUnread by viewModel.totalUnread.collectAsStateWithLifecycle()
 
     val hapticEnabled by themeViewModel.hapticEnabled.collectAsStateWithLifecycle()
+    val compactChatList by themeViewModel.compactChatList.collectAsStateWithLifecycle()
 
     val haptic = rememberHaptic()
     val context = LocalContext.current
@@ -668,6 +669,7 @@ fun ChatListScreen(
                                         unreadCount = 0,
                                         isSavedMessages = true,
                                         isTyping = false,
+                                        compact = uiExperiment && compactChatList,
                                         onClick = { onOpenChat(savedChat.id, viewModel.currentUid) }
                                     )
                                 }
@@ -738,6 +740,7 @@ fun ChatListScreen(
                                         draftText = drafts[chat.id],
                                         unreadCount = maxOf(chat.unreadCountFor(viewModel.currentUid), NotificationHelper.getUnreadCount(context, chat.id)),
                                         isTyping = typingMap[chat.id] == true,
+                                        compact = uiExperiment && compactChatList,
                                         onClick = {
                                             if (chat.isForumActive) onOpenTopicList(chat.id)
                                             else onOpenChat(chat.id, otherUid)

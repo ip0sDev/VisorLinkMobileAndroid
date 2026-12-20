@@ -257,7 +257,11 @@ fun SavedMessagesSettingsScreen(
             title = { Text("Отключить PIN-код?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Шифрование будет отключено. Все зашифрованные сообщения из Избранного будут безвозвратно удалены, чтобы не оставалось поврежденных данных.",
+                    if (uiState.settings?.cryptoV2 == true) {
+                        "Блокировка по PIN-коду будет снята, но все ваши сообщения в Избранном сохранятся."
+                    } else {
+                        "Шифрование будет отключено. Все зашифрованные сообщения из Избранного будут безвозвратно удалены, чтобы не оставалось поврежденных данных."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -272,7 +276,11 @@ fun SavedMessagesSettingsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(16.dp))
                 ) {
-                    Text("Удалить и отключить", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (uiState.settings?.cryptoV2 == true) "Отключить PIN" else "Удалить и отключить",
+                        color = MaterialTheme.colorScheme.onError,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {

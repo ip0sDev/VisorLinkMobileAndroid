@@ -904,6 +904,10 @@ internal fun VideoBubble(
             hapticEnabled = hapticEnabled,
             onReact = onReact, onShowPicker = { /* no-op */ }
         )
+
+        if (chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+            CommentsButton(post = message, channelAllowsComments = chat.settings.allowComments, onClick = onOpenComments)
+        }
     }
 }
 
@@ -951,6 +955,10 @@ internal fun ImageBubble(
             hapticEnabled = hapticEnabled,
             onReact = onReact, onShowPicker = { /* no-op */ }
         )
+
+        if (chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+            CommentsButton(post = message, channelAllowsComments = chat.settings.allowComments, onClick = onOpenComments)
+        }
     }
 }
 
@@ -993,6 +1001,10 @@ internal fun AlbumBubble(
             hapticEnabled = hapticEnabled,
             onReact = onReact, onShowPicker = { /* no-op */ }
         )
+
+        if (chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+            CommentsButton(post = message, channelAllowsComments = chat.settings.allowComments, onClick = onOpenComments)
+        }
     }
 }
 

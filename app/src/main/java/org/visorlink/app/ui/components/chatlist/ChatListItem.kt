@@ -102,6 +102,7 @@ fun ChatListItem(
     /** Строка «Приглашения»: своя иконка и заголовок, вместо последнего сообщения — [previewOverride]. */
     isInvites: Boolean = false,
     previewOverride: String? = null,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
@@ -116,6 +117,7 @@ fun ChatListItem(
             isTyping = isTyping,
             isInvites = isInvites,
             previewOverride = previewOverride,
+            compact = compact,
             onClick = onClick
         )
         return
@@ -545,6 +547,7 @@ private fun CleanChatListItem(
     isTyping: Boolean,
     isInvites: Boolean,
     previewOverride: String?,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -593,8 +596,8 @@ private fun CleanChatListItem(
             )
         )
     )
-    val avatarSize = 52.dp
-    val avatarClipShape = if (isM3E) CircleShape else RoundedCornerShape(16.dp)
+    val avatarSize = if (compact) 42.dp else 52.dp
+    val avatarClipShape = if (isM3E) CircleShape else RoundedCornerShape(if (compact) 13.dp else 16.dp)
 
     val isOwnLast = !isSavedMessages && !isInvites && (chat.lastMessageSenderId == currentUid ||
             chat.lastMessageInfo()?.senderId == currentUid)
@@ -603,7 +606,14 @@ private fun CleanChatListItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = if (isM3E) 3.dp else 4.dp)
+            .padding(
+                horizontal = 12.dp,
+                vertical = when {
+                    compact -> 2.dp
+                    isM3E -> 3.dp
+                    else -> 4.dp
+                }
+            )
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -668,7 +678,10 @@ private fun CleanChatListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isM3E) 14.dp else 11.dp, vertical = if (isM3E) 11.dp else 10.dp),
+                .padding(
+                    horizontal = if (compact) 10.dp else if (isM3E) 14.dp else 11.dp,
+                    vertical = if (compact) 7.dp else if (isM3E) 11.dp else 10.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (hasUnread && !isM3E) {

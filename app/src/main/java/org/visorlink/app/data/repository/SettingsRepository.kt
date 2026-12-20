@@ -26,6 +26,7 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     private val KEY_DEBUG_SHOW_IDS = "debug_show_ids"
     private val KEY_WINTER_THEME_USER = "winter_theme_user_enabled"
     private val KEY_WINTER_POPUP_SEEN = "winter_theme_popup_seen_v3_2027"
+    private val KEY_COMPACT_CHAT_LIST = "compact_chat_list"
     private val CURRENT_ONBOARDING_VERSION = 1
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -73,6 +74,9 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     private val _winterPopupSeen = MutableStateFlow(prefs.getBoolean(KEY_WINTER_POPUP_SEEN, false))
     val winterPopupSeen: StateFlow<Boolean> = _winterPopupSeen.asStateFlow()
 
+    private val _compactChatList = MutableStateFlow(prefs.getBoolean(KEY_COMPACT_CHAT_LIST, false))
+    val compactChatList: StateFlow<Boolean> = _compactChatList.asStateFlow()
+
     init {
         prefs.registerOnSharedPreferenceChangeListener(this)
         LocaleHelper.applyLanguage(_language.value)
@@ -96,6 +100,7 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
             KEY_DEBUG_SHOW_IDS -> _showDebugIds.value = sharedPreferences.getBoolean(KEY_DEBUG_SHOW_IDS, false)
             KEY_WINTER_THEME_USER -> _winterThemeEnabled.value = sharedPreferences.getBoolean(KEY_WINTER_THEME_USER, true)
             KEY_WINTER_POPUP_SEEN -> _winterPopupSeen.value = sharedPreferences.getBoolean(KEY_WINTER_POPUP_SEEN, false)
+            KEY_COMPACT_CHAT_LIST -> _compactChatList.value = sharedPreferences.getBoolean(KEY_COMPACT_CHAT_LIST, false)
             KEY_LANGUAGE -> {
                 val langStr = sharedPreferences.getString(KEY_LANGUAGE, null)
                 if (langStr != null) _language.value = AppLanguage.fromCode(langStr)
@@ -122,6 +127,10 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
     fun markWinterPopupSeen() {
         prefs.edit().putBoolean(KEY_WINTER_POPUP_SEEN, true).apply()
         _winterPopupSeen.value = true
+    }
+    fun setCompactChatList(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_COMPACT_CHAT_LIST, enabled).apply()
+        _compactChatList.value = enabled
     }
     fun completeOnboarding() = prefs.edit().putInt(KEY_ONBOARDING_VER, CURRENT_ONBOARDING_VERSION).apply()
     fun setLanguage(language: AppLanguage) {

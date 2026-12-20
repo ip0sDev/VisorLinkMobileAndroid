@@ -998,10 +998,16 @@ fun VlSettingsItem(
     // Editorial Glass (2612) или Material 3 Expressive (2613)
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
         val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-        val cleanIconShape = if (isM3E) CircleShape else RoundedCornerShape(13.dp)
+        val canInteract = onClick != null || onLongClick != null
+        val m3eIconCorner by androidx.compose.animation.core.animateDpAsState(
+            targetValue = if (isPressed && canInteract) 10.dp else 19.dp,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+            label = "m3e_settings_icon_morph",
+        )
+        val cleanIconShape = if (isM3E) RoundedCornerShape(m3eIconCorner) else RoundedCornerShape(13.dp)
         val itemScale by animateFloatAsState(
-            targetValue = if (isPressed && (onClick != null || onLongClick != null)) 0.985f else 1f,
-            animationSpec = spring(dampingRatio = if (isM3E) 0.74f else 0.85f, stiffness = 520f),
+            targetValue = if (isPressed && canInteract) (if (isM3E) 0.975f else 0.985f) else 1f,
+            animationSpec = spring(dampingRatio = if (isM3E) 0.70f else 0.85f, stiffness = 500f),
             label = "clean_settings_item_scale"
         )
         Column(

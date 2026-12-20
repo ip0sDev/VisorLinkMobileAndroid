@@ -53,6 +53,7 @@ class SavedMessagesRepository(
             .set(
                 mapOf(
                     "pinEnabled" to true,
+                    "cryptoV2" to true,
                     "pinHash" to FieldValue.delete(),
                     "lockTimeout" to 5,
                     "updatedAt" to FieldValue.serverTimestamp()

@@ -122,6 +122,7 @@ class ForwardRepository(
                 put("encrypted",     true)
                 put("encryptedText", ct)
                 put("iv",            iv)
+                put("keyVersion",    2L)
                 // "text" не сохраняем — сервер не должен видеть plaintext
             } else {
                 originalMsg.text?.let          { put("text",          it) }
@@ -132,7 +133,17 @@ class ForwardRepository(
 
             originalMsg.imageUrl?.let   { put("url",       it) }
             originalMsg.voiceUrl?.let   { put("url",       it) }
-            originalMsg.caption?.let    { put("caption",   it) }
+            originalMsg.caption?.let { cap ->
+                if (key != null) {
+                    val (ctCap, ivCap) = encryptText(cap, key)
+                    put("encrypted",        true)
+                    put("encryptedCaption", ctCap)
+                    put("captionIv",        ivCap)
+                    put("keyVersion",       2L)
+                } else {
+                    put("caption", cap)
+                }
+            }
             originalMsg.stickerId?.let  { put("stickerId", it) }
             originalMsg.stickerUrl?.let        { put("url",               it) }
             originalMsg.packId?.let            { put("packId",            it) }

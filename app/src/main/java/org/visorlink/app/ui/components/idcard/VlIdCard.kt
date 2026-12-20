@@ -424,23 +424,45 @@ private fun IdCardScene(
             .size(width, height)
             .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
     ) {
-        // Тень на «столе»: сдвигается и сжимается при повороте
-        val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
+        // Тень на «столе»: чтение tilt.ry перенесено в graphicsLayer, чтобы не вызывать 60fps-рекомпозицию
+        val shadowPaint = remember(em, density, active) {
+            if (!active) null
+            else android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(140, 0, 0, 0)
+                maskFilter = android.graphics.BlurMaskFilter(
+                    max(1f, with(density) { (em * 1.1f).toPx() }),
+                    android.graphics.BlurMaskFilter.Blur.NORMAL
+                )
+            }
+        }
         Box(
             Modifier
                 .offset(x = width * 0.06f, y = height * 0.16f)
                 .size(width * 0.88f, height * 0.89f)
                 .graphicsLayer {
+                    val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
                     translationX = -tilt.faceY * 0.3f * density.density
                     translationY = tilt.rx * -0.5f * density.density
                     scaleX = 0.3f + 0.7f * cosY
                     alpha = 0.75f
                 }
                 .drawBehind {
-                    drawIntoBlur(this, (em * 1.1f).toPx(), (em * 1.4f).toPx())
+                    val radiusPx = (em * 1.4f).toPx()
+                    if (shadowPaint != null) {
+                        drawIntoCanvasCompat { canvas ->
+                            canvas.drawRoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx, shadowPaint)
+                        }
+                    } else {
+                        // На статичных миниатюрах не используем тяжёлый BlurMaskFilter
+                        drawRoundRect(
+                            color = Color.Black.copy(alpha = 0.22f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx),
+                        )
+                    }
                 },
         )
         val thunk = p.thunk
+        val showBack by remember(tilt) { androidx.compose.runtime.derivedStateOf { tilt.showBack } }
         androidx.compose.runtime.CompositionLocalProvider(LocalCardTilt provides tilt) {
         Box(
             Modifier
@@ -459,7 +481,7 @@ private fun IdCardScene(
                 pat != null && isVlArt(pat) -> IdCardMaterials.corner(em * 1.15f)
                 else -> IdCardMaterials.corner(em * 0.95f)
             }
-            if (!tilt.showBack) {
+            if (!showBack) {
                 Face(card, palette, details, faceShape, em, tilt, p) {
                     FrontContent(card, person, name, palette, details, em, accent, emojis, p, strokes, tilt)
                 }
@@ -563,14 +585,19 @@ private fun GyroTilt(tilt: CardTiltState) {
                 if (tilt.dragging) return
                 val dx = clamp(angY / 22f, -1f, 1f)
                 val dy = clamp(angX / 22f, -1f, 1f)
-                tilt.tx = -dy * MAX_TILT_X
-                tilt.ty = faceAngle(tilt.ry, tilt.face) + dx * MAX_TILT_Y * (if (tilt.face == 1) -1 else 1)
-                tilt.kick()
+                val nextTx = -dy * MAX_TILT_X
+                val nextTy = faceAngle(tilt.ry, tilt.face) + dx * MAX_TILT_Y * (if (tilt.face == 1) -1 else 1)
+                // Deadzone: когда телефон лежит спокойно, не будим 60fps-цикл и не нагружаем GPU
+                if (abs(nextTx - tilt.tx) > 0.25f || abs(nextTy - tilt.ty) > 0.25f) {
+                    tilt.tx = nextTx
+                    tilt.ty = nextTy
+                    tilt.kick()
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { sm?.unregisterListener(listener) }
     }
 }
@@ -736,10 +763,25 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
     val revealArt = remember(traits.foil, traits.seed) { if (reveal) RevealArt(traits.foil == IdFoil.GALAXY, traits.seed) else null }
     val scratches = remember(traits.seed, traits.wear) { IdCardGenerator.scratches(traits.seed, traits.wear * 5) }
     val light = palette.tone == CardTone.LIGHT
+    val needsOffscreen = tilt.interactive && (reveal || pattern == IdPattern.NEKO || pattern == IdPattern.ROOT || (pattern != null && isVlArt(pattern)))
+    val metallicBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.06f),
+                Color.Black.copy(alpha = 0.04f),
+                Color.Transparent,
+            ),
+            startX = 0f,
+            endX = 3f,
+            tileMode = androidx.compose.ui.graphics.TileMode.Repeated,
+        )
+    }
     Canvas(
-        // Offscreen: внутри есть blend-режимы и слои (reveal-фольга) — без изоляции
-        // слоя они артефачат на некоторых устройствах
-        Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        // Offscreen-слой выделяем только для интерактивных карт со сложным фольгированием
+        Modifier.matchParentSize().then(
+            if (needsOffscreen) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            else Modifier
+        )
     ) {
         val w = size.width
         val h = size.height
@@ -757,12 +799,8 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
             )
         }
         if (traits.finish == IdFinish.METALLIC) {
-            var x = 0f
-            while (x < w) {
-                drawLine(Color.White.copy(alpha = 0.06f), Offset(x, 0f), Offset(x, h), 1f)
-                drawLine(Color.Black.copy(alpha = 0.04f), Offset(x + 1f, 0f), Offset(x + 1f, h), 1f)
-                x += 3f
-            }
+            // Один drawRect с повторяющимся 3px-градиентом вместо 600+ drawLine каждый кадр
+            drawRect(metallicBrush)
         }
         revealArt?.let { art ->
             // Проступает под углом (§11.3 reveal); у неинтерактивной карты — постоянные 0.2

@@ -100,6 +100,9 @@ internal fun ExperimentSettingsContent(
     onOpenProfile: () -> Unit,
     onOpenPro: () -> Unit,
     onOpenSignal: () -> Unit,
+    wrappedAvailable: Boolean = false,
+    wrappedYear: Int = org.visorlink.app.data.model.WRAPPED_YEAR,
+    onOpenWrapped: () -> Unit = {},
     onOpenCustomization: () -> Unit,
     onOpenIdCard: () -> Unit,
     onOpenFolders: () -> Unit,
@@ -135,6 +138,7 @@ internal fun ExperimentSettingsContent(
 
     val discoverEnabled by themeViewModel.discoverEnabled.collectAsStateWithLifecycle()
     val musicEnabled by themeViewModel.musicEnabled.collectAsStateWithLifecycle()
+    val compactChatList by themeViewModel.compactChatList.collectAsStateWithLifecycle()
     val idModeState = org.visorlink.app.ui.idcard.LocalIdModeState.current
 
     var showThemeSheet by remember { mutableStateOf(false) }
@@ -167,11 +171,16 @@ internal fun ExperimentSettingsContent(
                 val appearance = ProfileAppearance.resolve(owner = p, viewer = p)
                 val pcs = MaterialTheme.colorScheme
                 val isDarkHero = pcs.surface.luminance() < 0.5f
-                val heroShape = RoundedCornerShape(if (isM3E) 32.dp else 26.dp)
                 val heroInteraction = remember { MutableInteractionSource() }
                 val heroPressed by heroInteraction.collectIsPressedAsState()
+                val m3eHeroCorner by animateDpAsState(
+                    targetValue = if (heroPressed) 18.dp else 32.dp,
+                    animationSpec = spring(dampingRatio = 0.70f, stiffness = 460f),
+                    label = "profile_hero_m3e_corner"
+                )
+                val heroShape = RoundedCornerShape(if (isM3E) m3eHeroCorner else 26.dp)
                 val heroScale by animateFloatAsState(
-                    targetValue = if (heroPressed) 0.985f else 1f,
+                    targetValue = if (heroPressed) (if (isM3E) 0.975f else 0.985f) else 1f,
                     animationSpec = spring(dampingRatio = if (isM3E) 0.72f else 0.85f, stiffness = 520f),
                     label = "profile_hero_scale"
                 )
@@ -539,7 +548,7 @@ internal fun ExperimentSettingsContent(
 
         // ── 2. Чаты и интерфейс ───────────────────────────────────────────────
         val hasDiaryReminder = profile?.diaryEnabled == true
-        val chatsTotal = if (hasDiaryReminder) 8 else 7
+        val chatsTotal = if (hasDiaryReminder) 9 else 8
         VlSettingsSection(title = stringResource(R.string.settings_chats_interface_section)) {
             VlSettingsItem(
                 icon = Icons.Rounded.Folder,
@@ -551,10 +560,27 @@ internal fun ExperimentSettingsContent(
                 onClick = onOpenFolders
             )
             VlSettingsItem(
+                icon = Icons.Rounded.ViewAgenda,
+                iconColor = VlCategoryTint.Indigo,
+                title = stringResource(R.string.settings_compact_chats_title),
+                subtitle = stringResource(R.string.settings_compact_chats_sub),
+                index = 1,
+                total = chatsTotal,
+                trailing = {
+                    VlSwitch(
+                        checked = compactChatList,
+                        onCheckedChange = {
+                            haptic.perform(HapticType.SELECTION, hapticEnabled)
+                            themeViewModel.setCompactChatList(it)
+                        }
+                    )
+                }
+            )
+            VlSettingsItem(
                 icon = Icons.Rounded.NotificationsActive,
                 iconColor = VlCategoryTint.Amber,
                 title = stringResource(R.string.settings_push_title),
-                index = 1,
+                index = 2,
                 total = chatsTotal,
                 trailing = { VlSwitch(checked = notifEnabled, onCheckedChange = { themeViewModel.setNotifications(it) }) }
             )
@@ -562,7 +588,7 @@ internal fun ExperimentSettingsContent(
                 icon = Icons.Rounded.Vibration,
                 iconColor = VlCategoryTint.Pink,
                 title = stringResource(R.string.settings_haptic_title),
-                index = 2,
+                index = 3,
                 total = chatsTotal,
                 trailing = { VlSwitch(checked = hapticEnabled, onCheckedChange = { themeViewModel.setHaptic(it) }) }
             )
@@ -570,7 +596,7 @@ internal fun ExperimentSettingsContent(
                 icon = Icons.Rounded.Language,
                 iconColor = VlCategoryTint.Teal,
                 title = stringResource(R.string.settings_section_language),
-                index = 3,
+                index = 4,
                 total = chatsTotal,
                 trailing = { ValueChevron(langLabel) },
                 onClick = { showLanguageSheet = true }
@@ -580,7 +606,7 @@ internal fun ExperimentSettingsContent(
                 iconColor = VlCategoryTint.Emerald,
                 title = "Discover (Лента)",
                 subtitle = "Вкладка глобальной ленты в навбаре",
-                index = 4,
+                index = 5,
                 total = chatsTotal,
                 trailing = { VlSwitch(checked = discoverEnabled, onCheckedChange = { themeViewModel.setDiscoverEnabled(it) }) }
             )
@@ -589,7 +615,7 @@ internal fun ExperimentSettingsContent(
                 iconColor = VlCategoryTint.Pink,
                 title = stringResource(R.string.music_settings_title),
                 subtitle = stringResource(R.string.music_settings_desc),
-                index = 5,
+                index = 6,
                 total = chatsTotal,
                 trailing = { VlSwitch(checked = musicEnabled, onCheckedChange = { themeViewModel.setMusicEnabled(it) }) }
             )
@@ -598,7 +624,7 @@ internal fun ExperimentSettingsContent(
                 iconColor = cs.primary,
                 title = stringResource(R.string.diary_enable_title),
                 subtitle = stringResource(R.string.diary_enable_sub),
-                index = 6,
+                index = 7,
                 total = chatsTotal,
                 trailing = {
                     VlSwitch(
@@ -617,7 +643,7 @@ internal fun ExperimentSettingsContent(
                     iconColor = VlCategoryTint.Amber,
                     title = stringResource(R.string.diary_reminders_title),
                     subtitle = stringResource(R.string.diary_reminders_sub, profile?.diaryReminderTime ?: "21:00"),
-                    index = 7,
+                    index = 8,
                     total = chatsTotal,
                     onClick = {
                         val parts = (profile?.diaryReminderTime ?: "21:00").split(":")
@@ -740,13 +766,26 @@ internal fun ExperimentSettingsContent(
         }
 
         // ── 4. Данные и сервисы ───────────────────────────────────────────────
-        val dataTotal = if (UpdateManager.isSupported) 6 else 3
+        val baseDataTotal = if (UpdateManager.isSupported) 6 else 3
+        val dataTotal = if (wrappedAvailable) baseDataTotal + 1 else baseDataTotal
+        val dataOffset = if (wrappedAvailable) 1 else 0
         VlSettingsSection(title = stringResource(R.string.settings_data_services_section)) {
+            if (wrappedAvailable) {
+                VlSettingsItem(
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconColor = VlCategoryTint.Amber,
+                    title = stringResource(R.string.settings_wrapped_title, wrappedYear),
+                    subtitle = stringResource(R.string.settings_wrapped_sub),
+                    index = 0,
+                    total = dataTotal,
+                    onClick = onOpenWrapped
+                )
+            }
             VlSettingsItem(
                 icon = Icons.Rounded.CleaningServices,
                 iconColor = VlCategoryTint.Blue,
                 title = stringResource(R.string.settings_cache_title),
-                index = 0,
+                index = 0 + dataOffset,
                 total = dataTotal,
                 onClick = onOpenCacheSettings
             )
@@ -754,7 +793,7 @@ internal fun ExperimentSettingsContent(
                 icon = Icons.Rounded.CloudQueue,
                 iconColor = VlCategoryTint.Blue,
                 title = stringResource(R.string.storage_title),
-                index = 1,
+                index = 1 + dataOffset,
                 total = dataTotal,
                 onClick = onOpenStorageManager
             )
@@ -763,7 +802,7 @@ internal fun ExperimentSettingsContent(
                 iconColor = VlCategoryTint.Violet,
                 title = stringResource(R.string.bots_title),
                 subtitle = stringResource(R.string.bots_subtitle),
-                index = 2,
+                index = 2 + dataOffset,
                 total = dataTotal,
                 onClick = onOpenBots
             )
@@ -773,7 +812,7 @@ internal fun ExperimentSettingsContent(
                     iconColor = VlCategoryTint.Indigo,
                     title = "Ipos Store",
                     subtitle = if (UpdateManager.isStoreInstalled()) "Клиент установлен (фоновые обновления)" else "Не установлен (нажмите для скачивания)",
-                    index = 3,
+                    index = 3 + dataOffset,
                     total = dataTotal,
                     onClick = {
                         if (!UpdateManager.isStoreInstalled()) {
@@ -792,7 +831,7 @@ internal fun ExperimentSettingsContent(
                     iconColor = VlCategoryTint.Indigo,
                     title = stringResource(R.string.settings_update_channel),
                     subtitle = channelSubtitle,
-                    index = 4,
+                    index = 4 + dataOffset,
                     total = dataTotal,
                     onClick = onRequestChannelDialog
                 )
@@ -801,7 +840,7 @@ internal fun ExperimentSettingsContent(
                     iconColor = VlCategoryTint.Emerald,
                     title = stringResource(R.string.settings_check_updates),
                     subtitle = stringResource(R.string.settings_check_updates_sub),
-                    index = 5,
+                    index = 5 + dataOffset,
                     total = dataTotal,
                     onClick = {
                         haptic.perform(HapticType.SUCCESS, hapticEnabled)

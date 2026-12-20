@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -158,23 +160,48 @@ fun VlDialogButton(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val tokens = VlTheme.tokens
-    val color = if (isDestructive) cs.error else if (isPrimary) cs.primary else cs.onSurfaceVariant
-    // Плавное затухание при нажатии/деактивации
+    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val color = when {
+        isM3EExp && isDestructive -> cs.onErrorContainer
+        isM3EExp && isPrimary -> cs.onPrimaryContainer
+        isDestructive -> cs.error
+        isPrimary -> cs.primary
+        else -> cs.onSurfaceVariant
+    }
+    // Плавное затухание и M3E shape-morph при нажатии
     val opacity by animateFloatAsState(
         targetValue = when {
             !active -> 0.4f
-            isPressed -> 0.55f
+            isPressed && !isM3EExp -> 0.55f
             else -> 1f
         },
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
         label = "vldialogbtn_opacity",
     )
-    val shape = tokens.shapes.rounded(12.dp)
+    val m3eCorner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isPressed && active) 10.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = 480f),
+        label = "vldialogbtn_m3e_corner",
+    )
+    val m3eScale by animateFloatAsState(
+        targetValue = if (isPressed && active) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+        label = "vldialogbtn_m3e_scale",
+    )
+    val shape = if (isM3EExp) RoundedCornerShape(m3eCorner) else tokens.shapes.rounded(12.dp)
+    val m3eBg = when {
+        !isM3EExp -> Color.Transparent
+        isDestructive -> cs.errorContainer
+        isPrimary -> cs.primaryContainer
+        else -> cs.surfaceContainerHigh
+    }
 
     Box(
         modifier = modifier
             .alpha(opacity)
+            .then(if (isM3EExp) Modifier.graphicsLayer { scaleX = m3eScale; scaleY = m3eScale } else Modifier)
             .clip(shape)
+            .then(if (isM3EExp) Modifier.background(m3eBg, shape) else Modifier)
             .vlSignalBorder(tokens.signal, cs.primary, shape, active = isFocused)
             .then(
                 if (active) Modifier.clickable(
@@ -183,7 +210,7 @@ fun VlDialogButton(
                     onClick = onClick!!,
                 ) else Modifier
             )
-            .padding(12.dp),
+            .padding(horizontal = if (isM3EExp) 16.dp else 12.dp, vertical = if (isM3EExp) 10.dp else 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(

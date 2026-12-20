@@ -205,6 +205,22 @@ fun SettingsScreen(
 
     val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
 
+    // VisorLink Wrapped: загружаем данные, чтобы пользователь мог снова открыть итоги года
+    // из настроек, даже если закрыл баннер крестиком на главном экране
+    val wrappedRepo: org.visorlink.app.data.repository.WrappedRepository = koinInject()
+    var wrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
+    var showWrappedOverlay by remember { mutableStateOf(false) }
+    LaunchedEffect(flags.wrapped, profile?.uid) {
+        val uid = profile?.uid
+        wrappedData = if (flags.wrapped && !uid.isNullOrBlank()) {
+            wrappedRepo.fetchWrapped(uid)
+        } else {
+            null
+        }
+    }
+    val wrappedYear = wrappedData?.year ?: org.visorlink.app.data.model.WRAPPED_YEAR
+    val wrappedAvailable = flags.wrapped && wrappedData != null
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Источник backdrop-блюра шапки: свечение за баром
         VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
@@ -261,6 +277,9 @@ fun SettingsScreen(
                     onOpenProfile = onOpenProfile,
                     onOpenPro = onOpenPro,
                     onOpenSignal = onOpenSignal,
+                    wrappedAvailable = wrappedAvailable,
+                    wrappedYear = wrappedYear,
+                    onOpenWrapped = { showWrappedOverlay = true },
                     onOpenCustomization = onOpenCustomization,
                     onOpenIdCard = onOpenIdCard,
                     onOpenFolders = onOpenFolders,
@@ -521,6 +540,21 @@ fun SettingsScreen(
                                     }
                                 )
                             }
+                        )
+                    }
+                }
+
+                if (wrappedAvailable) {
+                    VlSettingsSection(
+                        title = stringResource(R.string.settings_wrapped_title, wrappedYear),
+                        modifier = Modifier.liquidPillCardSlideOut(index = 2),
+                    ) {
+                        VlSettingsItem(
+                            icon = Icons.Rounded.AutoAwesome,
+                            iconColor = VlCategoryTint.Amber,
+                            title = stringResource(R.string.settings_wrapped_title, wrappedYear),
+                            subtitle = stringResource(R.string.settings_wrapped_sub),
+                            onClick = { showWrappedOverlay = true }
                         )
                     }
                 }
@@ -1157,6 +1191,14 @@ fun SettingsScreen(
             legalRepository = legalRepo,
             isReadOnly = true,
             onDismissReadOnly = { showLegalDialog = false }
+        )
+    }
+
+    if (showWrappedOverlay && wrappedData != null && profile != null) {
+        org.visorlink.app.ui.wrapped.WrappedOverlay(
+            data = wrappedData!!,
+            uid = profile!!.uid,
+            onDismiss = { showWrappedOverlay = false },
         )
     }
 

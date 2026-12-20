@@ -24,11 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.visorlink.app.R
 import org.visorlink.app.data.model.*
 import org.visorlink.app.ui.components.VlAmbientGlow
+import org.visorlink.app.ui.components.vlHazeSource
 import org.visorlink.app.ui.components.chat.*
 import org.visorlink.app.ui.screens.chat.*
 import org.visorlink.app.ui.theme.*
@@ -78,7 +81,10 @@ fun CommentsScreen(
 
     var inputText by remember { mutableStateOf("") }
     var showDeleteConfirm by remember { mutableStateOf<String?>(null) }
+    var selectedCommentForMenu by remember { mutableStateOf<Comment?>(null) }
     var editorUri by remember { mutableStateOf<Uri?>(null) }
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val audioPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -108,10 +114,19 @@ fun CommentsScreen(
                 },
                 title = {
                     Column {
-                        Text("Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = stringResource(R.string.comments_title),
+                            style = if (isM3E) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+                            fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold
+                        )
                         val count = uiState.commentCount
                         if (count > 0) {
-                            Text("$count comment${if (count == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                            Text(
+                                text = if (count == 1) stringResource(R.string.comments_count_one) else stringResource(R.string.comments_count_many, count),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.5.sp
+                            )
                         }
                     }
                 },
@@ -147,26 +162,54 @@ fun CommentsScreen(
                 chatType = ChatType.CHANNEL
             )
 
-            ChatBottomBar(
-                uiState = adaptedChatUiState,
-                inputText = inputText,
-                canSendMessage = commentsAllowed,
-                canSendMedia = commentsAllowed,
-                canSendStickers = false,
-                hapticEnabled = hapticEnabled,
-                showStickerSheet = false,
-                audioPermission = audioPermission,
-                focusRequester = focusRequester,
-                onInputChange = { inputText = it },
-                onAttach = { imagePicker.launch("image/*") },
-                onStickerClick = { },
-                onSend = { val t = inputText; inputText = ""; viewModel.sendText(t) },
-                onStartRecord = { viewModel.startRecording() },
-                onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
-                onCancelRecord = { viewModel.cancelRecording() },
-                onSendRecord = { viewModel.stopRecordingAndSend() },
-                onClearReply = { viewModel.clearReply() }
-            )
+            if (uiExperiment) {
+                CleanChatBottomBar(
+                    uiState = adaptedChatUiState,
+                    inputText = inputText,
+                    canSendMessage = commentsAllowed,
+                    canSendMedia = commentsAllowed,
+                    canSendStickers = false,
+                    hapticEnabled = hapticEnabled,
+                    showStickerSheet = false,
+                    audioPermission = audioPermission,
+                    focusRequester = focusRequester,
+                    onInputChange = { inputText = it },
+                    onAttach = { imagePicker.launch("image/*") },
+                    onStickerClick = { },
+                    onCloseStickers = { },
+                    onSend = { val t = inputText; inputText = ""; viewModel.sendText(t) },
+                    onStartRecord = { viewModel.startRecording() },
+                    onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                    onCancelRecord = { viewModel.cancelRecording() },
+                    onSendRecord = { viewModel.stopRecordingAndSend() },
+                    onClearReply = { viewModel.clearReply() },
+                    onCancelEdit = { },
+                    onJoinChannel = { },
+                    onStickerSelected = { _, _ -> },
+                    onOpenScheduled = { },
+                )
+            } else {
+                ChatBottomBar(
+                    uiState = adaptedChatUiState,
+                    inputText = inputText,
+                    canSendMessage = commentsAllowed,
+                    canSendMedia = commentsAllowed,
+                    canSendStickers = false,
+                    hapticEnabled = hapticEnabled,
+                    showStickerSheet = false,
+                    audioPermission = audioPermission,
+                    focusRequester = focusRequester,
+                    onInputChange = { inputText = it },
+                    onAttach = { imagePicker.launch("image/*") },
+                    onStickerClick = { },
+                    onSend = { val t = inputText; inputText = ""; viewModel.sendText(t) },
+                    onStartRecord = { viewModel.startRecording() },
+                    onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                    onCancelRecord = { viewModel.cancelRecording() },
+                    onSendRecord = { viewModel.stopRecordingAndSend() },
+                    onClearReply = { viewModel.clearReply() }
+                )
+            }
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -174,8 +217,11 @@ fun CommentsScreen(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(vertical = 8.dp)
+                modifier = Modifier.fillMaxSize().vlHazeSource(),
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 12.dp
+                )
             ) {
                 uiState.post?.let { post ->
                     item(key = "post_preview") {
@@ -211,9 +257,9 @@ fun CommentsScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Default.ChatBubbleOutline, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.3f))
                                 Spacer(Modifier.height(8.dp))
-                                Text("No comments yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f))
+                                Text(stringResource(R.string.comments_empty_title), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.55f))
                                 if (commentsAllowed) {
-                                    Text("Be the first to comment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.35f))
+                                    Text(stringResource(R.string.comments_empty_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.40f))
                                 }
                             }
                         }
@@ -238,7 +284,12 @@ fun CommentsScreen(
                             voicePlayback = uiState.voicePlayback,
                             onPlayVoice = { url, dur -> viewModel.playVoice(comment.id, url, dur) },
                             onSeekVoice = { viewModel.seekVoice(it) },
-                            onLongPressStart = { },
+                            onLongPressStart = {
+                                if (!comment.deleted) {
+                                    haptic.perform(HapticType.LONG_PRESS, hapticEnabled)
+                                    selectedCommentForMenu = comment
+                                }
+                            },
                             onLongPressDrag = { },
                             onLongPressEnd = { },
                             onMediaTap = { url, type -> onOpenImageViewer(url, type) },
@@ -258,19 +309,63 @@ fun CommentsScreen(
         }
     }
 
+    selectedCommentForMenu?.let { comment ->
+        val canDelete = comment.senderId == viewModel.currentUid || uiState.isAdmin
+        AlertDialog(
+            onDismissRequest = { selectedCommentForMenu = null },
+            title = { Text("@${comment.senderUsername}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (commentsAllowed) {
+                        TextButton(
+                            onClick = {
+                                viewModel.setReplyTo(comment)
+                                selectedCommentForMenu = null
+                                focusRequester.requestFocus()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.action_reply), modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    if (canDelete) {
+                        TextButton(
+                            onClick = {
+                                selectedCommentForMenu = null
+                                showDeleteConfirm = comment.id
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(R.string.action_delete),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedCommentForMenu = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
     showDeleteConfirm?.let { commentId ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
-            title = { Text("Delete comment?") },
-            text = { Text("This action cannot be undone.") },
+            title = { Text(stringResource(R.string.comments_delete_title)) },
+            text = { Text(stringResource(R.string.comments_delete_desc)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteComment(commentId)
                     showDeleteConfirm = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = null }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteConfirm = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

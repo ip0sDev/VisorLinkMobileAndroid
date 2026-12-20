@@ -91,15 +91,25 @@ import kotlin.math.sin
 
 // ── Время ──
 
-/** Оставшееся до [until] время (мс), обновляется раз в секунду, пока есть что ждать. */
+/**
+ * Оставшееся до [until] время (мс).
+ * Адаптивный шаг: раз в секунду только когда осталось < 90 сек,
+ * раз в минуту при < 48 ч и раз в 5 мин при больших кулдаунах — не перекомпозирует экран впустую.
+ */
 @Composable
 internal fun rememberCountdown(until: Long): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(until) {
         while (true) {
             now = System.currentTimeMillis()
-            if (now >= until) break
-            delay(1000)
+            val left = until - now
+            if (left <= 0L) break
+            val stepMs = when {
+                left < 90_000L -> 1_000L
+                left < 48L * 3_600_000L -> 60_000L
+                else -> 300_000L
+            }
+            delay(stepMs)
         }
     }
     return max(0, until - now)

@@ -38,7 +38,9 @@ fun VlAmbientGlow(
     if (simplifiedGraphics) return
 
     val tokens = VlTheme.tokens
-    if (tokens.reduceMotion || tokens.isForge) return
+    // В экспериментальных режимах отключаем постоянную 60fps-анимацию фоновых пятен,
+    // чтобы они не дергали Haze-блюр на статичных экранах
+    if (tokens.reduceMotion || tokens.isForge || org.visorlink.app.ui.theme.LocalUiExperiment2612.current) return
 
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
@@ -118,22 +120,31 @@ fun VlAmbientGlow(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset { IntOffset(o1x.dp.roundToPx(), o1y.dp.roundToPx()) }
                 .size(350.dp)
+                .graphicsLayer {
+                    translationX = o1x.dp.toPx()
+                    translationY = o1y.dp.toPx()
+                }
                 .background(brush1, VlTheme.tokens.shapes.adapt(CircleShape))
         )
         Box(
             Modifier
                 .align(Alignment.BottomStart)
-                .offset { IntOffset(o2x.dp.roundToPx(), o2y.dp.roundToPx()) }
                 .size(400.dp)
+                .graphicsLayer {
+                    translationX = o2x.dp.toPx()
+                    translationY = o2y.dp.toPx()
+                }
                 .background(brush2, VlTheme.tokens.shapes.adapt(CircleShape))
         )
         Box(
             Modifier
                 .align(Alignment.CenterStart)
-                .offset { IntOffset(o3x.dp.roundToPx(), o3y.dp.roundToPx()) }
                 .size(300.dp)
+                .graphicsLayer {
+                    translationX = o3x.dp.toPx()
+                    translationY = o3y.dp.toPx()
+                }
                 .background(brush3, VlTheme.tokens.shapes.adapt(CircleShape))
         )
     }

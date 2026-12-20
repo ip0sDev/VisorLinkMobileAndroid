@@ -313,12 +313,19 @@ internal fun VlDisplay(
         ) == 0f
     }
 
-    val transition = rememberInfiniteTransition(label = "vl_led_ticker")
-    val ticker = if (face) {
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(4800, easing = LinearEasing), RepeatMode.Restart), label = "face")
+    // Не запускаем бесконечный тикер на миниатюрах инвентаря (!tilt.interactive) и при calm == true
+    val animateLed = tilt.interactive && !calm
+    val tickerValue = if (animateLed) {
+        val transition = rememberInfiniteTransition(label = "vl_led_ticker")
+        val anim = if (face) {
+            transition.animateFloat(0f, 1f, infiniteRepeatable(tween(4800, easing = LinearEasing), RepeatMode.Restart), label = "face")
+        } else {
+            val dur = (cols * 110).coerceAtLeast(1)
+            transition.animateFloat(0f, 1f, infiniteRepeatable(tween(dur, easing = LinearEasing), RepeatMode.Restart), label = "text")
+        }
+        anim.value
     } else {
-        val dur = (cols * 110).coerceAtLeast(1)
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(dur, easing = LinearEasing), RepeatMode.Restart), label = "text")
+        0f
     }
 
     val width = em * (LED_COLS * LED_PITCH + 1.64f)
@@ -357,16 +364,18 @@ internal fun VlDisplay(
         clipPath(screenOutline) {
             val origin = screenRect.topLeft + Offset(emPx * 0.5f, emPx * 0.5f)
 
-            // Погашенная матрица точек
-            for (r in 0 until LED_ROWS) {
-                for (c in 0 until LED_COLS) {
-                    val pt = origin + Offset((c + 0.5f) * pitch, (r + 0.5f) * pitch)
-                    drawCircle(Color.White.copy(alpha = 0.07f), radius = pitch * 0.22f, center = pt)
+            // Погашенная матрица точек (на миниатюрах пропускаем 308 кругов для скорости рендера)
+            if (tilt.interactive) {
+                for (r in 0 until LED_ROWS) {
+                    for (c in 0 until LED_COLS) {
+                        val pt = origin + Offset((c + 0.5f) * pitch, (r + 0.5f) * pitch)
+                        drawCircle(Color.White.copy(alpha = 0.07f), radius = pitch * 0.22f, center = pt)
+                    }
                 }
             }
 
             // Зажжённые точки
-            val tickerVal = if (calm) 0f else ticker.value
+            val tickerVal = tickerValue
             val lit: List<Offset> = if (face) {
                 val t = tickerVal
                 val blink = if (t in 0.92f..0.98f) 0.12f else 1.0f

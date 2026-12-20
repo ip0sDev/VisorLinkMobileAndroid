@@ -1747,4 +1747,17 @@
     <string name="settings_data_services_section">Data &amp; Services</string>
     <string name="settings_style_row_title">Interface Style</string>
     <string name="chatlist_search_placeholder">Search chats and people…</string>
+    <string name="settings_wrapped_title">VisorLink Wrapped %1$d</string>
+    <string name="settings_wrapped_sub">Watch your year in review again</string>
+    <string name="settings_compact_chats_title">Compact chat list</string>
+    <string name="settings_compact_chats_sub">Smaller avatars and denser spacing in chat list</string>
+    <string name="comments_title">Comments</string>
+    <string name="comments_off">Comments off</string>
+    <string name="comments_leave">Leave a comment</string>
+    <string name="comments_count_one">1 comment</string>
+    <string name="comments_count_many">%1$d comments</string>
+    <string name="comments_empty_title">No comments yet</string>
+    <string name="comments_empty_sub">Be the first to comment</string>
+    <string name="comments_delete_title">Delete comment?</string>
+    <string name="comments_delete_desc">This action cannot be undone.</string>
 </resources>
