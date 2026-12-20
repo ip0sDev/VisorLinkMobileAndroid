@@ -101,6 +101,8 @@ fun ChatTopBar(
 ) {
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
+    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val avatarSize = if (isM3E) 38.dp else 36.dp
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
 
@@ -150,13 +152,13 @@ fun ChatTopBar(
                             displayName = directName,
                             isOnline = uiState.topbarStatus is TopbarStatus.Online ||
                                     uiState.topbarStatus is TopbarStatus.Typing,
-                            size = 36.dp,
+                            size = avatarSize,
                             isFaultyWireBot = isFaulty
                         )
                     }
                     ChatType.GROUP, ChatType.CHANNEL -> GroupChannelAvatar(
                         avatarUrl = uiState.chat?.avatarUrl, name = uiState.chat?.name ?: "",
-                        isChannel = uiState.chatType == ChatType.CHANNEL, size = 36.dp,
+                        isChannel = uiState.chatType == ChatType.CHANNEL, size = avatarSize,
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -165,8 +167,9 @@ fun ChatTopBar(
                         Text(
                             text = "${uiState.currentTopic.displayIcon} ${uiState.currentTopic.title}",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isM3E) 17.5.sp else 16.sp,
+                                fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
+                                letterSpacing = if (isM3E) (-0.3).sp else 0.sp,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -184,8 +187,9 @@ fun ChatTopBar(
                                     else -> uiState.chat?.name ?: ""
                                 },
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isM3E) 17.5.sp else 16.sp,
+                                    fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
+                                    letterSpacing = if (isM3E) (-0.3).sp else 0.sp,
                                 ),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -342,7 +346,9 @@ fun ChatTopBar(
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
+                            onDismissRequest = { menuExpanded = false },
+                            shape = if (isM3E) androidx.compose.foundation.shape.RoundedCornerShape(20.dp) else MenuDefaults.shape,
+                            containerColor = if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else MenuDefaults.containerColor,
                         ) {
                             if (canSetWallpaper) {
                                 DropdownMenuItem(

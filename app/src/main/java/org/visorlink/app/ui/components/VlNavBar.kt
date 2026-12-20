@@ -224,8 +224,24 @@ private fun CleanExperimentNavBar(
     val accentColor = tokens.led?.color ?: cs.primary
     val dockShape = CircleShape
 
-    // ── Вариация 2613: Google Material 3 Expressive Floating Toolbar ──
+    // ── Вариация 2613: Google Material 3 Expressive + фирменный блюр и световой контур VisorLink ──
     if (isM3E) {
+        val m3eDockBg = cs.surfaceContainerHigh.copy(
+            alpha = if (matte) (if (isDark) 0.78f else 0.86f) else 0.95f
+        )
+        val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        if (tokens.isForge) accentColor.copy(alpha = 0.34f)
+                        else Color.White.copy(alpha = if (isDark) 0.20f else 0.86f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.22f),
+                        accentColor.copy(alpha = 0.20f)
+                    )
+                )
+            )
+        }
         Box(
             modifier = modifier
                 .fillMaxWidth()
@@ -236,13 +252,24 @@ private fun CleanExperimentNavBar(
             Row(
                 modifier = Modifier
                     .shadow(
-                        elevation = 6.dp,
+                        elevation = 10.dp,
                         shape = dockShape,
-                        ambientColor = Color.Black.copy(alpha = 0.16f),
-                        spotColor = Color.Black.copy(alpha = 0.22f)
+                        ambientColor = accentColor.copy(alpha = 0.24f),
+                        spotColor = Color.Black.copy(alpha = if (isDark) 0.38f else 0.20f)
                     )
                     .clip(dockShape)
-                    .background(cs.surfaceContainerHigh, dockShape)
+                    .vlBackdropBlur()
+                    .background(m3eDockBg, dockShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.07f else 0.38f),
+                                Color.Transparent
+                            )
+                        ),
+                        dockShape
+                    )
+                    .border(m3eDockBorder, dockShape)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -264,7 +291,7 @@ private fun CleanExperimentNavBar(
                         label = "m3e_tab_icon_scale_${tab.tabId}"
                     )
                     val pillBg by animateColorAsState(
-                        targetValue = if (isSelected) cs.secondaryContainer else Color.Transparent,
+                        targetValue = if (isSelected) cs.secondaryContainer.copy(alpha = if (isDark) 0.92f else 0.96f) else Color.Transparent,
                         animationSpec = tween(180),
                         label = "m3e_tab_bg_${tab.tabId}"
                     )
@@ -279,6 +306,15 @@ private fun CleanExperimentNavBar(
                         modifier = Modifier
                             .clip(itemShape)
                             .background(pillBg, itemShape)
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(
+                                        0.75.dp,
+                                        accentColor.copy(alpha = if (isDark) 0.28f else 0.20f),
+                                        itemShape
+                                    )
+                                } else Modifier
+                            )
                             .animateContentSize(spring(dampingRatio = 0.74f, stiffness = 460f))
                             .semantics { selected = isSelected }
                             .clickable(

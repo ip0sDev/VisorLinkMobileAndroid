@@ -238,14 +238,21 @@ fun ChatListFab(
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
 
-        val fabShadowMod = if (uiExperiment && !isM3E && !showMenu) {
-            Modifier.shadow(
+        val fabShadowMod = when {
+            uiExperiment && isM3E && !showMenu -> Modifier.shadow(
+                elevation = 10.dp,
+                shape = fabShape,
+                ambientColor = cs.tertiary.copy(alpha = 0.34f),
+                spotColor = Color.Black.copy(alpha = 0.24f)
+            )
+            uiExperiment && !isM3E && !showMenu -> Modifier.shadow(
                 elevation = 12.dp,
                 shape = fabShape,
                 ambientColor = cs.primary.copy(alpha = 0.42f),
                 spotColor = cs.primary.copy(alpha = 0.34f)
             )
-        } else Modifier
+            else -> Modifier
+        }
 
         VlFab(
             onClick = { haptic.perform(HapticType.SELECTION, hapticEnabled); onToggle() },

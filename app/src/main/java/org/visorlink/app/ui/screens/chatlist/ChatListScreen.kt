@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,8 +34,10 @@ import org.visorlink.app.data.model.ChatType
 import org.visorlink.app.data.model.SyncState
 import org.visorlink.app.ui.components.VlAmbientGlow
 import org.visorlink.app.ui.components.vlHazeSource
+import org.visorlink.app.ui.components.vlBackdropBlur
 import org.visorlink.app.ui.components.isVlMatte
 import org.visorlink.app.ui.components.VlBarBrandText
+import org.visorlink.app.ui.components.VlBrandLogoMark
 import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.VlTopAppBarButton
 import org.visorlink.app.ui.components.progressiveEdgeBlur
@@ -183,11 +186,13 @@ fun ChatListScreen(
                     Column {
                         if (uiExperiment) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                VlBrandLogoMark(size = if (isM3E) 32.dp else 30.dp)
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.nav_tab_chats),
-                                    fontSize = if (isM3E) 28.sp else 26.sp,
+                                    text = stringResource(R.string.app_name),
+                                    fontSize = if (isM3E) 24.sp else 22.sp,
                                     fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
-                                    letterSpacing = if (isM3E) (-0.7).sp else (-0.5).sp,
+                                    letterSpacing = if (isM3E) (-0.6).sp else (-0.4).sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (totalUnread > 0) {
@@ -211,7 +216,11 @@ fun ChatListScreen(
                                 }
                             }
                         } else {
-                            VlBarBrandText(stringResource(R.string.chatlist_title))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                VlBrandLogoMark(size = 28.dp)
+                                Spacer(Modifier.width(8.dp))
+                                VlBarBrandText(stringResource(R.string.app_name))
+                            }
                         }
                         if (uiExperiment) {
                             // В редизайне подзаголовок показываем только при проблемах или синхронизации сети
@@ -476,26 +485,32 @@ fun ChatListScreen(
                         if (uiExperiment) {
                             item(key = "clean_search_pill") {
                                 val cs = MaterialTheme.colorScheme
+                                val isDarkSearch = cs.surface.luminance() < 0.5f
                                 val searchShape = if (isM3E) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(22.dp)
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                         .clip(searchShape)
+                                        .then(if (isM3E) Modifier.vlBackdropBlur() else Modifier)
                                         .clickable {
                                             haptic.perform(HapticType.CLICK, hapticEnabled)
                                             onOpenSearch()
                                         },
                                     shape = searchShape,
-                                    color = if (isM3E) cs.surfaceContainerHighest else cs.surfaceContainerLow.copy(alpha = 0.82f),
-                                    tonalElevation = if (isM3E) 0.dp else 2.dp,
-                                    shadowElevation = if (isM3E) 0.dp else 3.dp,
-                                    border = if (isM3E) null else BorderStroke(
+                                    color = if (isM3E) {
+                                        cs.surfaceContainerHighest.copy(alpha = if (isDarkSearch) 0.78f else 0.88f)
+                                    } else {
+                                        cs.surfaceContainerLow.copy(alpha = 0.82f)
+                                    },
+                                    tonalElevation = if (isM3E) 1.dp else 2.dp,
+                                    shadowElevation = if (isM3E) 2.dp else 3.dp,
+                                    border = BorderStroke(
                                         1.dp,
                                         androidx.compose.ui.graphics.Brush.verticalGradient(
                                             listOf(
-                                                Color.White.copy(alpha = 0.22f),
-                                                cs.outlineVariant.copy(alpha = 0.18f)
+                                                Color.White.copy(alpha = if (isDarkSearch) 0.16f else 0.78f),
+                                                if (isM3E) cs.primary.copy(alpha = 0.14f) else cs.outlineVariant.copy(alpha = 0.18f)
                                             )
                                         )
                                     )

@@ -48,15 +48,16 @@ fun Modifier.vlHazeSource(): Modifier = composed {
     then(hazeSource(session.state))
 }
 
-/** Блюр активен: Biolume/Forge, не reduce-motion и есть [LocalVlHazeSession]. */
+/** Блюр активен: Biolume/Forge или эксперимент 2613 (M3E × VisorLink), не reduce-motion и есть [LocalVlHazeSession]. */
 @Composable
 fun isVlMatte(): Boolean {
     val tokens = VlTheme.tokens
-    return LocalVlHazeSession.current != null && (tokens.isBiolume || tokens.isForge) && !tokens.reduceMotion
+    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    return LocalVlHazeSession.current != null && (tokens.isBiolume || tokens.isForge || isM3EExp) && !tokens.reduceMotion
 }
 
 /**
- * Матовый backdrop-блюр (σ16, как у Flutter `VlBackdropBlur`) для шапок и нижних панелей.
+ * Матовый backdrop-блюр (σ16, в 2613 — более лёгкий σ12 для плавных 60/120 fps) для шапок и нижних панелей.
  * Ставить ПОСЛЕ `clip(shape)` и ПЕРЕД полупрозрачной заливкой-тином.
  *
  * Перфоманс: [HazePerformanceMode.Balanced] просаживает вход блюра (дешёвые кадры).
@@ -67,6 +68,7 @@ fun Modifier.vlBackdropBlur(): Modifier = composed {
         Modifier
     } else {
         val backdrop = MaterialTheme.colorScheme.background
+        val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
         if (!session.blurReady) {
             LaunchedEffect(Unit) {
                 withFrameNanos { }
@@ -79,7 +81,7 @@ fun Modifier.vlBackdropBlur(): Modifier = composed {
                 performanceMode = HazePerformanceMode.Balanced,
                 style = HazeBlurStyle {
                     blurEnabled(true)
-                    blurRadius(16.dp)
+                    blurRadius(if (isM3EExp) 12.dp else 16.dp)
                     noiseFactor(0f)
                     backgroundColor(backdrop)
                 },

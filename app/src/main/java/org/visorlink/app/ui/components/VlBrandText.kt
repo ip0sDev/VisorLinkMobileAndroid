@@ -1,14 +1,23 @@
 package org.visorlink.app.ui.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.visorlink.app.R
 import org.visorlink.app.ui.theme.BiolumeBrandStyle
 import org.visorlink.app.ui.theme.VlTheme
 
@@ -39,6 +48,32 @@ fun VlBrandText(
         style = if (fontSize != TextUnit.Unspecified) style.copy(fontSize = fontSize) else style,
         textAlign = textAlign,
     )
+}
+
+/**
+ * Векторный логотип VisorLink из верхнего слоя адаптивной иконки (`ic_launcher_foreground`).
+ * Компенсирует safe-zone отступ (0.58) адаптивной иконки, чтобы знак сидел вровень с заголовком.
+ */
+@Composable
+fun VlBrandLogoMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 30.dp,
+) {
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = 1.62f
+                    scaleY = 1.62f
+                },
+        )
+    }
 }
 
 /**

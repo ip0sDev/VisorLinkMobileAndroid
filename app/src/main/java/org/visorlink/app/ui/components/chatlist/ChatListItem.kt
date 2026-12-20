@@ -609,7 +609,16 @@ private fun CleanChatListItem(
                 scaleY = pressScale
             }
             .then(
-                if (isM3E) Modifier else Modifier.shadow(
+                if (isM3E) {
+                    if (hasUnread && !isPressed) {
+                        Modifier.shadow(
+                            elevation = 5.dp,
+                            shape = rowShape,
+                            ambientColor = accentColor.copy(alpha = 0.22f),
+                            spotColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.14f)
+                        )
+                    } else Modifier
+                } else Modifier.shadow(
                     elevation = if (isPressed) 1.dp else if (hasUnread) 8.dp else 3.dp,
                     shape = rowShape,
                     ambientColor = accentColor.copy(alpha = if (hasUnread) 0.26f else 0.10f),
@@ -619,7 +628,30 @@ private fun CleanChatListItem(
             .clip(rowShape)
             .background(rowBg, rowShape)
             .then(
-                if (isM3E) Modifier else Modifier
+                if (isM3E) {
+                    Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.04f else 0.26f),
+                                    Color.Transparent
+                                )
+                            ),
+                            rowShape
+                        )
+                        .border(
+                            width = if (hasUnread) 1.dp else 0.75.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    if (hasUnread) accentColor.copy(alpha = 0.32f)
+                                    else Color.White.copy(alpha = if (isDark) 0.10f else 0.65f),
+                                    if (hasUnread) accentColor.copy(alpha = 0.12f)
+                                    else cs.outlineVariant.copy(alpha = 0.12f)
+                                )
+                            ),
+                            shape = rowShape
+                        )
+                } else Modifier
                     .background(
                         Brush.verticalGradient(
                             listOf(

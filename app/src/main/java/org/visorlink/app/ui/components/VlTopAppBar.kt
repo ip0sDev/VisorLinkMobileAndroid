@@ -50,23 +50,49 @@ fun VlTopAppBarButton(
     val dark = tokens.isDark
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    // Экспериментальный редизайн: чистая плоская кнопка без неоморфных плиток и рамок
+    // Экспериментальный редизайн: в 2613 — тональная морфящаяся кнопка M3E, в 2612 — чистая плоская
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
+        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
         val press by animateFloatAsState(
             targetValue = if (isPressed && enabled) 1f else 0f,
-            animationSpec = androidx.compose.animation.core.tween(durationMillis = 100),
+            animationSpec = if (isM3E) spring(dampingRatio = 0.72f, stiffness = 480f)
+            else androidx.compose.animation.core.tween(durationMillis = 100),
             label = "vltopbarbtn_clean_press",
         )
-        val cleanShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+        val m3eCorner by androidx.compose.animation.core.animateDpAsState(
+            targetValue = if (isPressed && enabled) 12.dp else 20.dp,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+            label = "vltopbarbtn_m3e_corner",
+        )
+        val cleanShape = androidx.compose.foundation.shape.RoundedCornerShape(if (isM3E) m3eCorner else 12.dp)
+        val cleanBg = if (isM3E) {
+            cs.surfaceContainerHigh.copy(alpha = if (isPressed && enabled) 0.96f else 0.74f)
+        } else {
+            cs.onSurface.copy(alpha = if (isPressed && enabled) 0.08f else 0f)
+        }
         Box(
             modifier = modifier
-                .defaultMinSize(minWidth = 38.dp, minHeight = 38.dp)
+                .defaultMinSize(minWidth = if (isM3E) 40.dp else 38.dp, minHeight = if (isM3E) 40.dp else 38.dp)
                 .graphicsLayer {
                     val s = 1f - 0.05f * press
                     scaleX = s; scaleY = s
                 }
                 .clip(cleanShape)
-                .background(cs.onSurface.copy(alpha = if (isPressed && enabled) 0.08f else 0f))
+                .background(cleanBg, cleanShape)
+                .then(
+                    if (isM3E) {
+                        Modifier.border(
+                            0.75.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (dark) 0.14f else 0.72f),
+                                    cs.outlineVariant.copy(alpha = 0.18f)
+                                )
+                            ),
+                            cleanShape
+                        )
+                    } else Modifier
+                )
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
@@ -148,17 +174,24 @@ fun VlTopAppBar(
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
     val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    // Матовый бар (F vl_chrome.dart:197-230): в Biolume/Forge — настоящий backdrop blur
-    // поверх него — полупрозрачный tint alpha(surface, 0.70/0.85). При «убрать анимации»
-    // и в M3E — сплошная поверхность.
+    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    // Матовый бар (F vl_chrome.dart:197-230): в Biolume/Forge и в 2613 — настоящий backdrop blur
+    // поверх него — полупрозрачный tint. При «убрать анимации» — сплошная поверхность.
     val matte = isVlMatte()
     val bgColor = when {
+        isM3E -> cs.surface.copy(alpha = if (matte) (if (tokens.isDark) 0.78f else 0.86f) else 0.98f)
         uiExperiment -> cs.surface.copy(alpha = if (matte) 0.90f else 1f)
         matte -> cs.surface.copy(alpha = if (tokens.isDark) 0.70f else 0.85f)
         else -> cs.surface
     }
 
     val titleStyle = when {
+        isM3E -> MaterialTheme.typography.titleLarge.copy(
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = cs.onSurface,
+            letterSpacing = (-0.4).sp,
+        )
         uiExperiment -> MaterialTheme.typography.titleLarge.copy(
             fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
@@ -187,18 +220,18 @@ fun VlTopAppBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(if (isM3E) 62.dp else 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (navigationIcon != null) {
                     Box(
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                        modifier = Modifier.padding(start = 12.dp, end = if (isM3E) 8.dp else 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         navigationIcon()
                     }
                 } else {
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(if (isM3E) 18.dp else 16.dp))
                 }
 
                 Box(
@@ -207,11 +240,26 @@ fun VlTopAppBar(
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    CompositionLocalProvider(
-                        LocalTextStyle provides titleStyle,
-                        LocalContentColor provides cs.onSurface,
-                    ) {
-                        title()
+                    if (isM3E) {
+                        // Переопределяем titleLarge локально, чтобы вложенные экраны,
+                        // явно задающие style = MaterialTheme.typography.titleLarge, получили M3E-заголовок
+                        MaterialTheme(
+                            typography = MaterialTheme.typography.copy(titleLarge = titleStyle)
+                        ) {
+                            CompositionLocalProvider(
+                                LocalTextStyle provides titleStyle,
+                                LocalContentColor provides cs.onSurface,
+                            ) {
+                                title()
+                            }
+                        }
+                    } else {
+                        CompositionLocalProvider(
+                            LocalTextStyle provides titleStyle,
+                            LocalContentColor provides cs.onSurface,
+                        ) {
+                            title()
+                        }
                     }
                 }
 

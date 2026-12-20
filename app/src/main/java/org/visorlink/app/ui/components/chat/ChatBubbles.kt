@@ -114,12 +114,20 @@ internal fun DebugMessageBadge(
 
 @Composable
 internal fun resolveBubbleColor(isMine: Boolean): Color {
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
+        val cs = MaterialTheme.colorScheme
+        return if (isMine) cs.primaryContainer else cs.surfaceContainerHigh
+    }
     val bubbles = VlTheme.tokens.bubbles
     return if (isMine) bubbles.mineBg else bubbles.otherBg
 }
 
 @Composable
 internal fun resolveBubbleTextColor(isMine: Boolean): Color {
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
+        val cs = MaterialTheme.colorScheme
+        return if (isMine) cs.onPrimaryContainer else cs.onSurface
+    }
     val bubbles = VlTheme.tokens.bubbles
     return if (isMine) bubbles.mineFg else bubbles.otherFg
 }
@@ -690,12 +698,31 @@ internal fun TextBubble(
                 onLongPressEnd = onLongPressEnd
             )
 
+        val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val cs = MaterialTheme.colorScheme
         val bubbleTokens = VlTheme.tokens.bubbles
-        val bubbleBorder = (if (isMine) bubbleTokens.mineBorder else bubbleTokens.otherBorder)
-            ?.let { androidx.compose.foundation.BorderStroke(1.5.dp, it) }
+        val bubbleShape = if (isM3EExp) {
+            RoundedCornerShape(
+                topStart = 22.dp,
+                topEnd = 22.dp,
+                bottomStart = if (isMine) 22.dp else 6.dp,
+                bottomEnd = if (isMine) 6.dp else 22.dp,
+            )
+        } else {
+            VlTheme.tokens.shapes.card
+        }
+        val bubbleBorder = if (isM3EExp) {
+            androidx.compose.foundation.BorderStroke(
+                0.75.dp,
+                if (isMine) cs.primary.copy(alpha = 0.24f) else cs.outlineVariant.copy(alpha = 0.22f)
+            )
+        } else {
+            (if (isMine) bubbleTokens.mineBorder else bubbleTokens.otherBorder)
+                ?.let { androidx.compose.foundation.BorderStroke(1.5.dp, it) }
+        }
         Surface(
             modifier = bubbleModifier,
-            shape = VlTheme.tokens.shapes.card,
+            shape = bubbleShape,
             color = bubbleColor,
             border = bubbleBorder,
         ) {

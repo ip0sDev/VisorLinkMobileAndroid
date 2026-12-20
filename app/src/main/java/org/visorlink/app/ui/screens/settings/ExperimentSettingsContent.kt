@@ -183,7 +183,7 @@ internal fun ExperimentSettingsContent(
                     )
                 }
 
-                // Hero-блок профиля: Editorial Glass с мягкой глубиной (2612) или плотный тональный M3E (2613)
+                // Hero-блок профиля: Editorial Glass с мягкой глубиной (2612) или тональный M3E с фирменным бликом (2613)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -192,39 +192,67 @@ internal fun ExperimentSettingsContent(
                             scaleX = heroScale
                             scaleY = heroScale
                         }
-                        .then(
-                            if (isM3E) Modifier
-                            else Modifier.shadow(
-                                elevation = 10.dp,
-                                shape = heroShape,
-                                ambientColor = pcs.primary.copy(alpha = 0.22f),
-                                spotColor = Color.Black.copy(alpha = if (isDarkHero) 0.42f else 0.20f)
-                            )
+                        .shadow(
+                            elevation = if (isM3E) 6.dp else 10.dp,
+                            shape = heroShape,
+                            ambientColor = pcs.primary.copy(alpha = if (isM3E) 0.24f else 0.22f),
+                            spotColor = Color.Black.copy(alpha = if (isDarkHero) 0.36f else 0.18f)
                         )
                         .clip(heroShape)
-                        .background(heroBg, heroShape)
                         .then(
-                            if (isM3E) Modifier
-                            else Modifier
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = if (isDarkHero) 0.06f else 0.40f),
-                                            Color.Transparent
-                                        )
-                                    ),
-                                    heroShape
-                                )
-                                .border(
-                                    1.dp,
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = if (isDarkHero) 0.18f else 0.90f),
-                                            pcs.outlineVariant.copy(alpha = 0.16f)
-                                        )
-                                    ),
-                                    heroShape
-                                )
+                            if (isM3E) {
+                                Modifier
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                pcs.primaryContainer.copy(alpha = if (isDarkHero) 0.48f else 0.62f),
+                                                pcs.surfaceContainerHigh.copy(alpha = if (isDarkHero) 0.82f else 0.90f)
+                                            )
+                                        ),
+                                        heroShape
+                                    )
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (isDarkHero) 0.06f else 0.36f),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        heroShape
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                pcs.primary.copy(alpha = if (isDarkHero) 0.34f else 0.26f),
+                                                pcs.outlineVariant.copy(alpha = 0.14f)
+                                            )
+                                        ),
+                                        heroShape
+                                    )
+                            } else {
+                                Modifier
+                                    .background(heroBg, heroShape)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (isDarkHero) 0.06f else 0.40f),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        heroShape
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (isDarkHero) 0.18f else 0.90f),
+                                                pcs.outlineVariant.copy(alpha = 0.16f)
+                                            )
+                                        ),
+                                        heroShape
+                                    )
+                            }
                         )
                         .clickable(
                             interactionSource = heroInteraction,
@@ -254,22 +282,16 @@ internal fun ExperimentSettingsContent(
                         Box(
                             modifier = Modifier
                                 .size(avatarOuterSize)
-                                .then(
-                                    if (isM3E) Modifier
-                                    else Modifier.shadow(
-                                        elevation = 8.dp,
-                                        shape = RoundedCornerShape(avatarOuterCorner),
-                                        ambientColor = pcs.primary.copy(alpha = 0.30f),
-                                        spotColor = Color.Black.copy(alpha = 0.25f)
-                                    )
+                                .shadow(
+                                    elevation = if (isM3E) 6.dp else 8.dp,
+                                    shape = RoundedCornerShape(avatarOuterCorner),
+                                    ambientColor = pcs.primary.copy(alpha = 0.30f),
+                                    spotColor = Color.Black.copy(alpha = 0.24f)
                                 )
                                 .clip(RoundedCornerShape(avatarOuterCorner))
-                                .then(
-                                    if (isM3E) Modifier.background(pcs.primary, RoundedCornerShape(avatarOuterCorner))
-                                    else Modifier.background(
-                                        Brush.linearGradient(listOf(pcs.primary, pcs.tertiary)),
-                                        RoundedCornerShape(avatarOuterCorner)
-                                    )
+                                .background(
+                                    Brush.linearGradient(listOf(pcs.primary, pcs.tertiary)),
+                                    RoundedCornerShape(avatarOuterCorner)
                                 )
                                 .padding(if (isM3E) 3.dp else 2.5.dp),
                             contentAlignment = Alignment.Center
@@ -1047,18 +1069,38 @@ private fun BentoQuickTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(
-                if (isM3E) Modifier
-                else Modifier.shadow(
-                    elevation = if (isPressed) 1.dp else 6.dp,
-                    shape = shape,
-                    ambientColor = accent.copy(alpha = if (highlighted) 0.28f else 0.12f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.16f)
-                )
+            .shadow(
+                elevation = if (isPressed) 1.dp else if (isM3E) 4.dp else 6.dp,
+                shape = shape,
+                ambientColor = (if (isM3E) m3eFg else accent).copy(alpha = if (highlighted || isM3E) 0.22f else 0.12f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.14f)
             )
             .clip(shape)
             .background(bg, shape)
-            .then(if (isM3E) Modifier else Modifier.border(1.dp, border, shape))
+            .then(
+                if (isM3E) {
+                    Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.06f else 0.32f),
+                                    Color.Transparent
+                                )
+                            ),
+                            shape
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
+                                    m3eFg.copy(alpha = 0.14f)
+                                )
+                            ),
+                            shape
+                        )
+                } else Modifier.border(1.dp, border, shape)
+            )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {

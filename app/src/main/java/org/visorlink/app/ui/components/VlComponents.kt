@@ -581,14 +581,15 @@ fun VlSegmentedControl(
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val shape = tokens.shapes.pill
-    val itemShape: Shape = tokens.shapes.pill
+    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val shape = if (isM3EExp) CircleShape else tokens.shapes.pill
+    val itemShape: Shape = if (isM3EExp) CircleShape else tokens.shapes.pill
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.45f)
-            .background(cs.surfaceContainerLow, shape)
+            .background(if (isM3EExp) cs.surfaceContainerHighest else cs.surfaceContainerLow, shape)
             .padding(4.dp)
     ) {
         Row(Modifier.fillMaxWidth()) {
@@ -597,15 +598,25 @@ fun VlSegmentedControl(
                 val itemSource = remember { MutableInteractionSource() }
                 val itemFocused by itemSource.collectIsFocusedAsState()
                 // Смена фона — линейный tween хода темы, без пружинного перелёта (F AnimatedContainer)
-                val bgDuration = if (tokens.motion.useSpring) 220 else tokens.motion.durationMs
-                val targetBg = if (isSelected) tokens.selectionFill else Color.Transparent
+                val bgDuration = if (isM3EExp) 160 else if (tokens.motion.useSpring) 220 else tokens.motion.durationMs
+                val targetBg = when {
+                    isSelected && isM3EExp -> cs.primary
+                    isSelected -> tokens.selectionFill
+                    else -> Color.Transparent
+                }
                 val bgColor by animateColorAsState(
                     targetBg,
                     tween(durationMillis = bgDuration, easing = LinearEasing),
                     label = "seg_bg",
                 )
                 val textColor by animateColorAsState(
-                    if (isSelected) cs.primary else cs.onSurfaceVariant, VlTheme.tokens.motion.motionSpec<Color>(), label = "seg_txt"
+                    when {
+                        isSelected && isM3EExp -> cs.onPrimary
+                        isSelected -> cs.primary
+                        else -> cs.onSurfaceVariant
+                    },
+                    if (isM3EExp) tween(160) else VlTheme.tokens.motion.motionSpec<Color>(),
+                    label = "seg_txt"
                 )
 
                 Box(
@@ -613,7 +624,7 @@ fun VlSegmentedControl(
                         .weight(1f)
                         .background(bgColor, itemShape)
                         .then(
-                            if (tokens.structure.enabled && isSelected) {
+                            if (!isM3EExp && tokens.structure.enabled && isSelected) {
                                 Modifier.vlInset(tokens.structure, itemShape)
                             } else {
                                 Modifier
@@ -789,7 +800,7 @@ fun VlSettingsSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    if (tokens.isForge && !isM3E) {
+                    if (tokens.isForge) {
                         org.visorlink.app.ui.components.led.VlLedDot(
                             size = 4.dp,
                             color = if (isPremium) Color(0xFFC5A059) else (tokens.led?.color ?: cs.primary),
@@ -832,7 +843,28 @@ fun VlSettingsSection(
                     .clip(sectionShape)
                     .background(sectionBg, sectionShape)
                     .then(
-                        if (isM3E) Modifier else Modifier
+                        if (isM3E) {
+                            Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (isDark) 0.04f else 0.24f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    sectionShape
+                                )
+                                .border(
+                                    0.75.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (isDark) 0.10f else 0.65f),
+                                            cs.outlineVariant.copy(alpha = 0.12f)
+                                        )
+                                    ),
+                                    sectionShape
+                                )
+                        } else Modifier
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
@@ -1127,25 +1159,33 @@ fun VlOptionRow(
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val iconShape = tokens.shapes.rounded(14.dp)
-
-    // Концентричность: строка отступает от края секции на 8dp, поэтому её радиус =
-    // радиус секции (32 в «жидком» режиме, 24 иначе) минус этот отступ
-    val rowShape: Shape = tokens.shapes.rounded(24.dp)
+    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val iconShape = if (isM3EExp) CircleShape else tokens.shapes.rounded(14.dp)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    // Фон мгновенный: выбранная — primary 15 %, нажатая — onSurface 5 % (F vl_settings.dart:184)
+    val m3eOptionCorner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 22.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "m3e_option_row_corner",
+    )
+
+    // Концентричность: строка отступает от края секции на 8dp, поэтому её радиус =
+    // радиус секции (32 в «жидком» режиме, 24 иначе) минус этот отступ
+    val rowShape: Shape = if (isM3EExp) RoundedCornerShape(m3eOptionCorner) else tokens.shapes.rounded(24.dp)
+
+    // Фон мгновенный: в 2613 — secondaryContainer для выбранной; иначе primary 15%
     val bgColor = when {
+        selected && isM3EExp -> cs.secondaryContainer.copy(alpha = 0.85f)
         selected -> cs.primary.copy(alpha = 0.15f)
         isPressed -> cs.onSurface.copy(alpha = 0.05f)
         else -> Color.Transparent
     }
 
     val rowBorder = if (selected) {
-        BorderStroke(1.dp, cs.primary.copy(alpha = 0.30f))
+        BorderStroke(1.dp, if (isM3EExp) cs.primary.copy(alpha = 0.28f) else cs.primary.copy(alpha = 0.30f))
     } else null
 
     Box(

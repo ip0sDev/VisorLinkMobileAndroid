@@ -1,7 +1,10 @@
 package org.visorlink.app.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.visorlink.app.ui.theme.VlDepth
@@ -58,9 +63,79 @@ fun VlSurface(
 ) {
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
+    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+
+    // M3E × VisorLink (2613): выразительные тональные карточки с shape-morph, мягким бликом и тонким контуром
+    if (isM3EExp) {
+        val isDark = cs.surface.luminance() < 0.5f
+        val targetRadius = customRadius ?: if (isButton) 22.dp else 24.dp
+        val morphedRadius by animateDpAsState(
+            targetValue = if (isPressed && onClick != null && !isInput) (targetRadius - 8.dp).coerceAtLeast(10.dp) else targetRadius,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+            label = "vlsurface_m3e_radius",
+        )
+        val m3eShape: Shape = if (total <= 1) {
+            RoundedCornerShape(morphedRadius)
+        } else {
+            val smallR = 6.dp
+            when (index) {
+                0 -> RoundedCornerShape(topStart = morphedRadius, topEnd = morphedRadius, bottomStart = smallR, bottomEnd = smallR)
+                total - 1 -> RoundedCornerShape(topStart = smallR, topEnd = smallR, bottomStart = morphedRadius, bottomEnd = morphedRadius)
+                else -> RoundedCornerShape(smallR)
+            }
+        }
+        val m3eScale by animateFloatAsState(
+            targetValue = if (isPressed && onClick != null && !isInput) 0.975f else 1f,
+            animationSpec = spring(dampingRatio = 0.74f, stiffness = 500f),
+            label = "vlsurface_m3e_scale",
+        )
+        val m3eBg = overrideColor ?: when {
+            isInput -> cs.surfaceContainerHighest
+            isButton -> cs.secondaryContainer
+            else -> cs.surfaceContainerLow
+        }
+        val clickMod = if (onClick != null) {
+            Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+        } else Modifier
+
+        Box(
+            modifier = modifier
+                .scale(m3eScale)
+                .clip(m3eShape)
+                .background(m3eBg, m3eShape)
+                .then(
+                    if (overrideColor == null && !isInput) {
+                        Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (isDark) 0.04f else 0.24f),
+                                        Color.Transparent
+                                    )
+                                ),
+                                m3eShape
+                            )
+                            .border(
+                                0.75.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (isDark) 0.11f else 0.65f),
+                                        cs.outlineVariant.copy(alpha = 0.14f)
+                                    )
+                                ),
+                                m3eShape
+                            )
+                    } else Modifier
+                )
+                .then(clickMod)
+                .padding(contentPadding),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+        return
+    }
 
     // Радиусы всегда из токенов: ограничение темы (у Forge v2 — maxRadius) должно
     // распространяться в том числе на скругления элементов группы.

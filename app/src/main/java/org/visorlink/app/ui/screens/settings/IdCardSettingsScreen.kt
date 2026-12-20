@@ -1,6 +1,13 @@
 package org.visorlink.app.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +47,7 @@ import org.visorlink.app.ui.components.VlDialogButton
 import org.visorlink.app.ui.components.VlSegmentedControl
 import org.visorlink.app.ui.components.VlSettingsSection
 import org.visorlink.app.ui.components.VlTopAppBar
+import org.visorlink.app.ui.components.vlHazeSource
 import org.visorlink.app.ui.components.idcard.VlIdCard
 import org.visorlink.app.ui.idcard.IdSkinInventory
 import org.visorlink.app.ui.idcard.MaskSection
@@ -106,15 +114,51 @@ fun IdCardSettingsScreen(
         val speciesDirty = special && speciesValue.trim() != card.species.orEmpty()
         val modeLeft = rememberCountdown(max(IdCardRules.modeAvailableAt(card), ui.serverWaitUntil))
 
+        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val isDark = cs.surface.luminance() < 0.5f
+
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .vlHazeSource()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+                .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp),
         ) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                VlIdCard(card, me.idCardPerson(), width = 320.dp, accent = me.idCardAccent(), emojis = me.idCardEmojis())
+            if (isM3E) {
+                val podiumShape = RoundedCornerShape(30.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .clip(podiumShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    cs.primaryContainer.copy(alpha = if (isDark) 0.36f else 0.50f),
+                                    cs.surfaceContainerLow.copy(alpha = if (isDark) 0.80f else 0.90f),
+                                )
+                            ),
+                            podiumShape
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    cs.primary.copy(alpha = if (isDark) 0.30f else 0.22f),
+                                    cs.outlineVariant.copy(alpha = 0.14f)
+                                )
+                            ),
+                            podiumShape
+                        )
+                        .padding(vertical = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VlIdCard(card, me.idCardPerson(), width = 312.dp, accent = me.idCardAccent(), emojis = me.idCardEmojis())
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                    VlIdCard(card, me.idCardPerson(), width = 320.dp, accent = me.idCardAccent(), emojis = me.idCardEmojis())
+                }
             }
 
             VlSettingsSection(title = stringResource(R.string.idcard_tab_mode)) {

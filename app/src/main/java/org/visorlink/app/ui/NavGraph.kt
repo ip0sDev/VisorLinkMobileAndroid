@@ -178,15 +178,21 @@ fun VisorLinkNavGraph(
     val vlTokens = VlTheme.tokens
     val glitchNav = vlTokens.glitchMotion
     val reduceMotion = vlTokens.reduceMotion
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
             startDestination = start,
         contentAlignment = Alignment.TopStart,
-        // Переходы учитывают reduceMotion, терминальный стиль Forge и кривые Biolume/M3E
+        // Переходы учитывают reduceMotion, эксперимент (лёгкий переход без scaleOut — убирает лаги Haze),
+        // терминальный стиль Forge и кривые Biolume/M3E
         enterTransition = {
             when {
                 reduceMotion -> EnterTransition.None
+                uiExperiment -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 10 },
+                    animationSpec = tween(durationMillis = 200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                ) + fadeIn(tween(durationMillis = 160))
                 glitchNav -> fadeIn(TerminalMotion.tween(280)) + slideInHorizontally(TerminalMotion.tween(280)) { it / 10 }
                 else -> slideInHorizontally(
                     initialOffsetX = { fullWidth -> fullWidth },
@@ -197,6 +203,7 @@ fun VisorLinkNavGraph(
         exitTransition = {
             when {
                 reduceMotion -> ExitTransition.None
+                uiExperiment -> fadeOut(tween(durationMillis = 140))
                 glitchNav -> fadeOut(TerminalMotion.tween(180))
                 else -> slideOutHorizontally(
                     targetOffsetX = { fullWidth -> -fullWidth / 4 },
@@ -210,6 +217,7 @@ fun VisorLinkNavGraph(
         popEnterTransition = {
             when {
                 reduceMotion -> EnterTransition.None
+                uiExperiment -> fadeIn(tween(durationMillis = 160))
                 glitchNav -> fadeIn(TerminalMotion.tween(280)) + slideInHorizontally(TerminalMotion.tween(280)) { -it / 10 }
                 else -> slideInHorizontally(
                     initialOffsetX = { fullWidth -> -fullWidth / 4 },
@@ -223,6 +231,10 @@ fun VisorLinkNavGraph(
         popExitTransition = {
             when {
                 reduceMotion -> ExitTransition.None
+                uiExperiment -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                ) + fadeOut(tween(durationMillis = 140))
                 glitchNav -> fadeOut(TerminalMotion.tween(180)) + slideOutHorizontally(TerminalMotion.tween(180)) { it / 10 }
                 else -> slideOutHorizontally(
                     targetOffsetX = { fullWidth -> fullWidth },
@@ -231,21 +243,30 @@ fun VisorLinkNavGraph(
             }
         },
         predictivePopEnterTransition = {
-            if (reduceMotion) EnterTransition.None
-            else slideInHorizontally(
-                initialOffsetX = { fullWidth -> -fullWidth / 4 },
-                animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-            ) + scaleIn(
-                initialScale = 0.95f,
-                animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Standard)
-            )
+            when {
+                reduceMotion -> EnterTransition.None
+                uiExperiment -> fadeIn(tween(durationMillis = 160))
+                else -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth / 4 },
+                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
+                ) + scaleIn(
+                    initialScale = 0.95f,
+                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Standard)
+                )
+            }
         },
         predictivePopExitTransition = {
-            if (reduceMotion) ExitTransition.None
-            else slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
-            )
+            when {
+                reduceMotion -> ExitTransition.None
+                uiExperiment -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth / 6 },
+                    animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                ) + fadeOut(tween(durationMillis = 140))
+                else -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = VlDurations.D4, easing = VlCurves.Key)
+                )
+            }
         }
     ) {
 

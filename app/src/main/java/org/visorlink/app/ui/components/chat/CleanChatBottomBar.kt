@@ -296,14 +296,21 @@ fun CleanChatBottomBar(
     )
     val actionBtnShape = RoundedCornerShape(if (isM3E) m3eActionCorner else 16.dp)
     val capsuleBg = if (isM3E) {
-        cs.surfaceContainerHighest
+        cs.surfaceContainerHighest.copy(
+            alpha = if (matte) (if (isDark) 0.80f else 0.88f) else 0.96f
+        )
     } else {
         (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
             alpha = if (matte) (if (isDark) 0.78f else 0.88f) else 0.96f
         )
     }
     val capsuleShadowMod = if (isM3E) {
-        Modifier
+        Modifier.shadow(
+            elevation = 8.dp,
+            shape = capsuleShape,
+            ambientColor = accentColor.copy(alpha = 0.16f),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
+        )
     } else {
         Modifier.shadow(
             elevation = 14.dp,
@@ -313,7 +320,12 @@ fun CleanChatBottomBar(
         )
     }
     val actionShadowMod = if (isM3E) {
-        Modifier
+        Modifier.shadow(
+            elevation = 7.dp,
+            shape = actionBtnShape,
+            ambientColor = (if (isHoldingMic) cs.tertiary else accentColor).copy(alpha = 0.30f),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.16f)
+        )
     } else {
         Modifier.shadow(
             elevation = 10.dp,
@@ -450,28 +462,24 @@ fun CleanChatBottomBar(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                // Цельная капсула ввода (в 2612 — матовое стекло с бликом, в 2613 — плотная тональная капсула M3E)
+                // Цельная капсула ввода: матовый блюр + деликатный верхний блик и световой контур
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .then(capsuleShadowMod)
                         .clip(capsuleShape)
-                        .then(if (isM3E) Modifier else Modifier.vlBackdropBlur())
+                        .vlBackdropBlur()
                         .background(capsuleBg, capsuleShape)
-                        .then(
-                            if (isM3E) Modifier
-                            else Modifier
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = if (isDark) 0.08f else 0.42f),
-                                            Color.Transparent
-                                        )
-                                    ),
-                                    capsuleShape
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isM3E) (if (isDark) 0.06f else 0.34f) else (if (isDark) 0.08f else 0.42f)),
+                                    Color.Transparent
                                 )
-                                .border(capsuleBorder, capsuleShape)
+                            ),
+                            capsuleShape
                         )
+                        .border(capsuleBorder, capsuleShape)
                 ) {
                     // Полоса ответа на сообщение внутри капсулы
                     AnimatedVisibility(
@@ -922,8 +930,12 @@ fun CleanChatBottomBar(
                                 .clip(actionBtnShape)
                                 .background(micBg, actionBtnShape)
                                 .then(
-                                    if (!isM3E && !isHoldingMic && !uiState.isBotGenerating) {
-                                        Modifier.border(1.dp, accentColor.copy(alpha = 0.24f), actionBtnShape)
+                                    if (!isHoldingMic && !uiState.isBotGenerating) {
+                                        Modifier.border(
+                                            1.dp,
+                                            if (isM3E) cs.onSecondaryContainer.copy(alpha = 0.14f) else accentColor.copy(alpha = 0.24f),
+                                            actionBtnShape
+                                        )
                                     } else Modifier
                                 )
                                 .pointerInput(Unit) {
