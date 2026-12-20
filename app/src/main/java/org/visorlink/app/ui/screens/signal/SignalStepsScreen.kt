@@ -10,9 +10,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -32,6 +35,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,8 +76,11 @@ import org.visorlink.app.ui.aegis.AnimatedProtogen
 import org.visorlink.app.ui.aegis.linkVisorColor
 import org.visorlink.app.ui.components.VlButton
 import org.visorlink.app.ui.components.VlCard
+import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.VlTopAppBarButton
 import org.visorlink.app.ui.components.led.VlLedDot
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -95,6 +104,8 @@ fun SignalStepsScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     var showConsent by remember { mutableStateOf(false) }
     var showDisable by remember { mutableStateOf(false) }
@@ -106,18 +117,38 @@ fun SignalStepsScreen(
     }
 
     Scaffold(
+        containerColor = cs.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.step_card_title)) },
-                navigationIcon = {
-                    VlTopAppBarButton(onClick = onNavigateBack) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.signal_back)
+            if (uiExperiment) {
+                VlTopAppBar(
+                    title = {
+                        Text(
+                            stringResource(R.string.step_card_title),
+                            fontWeight = if (isM3E) FontWeight.Black else FontWeight.Bold
                         )
+                    },
+                    navigationIcon = {
+                        VlTopAppBarButton(onClick = onNavigateBack) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.signal_back)
+                            )
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.step_card_title)) },
+                    navigationIcon = {
+                        VlTopAppBarButton(onClick = onNavigateBack) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.signal_back)
+                            )
+                        }
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -131,12 +162,17 @@ fun SignalStepsScreen(
         ) {
             LinkStepsCard(ui)
 
-            VlCard(modifier = Modifier.fillMaxWidth()) {
+            val isDark = cs.surface.luminance() < 0.5f
+            val cardShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)
+            val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+            val pillShape = RoundedCornerShape(50)
+
+            val stepCardContent: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (ui.sensorMissing && !ui.enabled) {
                         Text(
@@ -147,34 +183,68 @@ fun SignalStepsScreen(
                     } else if (!ui.enabled) {
                         Text(
                             text = stringResource(R.string.step_card_desc),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = cs.onSurfaceVariant
                         )
-                        VlButton(onClick = {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context, Manifest.permission.ACTIVITY_RECOGNITION
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) viewModel.enable() else showConsent = true
-                        }) {
-                            Text(stringResource(R.string.step_enable))
+                        if (uiExperiment) {
+                            Button(
+                                onClick = {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.ACTIVITY_RECOGNITION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) viewModel.enable() else showConsent = true
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = pillShape
+                            ) {
+                                Text(stringResource(R.string.step_enable), fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            VlButton(onClick = {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.ACTIVITY_RECOGNITION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) viewModel.enable() else showConsent = true
+                            }) {
+                                Text(stringResource(R.string.step_enable))
+                            }
                         }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Bottom
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = groupDigits(ui.steps),
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurface
-                            )
+                            Column {
+                                Text(
+                                    text = groupDigits(ui.steps),
+                                    style = MaterialTheme.typography.displaySmall,
+                                    fontWeight = if (uiExperiment) FontWeight.Black else FontWeight.Bold,
+                                    color = cs.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.step_today),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                            if (uiExperiment && ui.serverAwarded > 0) {
+                                Surface(
+                                    shape = pillShape,
+                                    color = cs.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "+${ui.serverAwarded} Bits",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                         }
-                        Text(
-                            text = stringResource(R.string.step_today),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant
-                        )
 
                         val next = StepCounterModel.nextThreshold(ui.steps, ui.thresholds)
                         val prevThreshold = ui.thresholds.lastOrNull { it <= ui.steps }
@@ -185,7 +255,12 @@ fun SignalStepsScreen(
                         }
                         LinearProgressIndicator(
                             progress = { progress.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (uiExperiment) 10.dp else 4.dp)
+                                .clip(pillShape),
+                            color = cs.primary,
+                            trackColor = cs.surfaceContainerHighest
                         )
                         if (next != null) {
                             val perThreshold =
@@ -199,11 +274,12 @@ fun SignalStepsScreen(
                             Text(
                                 text = stringResource(R.string.step_all_reached),
                                 style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = cs.primary
                             )
                         }
 
-                        if (ui.serverAwarded > 0) {
+                        if (!uiExperiment && ui.serverAwarded > 0) {
                             Text(
                                 text = stringResource(R.string.step_earned, ui.serverAwarded),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -250,10 +326,41 @@ fun SignalStepsScreen(
                             color = cs.onSurfaceVariant.copy(alpha = 0.7f)
                         )
 
-                        VlButton(onClick = { showDisable = true }) {
-                            Text(stringResource(R.string.step_disable))
+                        if (uiExperiment) {
+                            Button(
+                                onClick = { showDisable = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = pillShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = cs.errorContainer,
+                                    contentColor = cs.onErrorContainer
+                                )
+                            ) {
+                                Text(stringResource(R.string.step_disable), fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            VlButton(onClick = { showDisable = true }) {
+                                Text(stringResource(R.string.step_disable))
+                            }
                         }
                     }
+                }
+            }
+
+            if (uiExperiment) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = cardShape,
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+                ) {
+                    stepCardContent()
+                }
+            } else {
+                VlCard(modifier = Modifier.fillMaxWidth()) {
+                    stepCardContent()
                 }
             }
         }

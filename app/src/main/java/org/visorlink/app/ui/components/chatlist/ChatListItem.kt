@@ -697,7 +697,6 @@ private fun CleanChatListItem(
             Box(
                 modifier = Modifier
                     .size(avatarSize)
-                    .clip(avatarClipShape)
             ) {
                 if (isInvites) {
                     InvitesIcon(size = avatarSize)

@@ -184,34 +184,34 @@ class AppFlagsTest {
     }
 
     @Test
-    fun `ui experiment 2612 flag follows server and override rules`() {
-        assertEquals("vl_ui_expirement_2612", AppFlags.UI_EXPERIMENT_2612)
-        assertFalse(flags().uiExperiment2612)
-        assertTrue(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to true)).uiExperiment2612)
-        // В релизе локальное переопределение может только выключить флаг
-        assertFalse(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to true), mapOf(AppFlags.UI_EXPERIMENT_2612 to false)).uiExperiment2612)
-        assertFalse(flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to true)).uiExperiment2612)
-        // В debug флаг доступен во Flipper и может быть включён локально без сервера
-        val debugFlags = flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2612 to true), isDebug = true)
-        assertTrue(AppFlags.UI_EXPERIMENT_2612 in debugFlags.flippableKeys)
-        assertTrue(debugFlags.uiExperiment2612)
-        // Поддержка числовых значений с сервера (0 — выкл, >0 — вкл)
-        assertTrue(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 1)).uiExperiment2612)
-        assertFalse(flags(mapOf(AppFlags.UI_EXPERIMENT_2612 to 0)).uiExperiment2612)
+    fun `design m3e refresh flag merges 2612 and 2613 and follows override rules`() {
+        assertEquals("design_m3e_refresh", AppFlags.DESIGN_M3E_REFRESH)
+        assertFalse(flags().designM3eRefresh)
+        assertFalse(flags().uiExperimentAny)
+        assertTrue(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to true)).designM3eRefresh)
+        assertTrue(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to 1)).designM3eRefresh)
+        assertFalse(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to 0)).designM3eRefresh)
+        // В релизе локально флаг можно только выключить
+        assertFalse(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to true), mapOf(AppFlags.DESIGN_M3E_REFRESH to false)).designM3eRefresh)
+        assertFalse(flags(overrides = mapOf(AppFlags.DESIGN_M3E_REFRESH to true)).designM3eRefresh)
+        // В debug флаг доступен во Flipper и включается локально
+        val debugOn = flags(overrides = mapOf(AppFlags.DESIGN_M3E_REFRESH to true), isDebug = true)
+        assertTrue(AppFlags.DESIGN_M3E_REFRESH in debugOn.flippableKeys)
+        assertTrue(debugOn.designM3eRefresh)
+        assertTrue(debugOn.uiExperimentAny)
+        // Старые флаги перенесены в REMOVED_KEYS
+        assertTrue("vl_ui_expirement_2612" in AppFlags.REMOVED_KEYS)
+        assertTrue("vl_ui_expirement_2613" in AppFlags.REMOVED_KEYS)
     }
 
     @Test
-    fun `ui experiment 2613 flag enables M3 Expressive variation`() {
-        assertEquals("vl_ui_expirement_2613", AppFlags.UI_EXPERIMENT_2613)
-        assertFalse(flags().uiExperiment2613)
-        assertFalse(flags().uiExperimentAny)
-        val serverOn = flags(mapOf(AppFlags.UI_EXPERIMENT_2613 to true))
-        assertTrue(serverOn.uiExperiment2613)
-        assertTrue(serverOn.uiExperimentAny)
-        assertFalse(serverOn.uiExperiment2612)
-        val debugOn = flags(overrides = mapOf(AppFlags.UI_EXPERIMENT_2613 to true), isDebug = true)
-        assertTrue(AppFlags.UI_EXPERIMENT_2613 in debugOn.flippableKeys)
-        assertTrue(debugOn.uiExperiment2613)
-        assertTrue(debugOn.uiExperimentAny)
+    fun `chat list pill refresh flag follows server and debug override rules`() {
+        assertEquals("chat_list_pill_refresh", AppFlags.CHAT_LIST_PILL_REFRESH)
+        assertFalse(flags().chatListPillRefresh)
+        assertTrue(flags(mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true)).chatListPillRefresh)
+        assertFalse(flags(overrides = mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true)).chatListPillRefresh)
+        val debugOn = flags(overrides = mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true), isDebug = true)
+        assertTrue(AppFlags.CHAT_LIST_PILL_REFRESH in debugOn.flippableKeys)
+        assertTrue(debugOn.chatListPillRefresh)
     }
 }

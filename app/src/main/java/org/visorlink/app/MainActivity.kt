@@ -203,8 +203,9 @@ class MainActivity : AppCompatActivity() {
                   org.visorlink.app.ui.theme.LocalViewerTheme provides shownTheme,
                   org.visorlink.app.ui.idcard.LocalIdModeState provides idModeState,
                   org.visorlink.app.ui.components.LocalVlHazeSession provides vlHazeSession,
-                  org.visorlink.app.ui.theme.LocalUiExperiment2612 provides appFlags.uiExperimentAny,
-                  org.visorlink.app.ui.theme.LocalUiExperiment2613 provides appFlags.uiExperiment2613,
+                  org.visorlink.app.ui.theme.LocalUiExperiment2612 provides appFlags.designM3eRefresh,
+                  org.visorlink.app.ui.theme.LocalUiExperiment2613 provides appFlags.designM3eRefresh,
+                  org.visorlink.app.ui.theme.LocalChatListPillRefresh provides appFlags.chatListPillRefresh,
               ) {
                 ServiceModeGuard(authViewModel = authViewModel) {
                     AppCheckGuard {

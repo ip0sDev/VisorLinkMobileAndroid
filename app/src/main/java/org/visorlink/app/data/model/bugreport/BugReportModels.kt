@@ -11,7 +11,7 @@ data class BugReportRequest(
     @SerializedName("stepsToReproduce") val stepsToReproduce: String? = null,
     @SerializedName("expectedBehavior") val expectedBehavior: String? = null,
     @SerializedName("actualBehavior") val actualBehavior: String? = null,
-    @SerializedName("category") val category: String = "other", // ui, chat, calls, media, auth, other
+    @SerializedName("category") val category: String = "other", // ui, chat, calls, media, auth, suggestion, other
     @SerializedName("severity") val severity: String = "medium", // low, medium, high, critical
     @SerializedName("platform") val platform: String = "android",
     @SerializedName("appVersion") val appVersion: String,

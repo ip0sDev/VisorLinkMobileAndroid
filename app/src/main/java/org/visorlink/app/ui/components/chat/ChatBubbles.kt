@@ -375,7 +375,7 @@ private fun AlbumGrid(
         Box(
             Modifier
                 .widthIn(max = maxBubbleWidth)
-                .heightIn(max = 450.dp)
+                .heightIn(min = 120.dp, max = 420.dp)
         ) {
             AlbumImageItem(
                 image = images[0],
@@ -388,13 +388,115 @@ private fun AlbumGrid(
             )
         }
     } else if (count == 2) {
-        // Два фото: в ряд, каждое с его естественным соотношением
-        Box(
-            Modifier
+        // Два фото: равная высота, без пустых дыр и чрезмерного вытягивания
+        Row(
+            modifier = Modifier
                 .width(maxBubbleWidth)
+                .height(220.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                images.forEachIndexed { index, image ->
+            images.forEachIndexed { index, image ->
+                AlbumImageItem(
+                    image = image,
+                    isRevealed = index in revealedIndices,
+                    onReveal = { onReveal(index) },
+                    onClick = { onClick(index) },
+                    onDoubleTap = onDoubleTap,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    useCardShape = false
+                )
+            }
+        }
+    } else if (count == 3) {
+        // Мозаика 3 фото (как в Telegram): одно крупное слева + два друг под другом справа
+        Row(
+            modifier = Modifier
+                .width(maxBubbleWidth)
+                .height(260.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            AlbumImageItem(
+                image = images[0],
+                isRevealed = 0 in revealedIndices,
+                onReveal = { onReveal(0) },
+                onClick = { onClick(0) },
+                onDoubleTap = onDoubleTap,
+                modifier = Modifier
+                    .weight(1.3f)
+                    .fillMaxHeight(),
+                useCardShape = false
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                for (index in 1..2) {
+                    AlbumImageItem(
+                        image = images[index],
+                        isRevealed = index in revealedIndices,
+                        onReveal = { onReveal(index) },
+                        onClick = { onClick(index) },
+                        onDoubleTap = onDoubleTap,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        useCardShape = false
+                    )
+                }
+            }
+        }
+    } else if (count == 4) {
+        // Сетка 2×2 без вложенного LazyVerticalGrid
+        Column(
+            modifier = Modifier
+                .width(maxBubbleWidth)
+                .height(260.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            for (row in 0..1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    for (col in 0..1) {
+                        val index = row * 2 + col
+                        AlbumImageItem(
+                            image = images[index],
+                            isRevealed = index in revealedIndices,
+                            onReveal = { onReveal(index) },
+                            onClick = { onClick(index) },
+                            onDoubleTap = onDoubleTap,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            useCardShape = false
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        // 5+ фото: верхний ряд 2 крупных + нижние ряды по 3 (без вложенного LazyVerticalGrid)
+        val capped = images.take(10)
+        val topRow = capped.take(2)
+        val restRows = capped.drop(2).chunked(3)
+        Column(
+            modifier = Modifier.width(maxBubbleWidth),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(145.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                topRow.forEachIndexed { index, image ->
                     AlbumImageItem(
                         image = image,
                         isRevealed = index in revealedIndices,
@@ -403,42 +505,42 @@ private fun AlbumGrid(
                         onDoubleTap = onDoubleTap,
                         modifier = Modifier
                             .weight(1f)
-                            .wrapContentHeight(),
+                            .fillMaxHeight(),
                         useCardShape = false
                     )
                 }
             }
-        }
-    } else {
-        // 3+ фото: сетка с квадратными ячейками
-        val columns = if (count == 4) 2 else 3
-        val itemSize = (maxBubbleWidth - (spacing * (columns - 1))) / columns
-        val rows = (minOf(count, 10) + columns - 1) / columns
-        val gridHeight = (itemSize * rows) + (spacing * (rows - 1))
-
-        Box(Modifier.width(maxBubbleWidth).height(gridHeight)) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(0.dp),
-                horizontalArrangement = Arrangement.spacedBy(spacing),
-                verticalArrangement = Arrangement.spacedBy(spacing),
-                userScrollEnabled = false
-            ) {
-                itemsIndexed(images.take(10)) { index, image ->
-                    Box(Modifier.aspectRatio(1f)) {
-                        AlbumImageItem(
-                            image = image,
-                            isRevealed = index in revealedIndices,
-                            onReveal = { onReveal(index) },
-                            onClick = { onClick(index) },
-                            onDoubleTap = onDoubleTap,
-                            modifier = Modifier.fillMaxSize(),
-                            useCardShape = false
-                        )
-                        if (index == 9 && images.size > 10) {
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) {
-                                Text("+${images.size - 9}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            var offsetIndex = 2
+            restRows.forEach { rowImages ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(98.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    rowImages.forEach { image ->
+                        val index = offsetIndex++
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            AlbumImageItem(
+                                image = image,
+                                isRevealed = index in revealedIndices,
+                                onReveal = { onReveal(index) },
+                                onClick = { onClick(index) },
+                                onDoubleTap = onDoubleTap,
+                                modifier = Modifier.fillMaxSize(),
+                                useCardShape = false
+                            )
+                            if (index == 9 && images.size > 10) {
+                                Box(
+                                    Modifier.fillMaxSize().background(Color.Black.copy(0.5f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("+${images.size - 9}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                }
                             }
                         }
                     }

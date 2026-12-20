@@ -51,6 +51,8 @@ import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.liquidPopIn
 import org.visorlink.app.ui.components.rememberLiquidJellyState
 import org.visorlink.app.ui.components.rememberLiquidPopProgress
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.vlHairline
 import org.visorlink.app.ui.theme.vlInset
@@ -64,6 +66,8 @@ fun MusicLibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
     val addJelly = rememberLiquidJellyState()
@@ -96,16 +100,16 @@ fun MusicLibraryScreen(
             topBar = {
                 Column {
                     VlTopAppBar(
-                        modifier = Modifier.liquidJelly(topBarJelly),
+                        modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(topBarJelly),
                         title = {
                             Text(
                                 text = uiState.selectedPlaylist?.title ?: stringResource(R.string.music_title),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
                             )
                         },
                         navigationIcon = {
                             org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
-                                topBarJelly.press(0.06f)
+                                if (!uiExperiment) topBarJelly.press(0.06f)
                                 if (uiState.selectedPlaylist != null) {
                                     viewModel.selectPlaylist(null)
                                 } else {
@@ -119,10 +123,10 @@ fun MusicLibraryScreen(
                             if (uiState.selectedTab == 0 && uiState.selectedPlaylist == null) {
                                 org.visorlink.app.ui.components.VlTopAppBarButton(
                                     onClick = {
-                                        addJelly.pulse(0.12f)
+                                        if (!uiExperiment) addJelly.pulse(0.12f)
                                         showCreatePlaylistDialog = true
                                     },
-                                    modifier = Modifier.liquidJelly(addJelly)
+                                    modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(addJelly)
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = "Create playlist")
                                 }
@@ -140,13 +144,47 @@ fun MusicLibraryScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            NeumorphicLiquidSegmentedControl(
-                                tabs = tabTitles,
-                                selectedIndex = uiState.selectedTab,
-                                onTabSelected = { viewModel.setTab(it) }
-                            )
+                            if (uiExperiment) {
+                                val cs = MaterialTheme.colorScheme
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(cs.surfaceContainerHigh)
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    tabTitles.forEachIndexed { index, title ->
+                                        val isSelected = uiState.selectedTab == index
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (isSelected) cs.primary else Color.Transparent)
+                                                .clickable { viewModel.setTab(index) }
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                NeumorphicLiquidSegmentedControl(
+                                    tabs = tabTitles,
+                                    selectedIndex = uiState.selectedTab,
+                                    onTabSelected = { viewModel.setTab(it) }
+                                )
+                            }
                         }
                     }
                 }
@@ -180,8 +218,11 @@ fun MusicLibraryScreen(
                     when (uiState.selectedTab) {
                         0 -> PlaylistsTabView(
                             playlists = uiState.playlists,
+                            uiExperiment = uiExperiment,
+                            isM3E = isM3E,
                             onPlaylistClick = { playlist -> viewModel.selectPlaylist(playlist) },
-                            onDeletePlaylist = { id -> viewModel.deletePlaylist(id) }
+                            onDeletePlaylist = { id -> viewModel.deletePlaylist(id) },
+                            onCreatePlaylist = { showCreatePlaylistDialog = true }
                         )
                         1 -> AllTracksTabView(
                             tracks = uiState.allTracks,
@@ -274,7 +315,8 @@ private fun MusicSearchBar(
 ) {
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
-    val shape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(26.dp))
+    val uiExperiment = LocalUiExperiment2612.current
+    val shape = if (uiExperiment) RoundedCornerShape(50) else VlTheme.tokens.shapes.adapt(RoundedCornerShape(26.dp))
     val clearJelly = rememberLiquidJellyState()
 
     OutlinedTextField(
@@ -288,10 +330,10 @@ private fun MusicSearchBar(
             if (searchQuery.isNotEmpty()) {
                 IconButton(
                     onClick = {
-                        clearJelly.pulse(0.15f)
+                        if (!uiExperiment) clearJelly.pulse(0.15f)
                         onSearchChange("")
                     },
-                    modifier = Modifier.liquidJelly(clearJelly)
+                    modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(clearJelly)
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Clear", tint = cs.onSurfaceVariant)
                 }
@@ -300,16 +342,16 @@ private fun MusicSearchBar(
         singleLine = true,
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = cs.surfaceContainerHigh.copy(alpha = 0.5f),
-            unfocusedContainerColor = cs.surfaceContainerLow.copy(alpha = 0.5f),
+            focusedContainerColor = if (uiExperiment) cs.surfaceContainerLow else cs.surfaceContainerHigh.copy(alpha = 0.5f),
+            unfocusedContainerColor = cs.surfaceContainerLow.copy(alpha = if (uiExperiment) 1f else 0.5f),
             focusedBorderColor = cs.primary,
-            unfocusedBorderColor = cs.outlineVariant.copy(alpha = 0.35f)
+            unfocusedBorderColor = cs.outlineVariant.copy(alpha = 0.45f)
         ),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .then(
-                if (tokens.structure.enabled) Modifier.vlInset(tokens.structure, shape)
+                if (!uiExperiment && tokens.structure.enabled) Modifier.vlInset(tokens.structure, shape)
                 else Modifier
             )
     )
@@ -320,8 +362,11 @@ private fun MusicSearchBar(
 @Composable
 private fun PlaylistsTabView(
     playlists: List<MusicPlaylist>,
+    uiExperiment: Boolean = false,
+    isM3E: Boolean = false,
     onPlaylistClick: (MusicPlaylist) -> Unit,
-    onDeletePlaylist: (String) -> Unit
+    onDeletePlaylist: (String) -> Unit,
+    onCreatePlaylist: () -> Unit = {}
 ) {
     if (playlists.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -337,6 +382,107 @@ private fun PlaylistsTabView(
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
+
+    if (uiExperiment) {
+        val cardShape = RoundedCornerShape(if (isM3E) 24.dp else 20.dp)
+        val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 140.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            itemsIndexed(playlists, key = { _, it -> it.id }) { _, playlist ->
+                val isFavorites = playlist.isDefault
+                val iconTint = if (isFavorites) Color(0xFFE11D48) else cs.onPrimaryContainer
+                val iconBg = if (isFavorites) Color(0xFFE11D48).copy(alpha = 0.14f) else cs.primaryContainer
+
+                Surface(
+                    shape = cardShape,
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .clickable { onPlaylistClick(playlist) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(iconBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isFavorites) Icons.Default.Favorite else Icons.Default.QueueMusic,
+                                contentDescription = null,
+                                tint = iconTint,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        Spacer(Modifier.width(14.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = playlist.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${playlist.trackCount} треков",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+
+                        if (!playlist.isDefault) {
+                            IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Delete playlist",
+                                    tint = cs.error
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(4.dp))
+                FilledTonalButton(
+                    onClick = onCreatePlaylist,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = cs.primaryContainer.copy(alpha = 0.65f),
+                        contentColor = cs.onPrimaryContainer
+                    )
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.music_playlist_create), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

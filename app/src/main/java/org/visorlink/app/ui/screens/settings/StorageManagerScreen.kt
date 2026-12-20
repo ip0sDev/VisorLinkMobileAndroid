@@ -9,6 +9,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +39,8 @@ import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.rememberLiquidJellyState
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.ThemeViewModel
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
@@ -54,11 +58,13 @@ fun StorageManagerScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = rememberHaptic()
     val hapticEnabled by themeViewModel.hapticEnabled.collectAsStateWithLifecycle()
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
 
     LaunchedEffect(Unit) {
-        topBarJelly.pulse(0.06f)
+        if (!uiExperiment) topBarJelly.pulse(0.06f)
     }
 
     val googleAuthLauncher = rememberLauncherForActivityResult(
@@ -101,12 +107,17 @@ fun StorageManagerScreen(
             containerColor = Color.Transparent,
             topBar = {
                 VlTopAppBar(
-                    modifier = Modifier.liquidJelly(topBarJelly),
-                    title = { Text(stringResource(R.string.storage_title), fontWeight = FontWeight.Bold) },
+                    modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(topBarJelly),
+                    title = {
+                        Text(
+                            stringResource(R.string.storage_title),
+                            fontWeight = if (isM3E) FontWeight.Black else FontWeight.Bold
+                        )
+                    },
                     navigationIcon = {
                         org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
-                            topBarJelly.press(0.06f)
+                            if (!uiExperiment) topBarJelly.press(0.06f)
                             onNavigateBack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
@@ -115,7 +126,7 @@ fun StorageManagerScreen(
                     actions = {
                         org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
-                            topBarJelly.press(0.06f)
+                            if (!uiExperiment) topBarJelly.press(0.06f)
                             viewModel.refresh()
                         }) {
                             Icon(Icons.Default.Refresh, stringResource(R.string.action_refresh))
@@ -136,7 +147,9 @@ fun StorageManagerScreen(
                         isConnected = uiState.isConnected,
                         accountEmail = uiState.accountEmail,
                         isConnecting = uiState.isConnecting,
-                        modifier = Modifier.liquidPillCardSlideOut(index = 0),
+                        uiExperiment = uiExperiment,
+                        isM3E = isM3E,
+                        modifier = if (uiExperiment) Modifier else Modifier.liquidPillCardSlideOut(index = 0),
                         onConnectClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
                             viewModel.connectGoogleDrive { pendingIntent ->
@@ -152,13 +165,15 @@ fun StorageManagerScreen(
                 }
 
                 item {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(if (uiExperiment) 12.dp else 16.dp))
                 }
 
                 // ── Firebase Storage Cloud Card ──────────────────────────────
                 item {
                     FirebaseStorageCloudCard(
-                        modifier = Modifier.liquidPillCardSlideOut(index = 1)
+                        uiExperiment = uiExperiment,
+                        isM3E = isM3E,
+                        modifier = if (uiExperiment) Modifier else Modifier.liquidPillCardSlideOut(index = 1)
                     )
                 }
 
@@ -201,8 +216,187 @@ private fun GoogleDriveStorageCard(
     isConnecting: Boolean,
     onConnectClick: () -> Unit,
     onDisconnectClick: () -> Unit,
+    uiExperiment: Boolean = false,
+    isM3E: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        val isDark = cs.surface.luminance() < 0.5f
+        val okColor = Color(0xFF10B981)
+        val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+        val pillShape = RoundedCornerShape(50)
+
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(cs.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudQueue,
+                            contentDescription = null,
+                            tint = cs.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.storage_gdrive_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface
+                        )
+                        Surface(
+                            shape = pillShape,
+                            color = if (isConnected) okColor.copy(alpha = 0.14f) else cs.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isConnected) okColor else cs.onSurfaceVariant.copy(alpha = 0.6f))
+                                )
+                                Text(
+                                    text = if (isConnected) stringResource(R.string.storage_gdrive_connected) else stringResource(R.string.storage_gdrive_not_connected),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isConnected) okColor else cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isConnected && !accountEmail.isNullOrBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isM3E) cs.surfaceContainerLowest else cs.surfaceContainerHigh.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = cs.primary
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = accountEmail,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = stringResource(R.string.storage_gdrive_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    lineHeight = 19.sp
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                if (isConnecting) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    }
+                } else if (isConnected) {
+                    Button(
+                        onClick = onDisconnectClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = pillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cs.errorContainer,
+                            contentColor = cs.onErrorContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LinkOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.storage_gdrive_disconnect_btn),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onConnectClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = pillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cs.primary,
+                            contentColor = cs.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddLink,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.storage_gdrive_connect_btn),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     VlSurface(
         modifier = modifier
             .fillMaxWidth()
@@ -344,8 +538,93 @@ private fun GoogleDriveStorageCard(
 
 @Composable
 private fun FirebaseStorageCloudCard(
+    uiExperiment: Boolean = false,
+    isM3E: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        val isDark = cs.surface.luminance() < 0.5f
+        val okColor = Color(0xFF10B981)
+        val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+        val pillShape = RoundedCornerShape(50)
+
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(cs.secondaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudDone,
+                            contentDescription = null,
+                            tint = cs.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.storage_firebase_cloud_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface
+                        )
+                        Surface(
+                            shape = pillShape,
+                            color = okColor.copy(alpha = 0.14f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(okColor)
+                                )
+                                Text(
+                                    text = stringResource(R.string.storage_gdrive_connected),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = okColor
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = stringResource(R.string.storage_firebase_cloud_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    lineHeight = 19.sp
+                )
+            }
+        }
+        return
+    }
+
     VlSurface(
         modifier = modifier
             .fillMaxWidth()

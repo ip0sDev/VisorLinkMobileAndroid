@@ -1163,22 +1163,152 @@ fun SettingsScreen(
     }
 
     if (showTgBindingDialog) {
+        val code = tgCode
+        val tgBotUrl = code?.let { "https://t.me/VisorLinkBot?start=$it" }
+        val commandText = code?.let { "/start $it" }
+        val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+
         VlAlertDialog(
             onDismissRequest = { showTgBindingDialog = false },
             title = { Text("Привязка Telegram") },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     if (isGeneratingTgCode) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp), color = MaterialTheme.colorScheme.primary)
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(vertical = 16.dp)
+                                .size(36.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     } else if (tgError != null) {
-                        Text(tgError!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    } else if (tgCode != null) {
-                        Text(text = tgCode!!, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp), color = VlCategoryTint.Telegram, modifier = Modifier.padding(vertical = 16.dp))
-                        Text("Отправьте нашему боту в Telegram команду:", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(8.dp)), modifier = Modifier.padding(vertical = 12.dp)) {
-                            Text("/start ${tgCode!!}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold))
+                        Text(
+                            text = tgError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                    } else if (code != null && commandText != null && tgBotUrl != null) {
+                        // Код привязки
+                        Surface(
+                            color = VlCategoryTint.Telegram.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = code,
+                                textAlign = TextAlign.Center,
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 7.sp
+                                ),
+                                color = VlCategoryTint.Telegram,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 14.dp)
+                            )
                         }
-                        Text("Срок действия кода — 5 минут.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f))
+
+                        // Понятная инструкция
+                        Text(
+                            text = "Нажмите кнопку ниже — откроется бот @VisorLinkBot с готовой командой. В Telegram просто нажмите «Старт».",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+
+                        // Кнопка прямого перехода в @VisorLinkBot с командой /start <code>
+                        Button(
+                            onClick = {
+                                val opened = runCatching {
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(tgBotUrl)
+                                    )
+                                    context.startActivity(intent)
+                                    true
+                                }.getOrDefault(false)
+                                if (!opened) {
+                                    clipboardManager?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("Telegram command", commandText)
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        "Не удалось открыть Telegram. Команда скопирована",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VlCategoryTint.Telegram,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Открыть @VisorLinkBot",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        // Копирование команды вручную (если нужно)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    clipboardManager?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("Telegram command", commandText)
+                                    )
+                                    Toast.makeText(context, "Команда скопирована", Toast.LENGTH_SHORT).show()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = commandText,
+                                    style = TextStyle(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Скопировать команду",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Срок действия кода — 5 минут.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
                     }
                 }
             },

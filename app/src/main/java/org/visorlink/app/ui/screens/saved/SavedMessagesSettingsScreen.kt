@@ -22,12 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.visorlink.app.ui.components.*
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.ThemeViewModel
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -44,11 +47,13 @@ fun SavedMessagesSettingsScreen(
 
     val hapticEnabled by themeViewModel.hapticEnabled.collectAsStateWithLifecycle()
     val haptic = rememberHaptic()
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
 
     LaunchedEffect(Unit) {
-        topBarJelly.pulse(0.06f)
+        if (!uiExperiment) topBarJelly.pulse(0.06f)
     }
 
     val pinEnabled = uiState.settings?.pinEnabled == true
@@ -91,12 +96,17 @@ fun SavedMessagesSettingsScreen(
             containerColor = Color.Transparent,
             topBar = {
                 VlTopAppBar(
-                    modifier = Modifier.liquidJelly(topBarJelly),
-                    title = { Text("Настройки Избранного", fontWeight = FontWeight.Bold) },
+                    modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(topBarJelly),
+                    title = {
+                        Text(
+                            "Настройки Избранного",
+                            fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
+                        )
+                    },
                     navigationIcon = {
                         org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
-                            topBarJelly.press(0.06f)
+                            if (!uiExperiment) topBarJelly.press(0.06f)
                             onNavigateBack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад")
@@ -105,6 +115,295 @@ fun SavedMessagesSettingsScreen(
                 )
             }
         ) { padding ->
+            if (uiExperiment) {
+                val cs = MaterialTheme.colorScheme
+                val isDark = cs.surface.luminance() < 0.5f
+                val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+                val cardShape = RoundedCornerShape(if (isM3E) 24.dp else 20.dp)
+                val cardBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 4.dp))
+
+                    Text(
+                        text = "PIN-ЗАЩИТА И ШИФРОВАНИЕ",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.primary,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = cardShape,
+                        color = cardBg,
+                        border = cardBorder
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            // PIN-блокировка
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        haptic.perform(HapticType.SELECTION, hapticEnabled)
+                                        if (!pinEnabled) showSetPinDialog = true
+                                        else showDisablePinDialog = true
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(if (pinEnabled) cs.primaryContainer else cs.surfaceContainerHigh),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (pinEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
+                                        contentDescription = null,
+                                        tint = if (pinEnabled) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "PIN-блокировка",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurface
+                                    )
+                                    Text(
+                                        text = if (pinEnabled) "Включена · шифрование текстов активно" else "Отключена · данные не шифруются",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = pinEnabled,
+                                    onCheckedChange = {
+                                        haptic.perform(HapticType.SELECTION, hapticEnabled)
+                                        if (it) showSetPinDialog = true
+                                        else showDisablePinDialog = true
+                                    }
+                                )
+                            }
+
+                            if (pinEnabled) {
+                                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f))
+
+                                // Автоблокировка
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.primaryContainer.copy(alpha = 0.7f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Timer,
+                                                contentDescription = null,
+                                                tint = cs.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "Автоблокировка",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurface
+                                            )
+                                            Text(
+                                                text = when (lockTimeout) {
+                                                    0 -> "Немедленно при выходе"
+                                                    1 -> "Через 1 минуту"
+                                                    else -> "Через $lockTimeout минут"
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = cs.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val options = listOf(0 to "Сразу", 5 to "5 мин", 15 to "15 мин", 60 to "1 ч")
+                                        options.forEach { (value, label) ->
+                                            val selected = lockTimeout == value
+                                            val pillShape = RoundedCornerShape(50)
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(pillShape)
+                                                    .background(if (selected) cs.primary else cs.surfaceContainerHigh)
+                                                    .border(
+                                                        1.dp,
+                                                        if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.35f),
+                                                        pillShape
+                                                    )
+                                                    .clickable {
+                                                        haptic.perform(HapticType.SELECTION, hapticEnabled)
+                                                        viewModel.updateLockTimeout(value)
+                                                    }
+                                                    .padding(vertical = 9.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (canRotate) {
+                                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f))
+
+                                    // Сбросить ключ восстановления (без обрезки заголовка)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                haptic.perform(HapticType.SELECTION, hapticEnabled)
+                                                showResetKeyDialog = true
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.secondaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Key,
+                                                contentDescription = null,
+                                                tint = cs.onSecondaryContainer,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Сбросить ключ восстановления",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurface,
+                                                maxLines = 2
+                                            )
+                                            Text(
+                                                text = "Новый recovery-код взамен старого · нужен текущий PIN",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = cs.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = cs.onSurfaceVariant.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = pinEnabled,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Surface(
+                            shape = cardShape,
+                            color = cs.primaryContainer.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(cs.primary.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = cs.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Шифрование включено",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary
+                                    )
+                                }
+                                Text(
+                                    text = "Текстовые сообщения зашифрованы на устройстве (AES-GCM-256). Сервер не может их прочитать — только вы, зная PIN.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurface
+                                )
+                                HorizontalDivider(color = cs.primary.copy(alpha = 0.15f))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = cs.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Фото и голосовые НЕ шифруются.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(padding.calculateBottomPadding() + 24.dp))
+                }
+            } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -217,6 +516,7 @@ fun SavedMessagesSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(padding.calculateBottomPadding() + 32.dp))
+            }
             }
         }
     }

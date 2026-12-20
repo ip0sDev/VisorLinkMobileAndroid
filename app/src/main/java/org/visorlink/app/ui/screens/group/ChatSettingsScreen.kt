@@ -9,6 +9,7 @@ import org.visorlink.app.ui.theme.VlTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
@@ -348,24 +352,65 @@ fun ChatSettingsScreen(
         }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
+            val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
             // Tab row
-            TabRow(selectedTabIndex = uiState.selectedTab) {
-                Tab(
-                    selected = uiState.selectedTab == 0,
-                    onClick = { viewModel.selectTab(0) },
-                    text = { Text(stringResource(R.string.settings_tab_info)) }
-                )
-                Tab(
-                    selected = uiState.selectedTab == 1,
-                    onClick = { viewModel.selectTab(1) },
-                    text = { Text(stringResource(R.string.settings_tab_members)) }
-                )
-                if (uiState.isAdmin) {
+            if (uiExperiment) {
+                val cs = MaterialTheme.colorScheme
+                val tabItems = buildList {
+                    add(0 to stringResource(R.string.settings_tab_info))
+                    add(1 to stringResource(R.string.settings_tab_members))
+                    if (uiState.isAdmin) add(2 to stringResource(R.string.settings_tab_moderation))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(cs.surfaceContainerHigh)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tabItems.forEach { (tabIdx, title) ->
+                        val isSelected = uiState.selectedTab == tabIdx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) cs.primary else Color.Transparent)
+                                .clickable { viewModel.selectTab(tabIdx) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            } else {
+                TabRow(selectedTabIndex = uiState.selectedTab) {
                     Tab(
-                        selected = uiState.selectedTab == 2,
-                        onClick = { viewModel.selectTab(2) },
-                        text = { Text(stringResource(R.string.settings_tab_moderation)) }
+                        selected = uiState.selectedTab == 0,
+                        onClick = { viewModel.selectTab(0) },
+                        text = { Text(stringResource(R.string.settings_tab_info)) }
                     )
+                    Tab(
+                        selected = uiState.selectedTab == 1,
+                        onClick = { viewModel.selectTab(1) },
+                        text = { Text(stringResource(R.string.settings_tab_members)) }
+                    )
+                    if (uiState.isAdmin) {
+                        Tab(
+                            selected = uiState.selectedTab == 2,
+                            onClick = { viewModel.selectTab(2) },
+                            text = { Text(stringResource(R.string.settings_tab_moderation)) }
+                        )
+                    }
                 }
             }
 
@@ -446,10 +491,20 @@ private fun InfoTab(
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Text(
-                            if (isChannel) "📢" else (chat.name.firstOrNull()?.uppercase() ?: "G"),
-                            fontSize = 28.sp
-                        )
+                        if (isChannel) {
+                            Icon(
+                                imageVector = Icons.Default.Campaign,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        } else {
+                            Text(
+                                chat.name.firstOrNull()?.uppercase() ?: "G",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.width(16.dp))
@@ -518,40 +573,59 @@ private fun InfoTab(
                 SettingsSectionHeader(stringResource(R.string.settings_section_invite_link))
             }
             item {
-                Card(
+                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                val cs = MaterialTheme.colorScheme
+                val isDark = cs.surface.luminance() < 0.5f
+                val cardShape = if (uiExperiment) RoundedCornerShape(22.dp) else MaterialTheme.shapes.large
+                val cardColor = if (uiExperiment) cs.surfaceContainerLow else cs.surfaceVariant
+                val cardBorder = if (uiExperiment) BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)) else null
+                val btnShape = if (uiExperiment) RoundedCornerShape(50) else MaterialTheme.shapes.medium
+
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    shape = cardShape,
+                    color = cardColor,
+                    border = cardBorder
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         val link = uiState.inviteLink.ifEmpty { chat.settings.inviteLink }
                         if (!link.isNullOrEmpty()) {
-                            Text(
-                                link,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (uiExperiment) cs.surfaceContainerLowest else Color.Transparent
+                            ) {
+                                Text(
+                                    link,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = if (uiExperiment) Modifier.padding(horizontal = 12.dp, vertical = 10.dp) else Modifier
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = { onCopyLink(link) },
                                     modifier = Modifier.weight(1f),
-                                    shape = MaterialTheme.shapes.medium
+                                    shape = btnShape
                                 ) {
                                     Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.action_copy))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.action_copy), maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(
                                     onClick = onRegenerateLink,
                                     enabled = !uiState.isLoading,
                                     modifier = Modifier.weight(1f),
-                                    shape = MaterialTheme.shapes.medium
+                                    shape = btnShape
                                 ) {
                                     Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.settings_regenerate_link))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.settings_regenerate_link), maxLines = 1, softWrap = false)
                                 }
                             }
                         } else {
@@ -564,7 +638,7 @@ private fun InfoTab(
                             Button(
                                 onClick = onRegenerateLink,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium
+                                shape = btnShape
                             ) { Text(stringResource(R.string.settings_generate_link)) }
                         }
                     }
@@ -1079,6 +1153,57 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        val isDark = cs.surface.luminance() < 0.5f
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)),
+            onClick = { onCheckedChange(!checked) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (checked) cs.primaryContainer else cs.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (checked) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+                Switch(checked = checked, onCheckedChange = onCheckedChange)
+            }
+        }
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically

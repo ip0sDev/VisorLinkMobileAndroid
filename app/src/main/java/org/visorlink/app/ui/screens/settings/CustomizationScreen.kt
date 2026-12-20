@@ -3,9 +3,14 @@ package org.visorlink.app.ui.screens.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -14,12 +19,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import org.koin.compose.viewmodel.koinViewModel
 import org.visorlink.app.R
@@ -31,6 +39,8 @@ import org.visorlink.app.data.model.ProfileLayout
 import org.visorlink.app.data.model.UserProfile
 import org.visorlink.app.ui.components.*
 import org.visorlink.app.ui.components.settings.displayName
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.ProfileAppearanceTheme
 
 /**
@@ -48,6 +58,8 @@ fun CustomizationScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val errorPrefix = stringResource(R.string.custom_save_error)
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
@@ -66,7 +78,12 @@ fun CustomizationScreen(
     Scaffold(
         topBar = {
             VlTopAppBar(
-                title = { Text(stringResource(R.string.settings_custom_title)) },
+                title = {
+                    Text(
+                        stringResource(R.string.settings_custom_title),
+                        fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     org.visorlink.app.ui.components.VlTopAppBarButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.custom_back))
@@ -83,15 +100,449 @@ fun CustomizationScreen(
             }
             return@Scaffold
         }
-        CustomizationContent(
-            profile = profile,
-            appearance = uiState.appearance,
-            uploading = uiState.uploading,
-            onChange = viewModel::update,
-            onPickBackground = { bgPicker.launch("image/*") },
-            onPickBanner = { bannerPicker.launch("image/gif") },
-            modifier = Modifier.padding(padding),
+        if (uiExperiment) {
+            ModernCustomizationContent(
+                profile = profile,
+                appearance = uiState.appearance,
+                uploading = uiState.uploading,
+                isM3E = isM3E,
+                onChange = viewModel::update,
+                onPickBackground = { bgPicker.launch("image/*") },
+                onPickBanner = { bannerPicker.launch("image/gif") },
+                modifier = Modifier.padding(padding),
+            )
+        } else {
+            CustomizationContent(
+                profile = profile,
+                appearance = uiState.appearance,
+                uploading = uiState.uploading,
+                onChange = viewModel::update,
+                onPickBackground = { bgPicker.launch("image/*") },
+                onPickBanner = { bannerPicker.launch("image/gif") },
+                modifier = Modifier.padding(padding),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModernCustomizationContent(
+    profile: UserProfile,
+    appearance: ProfileAppearance,
+    uploading: AppearanceUpload?,
+    isM3E: Boolean,
+    onChange: ((ProfileAppearance) -> ProfileAppearance) -> Unit,
+    onPickBackground: () -> Unit,
+    onPickBanner: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
+    val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+    val cardShape = RoundedCornerShape(if (isM3E) 24.dp else 20.dp)
+    val cardBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // ── Превью ────────────────────────────────────────────────────────────
+        Text(
+            text = stringResource(R.string.custom_section_preview).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = cs.primary,
+            modifier = Modifier.padding(start = 4.dp),
         )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = cardBg,
+            border = cardBorder,
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileAppearanceTheme(appearance = appearance) {
+                    ProfilePreview(
+                        profile = profile,
+                        appearance = appearance,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.custom_preview_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+
+        // ── Акцентный цвет ────────────────────────────────────────────────────
+        val isCustomColor = appearance.accentHex != null &&
+            !appearance.accentHex.equals(ProfileAppearance.hexOf(appearance.accent), ignoreCase = true)
+        var showPicker by remember { mutableStateOf(false) }
+
+        val accentStatus = when {
+            isCustomColor -> "Свой цвет (${appearance.accentHex?.uppercase()})"
+            appearance.accent == null -> "Как у зрителя"
+            else -> "Выбран готовый акцент"
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = cardBg,
+            border = cardBorder,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.custom_section_accent),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        text = accentStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ColorPreset.entries.forEach { preset ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            ColorPresetCircle(
+                                preset = preset,
+                                isSelected = !isCustomColor && (appearance.accent ?: ColorPreset.DEFAULT) == preset,
+                                isDark = isDark,
+                                onClick = {
+                                    onChange {
+                                        val chosen = preset.takeIf { p -> p != ColorPreset.DEFAULT }
+                                        it.copy(accent = chosen, accentHex = ProfileAppearance.hexOf(chosen))
+                                    }
+                                },
+                            )
+                            if (preset == ColorPreset.DEFAULT) {
+                                Text("Авто", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, fontSize = 10.sp)
+                            } else {
+                                Spacer(Modifier.height(12.dp))
+                            }
+                        }
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        CustomColorCircle(
+                            color = if (isCustomColor) appearance.accentHexColor else null,
+                            isSelected = isCustomColor,
+                            onClick = { showPicker = true },
+                        )
+                        Text("Свой", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        if (showPicker) {
+            VlColorPickerDialog(
+                initial = appearance.accentHexColor
+                    ?: appearance.accent?.seedColor
+                    ?: MaterialTheme.colorScheme.primary,
+                onDismiss = { showPicker = false },
+                onConfirm = { hex ->
+                    showPicker = false
+                    onChange { it.copy(accentHex = hex) }
+                },
+            )
+        }
+
+        // ── Шрифт (с живым предпросмотром каждого варианта) ───────────────────
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = cardBg,
+            border = cardBorder,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.custom_section_font),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                val fonts: List<ProfileFont?> = listOf(null) + ProfileFont.entries
+                fonts.forEach { font ->
+                    val isSelected = appearance.font == font
+                    val previewFamily = when (font) {
+                        ProfileFont.MONO -> FontFamily.Monospace
+                        ProfileFont.SERIF -> FontFamily.Serif
+                        else -> FontFamily.Default
+                    }
+                    val fontDesc = when (font) {
+                        null -> "Подстроится под тему того, кто смотрит профиль"
+                        ProfileFont.MONO -> "Технический моноширинный стиль"
+                        ProfileFont.SERIF -> "Классический шрифт с засечками"
+                        ProfileFont.ROUNDED -> "Мягкий округлый стиль"
+                    }
+                    val rowShape = RoundedCornerShape(16.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .clickable { onChange { it.copy(font = font) } },
+                        shape = rowShape,
+                        color = if (isSelected) cs.primaryContainer.copy(alpha = 0.72f) else if (isM3E) cs.surfaceContainerLowest else cs.surfaceContainerHigh.copy(alpha = 0.55f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.3f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) cs.primary else cs.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Aa",
+                                    fontFamily = previewFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = fontName(font),
+                                    fontFamily = previewFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                                )
+                                Text(
+                                    text = fontDesc,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Вид профиля (Обычный / Компактный) ────────────────────────────────
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = cardBg,
+            border = cardBorder,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.custom_section_layout),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val layouts = listOf(
+                        Triple(ProfileLayout.DEFAULT, stringResource(R.string.custom_layout_default), Icons.Default.ViewAgenda),
+                        Triple(ProfileLayout.COMPACT, stringResource(R.string.custom_layout_compact), Icons.Default.ViewCompact),
+                    )
+                    layouts.forEach { (layout, label, icon) ->
+                        val isSelected = appearance.layout == layout
+                        val pillShape = RoundedCornerShape(50)
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(pillShape)
+                                .background(if (isSelected) cs.primary else if (isM3E) cs.surfaceContainerLowest else cs.surfaceContainerHigh)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) cs.primary else cs.outlineVariant.copy(alpha = 0.4f),
+                                    pillShape,
+                                )
+                                .clickable { onChange { it.copy(layout = layout) } }
+                                .padding(vertical = 12.dp, horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Фон и баннер ──────────────────────────────────────────────────────
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = cardBg,
+            border = cardBorder,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.custom_section_media),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                ModernMediaRow(
+                    icon = Icons.Default.Image,
+                    title = stringResource(R.string.custom_media_background),
+                    hint = "JPG или PNG • полупрозрачный фон карточки",
+                    isSet = appearance.backgroundUrl != null,
+                    isUploading = uploading == AppearanceUpload.BACKGROUND,
+                    enabled = uploading == null,
+                    onPick = onPickBackground,
+                    onRemove = { onChange { it.copy(backgroundUrl = null) } },
+                )
+                ModernMediaRow(
+                    icon = Icons.Default.Gif,
+                    title = stringResource(R.string.custom_media_banner),
+                    hint = "Анимированный GIF • шапка профиля",
+                    isSet = appearance.bannerUrl != null,
+                    isUploading = uploading == AppearanceUpload.BANNER,
+                    enabled = uploading == null,
+                    onPick = onPickBanner,
+                    onRemove = { onChange { it.copy(bannerUrl = null) } },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ModernMediaRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    hint: String,
+    isSet: Boolean,
+    isUploading: Boolean,
+    enabled: Boolean,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val rowShape = RoundedCornerShape(16.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .clickable(enabled = enabled, onClick = onPick),
+        shape = rowShape,
+        color = cs.surfaceContainerLowest,
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (isSet) cs.primaryContainer else cs.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isSet) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                Text(
+                    text = when {
+                        isUploading -> stringResource(R.string.custom_media_uploading)
+                        isSet -> "Загружено • нажмите, чтобы заменить"
+                        else -> hint
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSet) cs.primary else cs.onSurfaceVariant,
+                )
+            }
+            when {
+                isUploading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                isSet -> IconButton(onClick = onRemove, enabled = enabled) {
+                    Icon(Icons.Default.Close, stringResource(R.string.custom_media_remove), tint = cs.error)
+                }
+                else -> Icon(Icons.Default.AddPhotoAlternate, null, tint = cs.primary, modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 

@@ -136,6 +136,15 @@ class SessionRepository(
         awaitClose { reg.remove() }
     }
 
+    /** Подписка на флаг 2FA пользователя, чтобы не показывать «ожидает 2FA» при выключенной 2FA. */
+    fun observeTfaEnabled(uid: String): Flow<Boolean> = callbackFlow {
+        val reg = db.collection("users").document(uid)
+            .addSnapshotListener { snap, _ ->
+                trySend(snap?.getBoolean("tfaEnabled") == true)
+            }
+        awaitClose { reg.remove() }
+    }
+
     private var revocationReg: com.google.firebase.firestore.ListenerRegistration? = null
     private var revocationUid: String? = null
 

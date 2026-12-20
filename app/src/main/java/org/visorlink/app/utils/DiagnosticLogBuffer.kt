@@ -20,8 +20,16 @@ object DiagnosticLogBuffer {
     const val MAX_ENTRIES = 500
     const val MAX_OUTPUT_CHARS = 30000
 
+    data class LogEntry(
+        val time: String,
+        val level: String,
+        val tag: String,
+        val message: String
+    )
+
     private val lock = Any()
     private val buffer = ArrayDeque<String>(MAX_ENTRIES)
+    private val entriesBuffer = ArrayDeque<LogEntry>(MAX_ENTRIES)
     private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private var isHandlerInstalled = false
     private var appContext: Context? = null
@@ -62,7 +70,18 @@ object DiagnosticLogBuffer {
             if (buffer.size >= MAX_ENTRIES) {
                 buffer.pollFirst()
             }
+            if (entriesBuffer.size >= MAX_ENTRIES) {
+                entriesBuffer.pollFirst()
+            }
             buffer.addLast(entry)
+            entriesBuffer.addLast(
+                LogEntry(
+                    time = time,
+                    level = level,
+                    tag = tag,
+                    message = "$message$stack"
+                )
+            )
         }
     }
 
@@ -86,9 +105,20 @@ object DiagnosticLogBuffer {
         record("W", tag, message, throwable)
     }
 
+    fun getEntries(): List<LogEntry> = synchronized(lock) {
+        entriesBuffer.toList()
+    }
+
+    fun hasCrashLog(): Boolean = try {
+        appContext?.let { File(it.filesDir, "last_fatal_crash.txt").exists() } == true
+    } catch (_: Exception) {
+        false
+    }
+
     fun clear() {
         synchronized(lock) {
             buffer.clear()
+            entriesBuffer.clear()
         }
         try {
             appContext?.let { File(it.filesDir, "last_fatal_crash.txt").delete() }

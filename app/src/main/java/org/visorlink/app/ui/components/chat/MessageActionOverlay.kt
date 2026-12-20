@@ -249,7 +249,7 @@ fun MessageActionOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (VlTheme.tokens.led != null) 0.35f * bgAlpha else 0.45f * bgAlpha))
+            .background(Color.Black.copy(alpha = if (VlTheme.tokens.led != null) 0.56f * bgAlpha else 0.58f * bgAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -407,9 +407,8 @@ private fun LiquidReactionCapsule(
         val tokens = VlTheme.tokens
         val isDark = cs.surface.luminance() < 0.5f
         val capsuleShape = tokens.shapes.adapt(RoundedCornerShape(26.dp))
-        val capsuleBg = if (tokens.structure.enabled) {
-            if (isDark) cs.surfaceContainer.copy(alpha = 0.88f) else cs.surfaceContainerLow.copy(alpha = 0.94f)
-        } else cs.surface.copy(alpha = 0.94f)
+        // Непрозрачный солид-фон для читаемости поверх сообщений
+        val capsuleBg = if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
 
         Box(
             modifier = Modifier
@@ -498,7 +497,7 @@ private fun LiquidReactionCapsule(
         ) {
             Surface(
                 shape = VlTheme.tokens.shapes.card,
-                color = cs.surface.copy(alpha = 0.96f),
+                color = if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest,
                 tonalElevation = 10.dp,
                 shadowElevation = 10.dp,
                 border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
@@ -744,9 +743,8 @@ private fun ActionGlassCard(
     val isDark = cs.surface.luminance() < 0.5f
     val cardRadius = tokens.shapes.cardRadius
     val windowShape = tokens.shapes.adapt(RoundedCornerShape(cardRadius))
-    val cardBg = if (tokens.structure.enabled) {
-        if (isDark) cs.surfaceContainer.copy(alpha = 0.90f) else cs.surfaceContainerLow.copy(alpha = 0.96f)
-    } else cs.surface.copy(alpha = 0.95f)
+    // Непрозрачный солид-фон меню действий — текст под ним больше не просвечивает
+    val cardBg = if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
 
     // Статус-строка сообщения: время + статус прочтения (✓ / ✓✓) для Forge LED-строки
     val status = remember(message, isMine) {

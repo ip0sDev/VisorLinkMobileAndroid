@@ -14,6 +14,7 @@ import org.visorlink.app.data.repository.SessionRepository
 
 data class SessionsUiState(
     val sessions: List<SessionInfo> = emptyList(),
+    val tfaEnabled: Boolean = false,
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
     val error: String? = null,
@@ -30,6 +31,11 @@ class SessionsViewModel(
     init {
         val uid = authRepository.currentUid
         if (uid != null) {
+            viewModelScope.launch {
+                sessionRepository.observeTfaEnabled(uid)
+                    .catch { /* при ошибке оставляем false */ }
+                    .collect { enabled -> _state.update { it.copy(tfaEnabled = enabled) } }
+            }
             viewModelScope.launch {
                 sessionRepository.sessions(uid)
                     .catch { e -> _state.update { it.copy(isLoading = false, error = e.message) } }

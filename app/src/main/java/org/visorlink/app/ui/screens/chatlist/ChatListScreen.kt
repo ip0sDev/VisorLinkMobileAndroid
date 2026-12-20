@@ -181,7 +181,141 @@ fun ChatListScreen(
                 }
             }
 
-            VlTopAppBar(
+            val pillRefresh = LocalChatListPillRefresh.current
+            if (pillRefresh) {
+                val cs = MaterialTheme.colorScheme
+                val isDarkBar = cs.surface.luminance() < 0.5f
+                val pillBg = (if (isDarkBar) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+                    alpha = if (matte) (if (isDarkBar) 0.78f else 0.88f) else 0.96f
+                )
+                val pillBorder = BorderStroke(
+                    0.75.dp,
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDarkBar) 0.20f else 0.85f),
+                            cs.outlineVariant.copy(alpha = 0.20f),
+                        )
+                    )
+                )
+                val pillShape = androidx.compose.foundation.shape.CircleShape
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    // Парящая пилюля с логотипом VisorLink и счётчиком непрочитанных
+                    Surface(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .vlBackdropBlur(),
+                        shape = pillShape,
+                        color = pillBg,
+                        shadowElevation = 6.dp,
+                        border = pillBorder,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                VlBrandLogoMark(size = 30.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.5).sp,
+                                    color = cs.onSurface,
+                                )
+                                if (totalUnread > 0) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        shape = pillShape,
+                                        color = cs.tertiaryContainer,
+                                    ) {
+                                        Text(
+                                            text = if (totalUnread > 99) "99+" else totalUnread.toString(),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onTertiaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            AnimatedVisibility(
+                                visible = syncState != SyncState.SYNCED,
+                                enter = expandVertically(tween(150)) + fadeIn(tween(150)),
+                                exit = shrinkVertically(tween(120)) + fadeOut(tween(100)),
+                            ) {
+                                val (statusText, statusColor) = when (syncState) {
+                                    SyncState.WAITING_FOR_NETWORK -> stringResource(R.string.status_waiting_for_network) to cs.error
+                                    SyncState.CONNECTING -> stringResource(R.string.status_connecting) to cs.primary
+                                    SyncState.UPDATING -> stringResource(R.string.status_updating) to cs.primary
+                                    SyncState.SYNCED -> "" to cs.onSurfaceVariant
+                                }
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusColor,
+                                )
+                            }
+                        }
+                    }
+
+                    // Парящие пилюли-кнопки справа (все действия отделены от краёв)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        org.visorlink.app.ui.idcard.MaskToolbarButton()
+                        if (!uiExperiment) {
+                            Surface(
+                                onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSearch() },
+                                shape = pillShape,
+                                color = pillBg,
+                                shadowElevation = 6.dp,
+                                border = pillBorder,
+                                modifier = Modifier.size(44.dp).clip(pillShape).vlBackdropBlur(),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Surface(
+                                onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() },
+                                shape = pillShape,
+                                color = pillBg,
+                                shadowElevation = 6.dp,
+                                border = pillBorder,
+                                modifier = Modifier.size(44.dp).clip(pillShape).vlBackdropBlur(),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            if (showProfileButton) {
+                                Surface(
+                                    shape = pillShape,
+                                    color = pillBg,
+                                    shadowElevation = 6.dp,
+                                    border = pillBorder,
+                                    modifier = Modifier.clip(pillShape).vlBackdropBlur().padding(2.dp),
+                                ) {
+                                    AvatarChip(
+                                        avatarUrl = currentUser?.avatarUrl,
+                                        displayName = currentUser?.displayName ?: "",
+                                        hapticEnabled = hapticEnabled,
+                                        onClick = { onOpenProfile() },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else VlTopAppBar(
                 modifier = Modifier.liquidJelly(topBarJelly),
                 title = {
                     Column {

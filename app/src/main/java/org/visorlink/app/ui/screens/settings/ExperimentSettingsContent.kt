@@ -311,7 +311,7 @@ internal fun ExperimentSettingsContent(
                             AvatarWithPresence(
                                 avatarUrl = p.avatarUrl,
                                 displayName = p.displayName.ifEmpty { p.username },
-                                isOnline = true,
+                                isOnline = false,
                                 size = avatarInnerSize
                             )
                         }
@@ -1014,45 +1014,108 @@ internal fun ExperimentSettingsContent(
     if (showLanguageSheet) {
         ModalBottomSheet(
             onDismissRequest = { showLanguageSheet = false },
-            containerColor = cs.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            containerColor = cs.surfaceContainerLowest,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(cs.onSurfaceVariant.copy(alpha = 0.32f))
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(bottom = 16.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = stringResource(R.string.settings_section_language),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
                 )
-                VlOptionRow(
-                    icon = Icons.Rounded.Language,
-                    label = stringResource(R.string.settings_language_system),
-                    selected = currentLang == AppLanguage.SYSTEM,
-                    index = 0,
-                    total = 3,
-                    onClick = { themeViewModel.setLanguage(AppLanguage.SYSTEM); showLanguageSheet = false }
+
+                val langOptions = listOf(
+                    Triple(AppLanguage.SYSTEM, stringResource(R.string.settings_language_system), null to Icons.Rounded.PhoneAndroid),
+                    Triple(AppLanguage.EN, stringResource(R.string.settings_language_en), "EN" to Icons.Rounded.Translate),
+                    Triple(AppLanguage.RU, stringResource(R.string.settings_language_ru), "RU" to Icons.Rounded.Translate),
                 )
-                VlOptionRow(
-                    icon = Icons.Rounded.Translate,
-                    label = stringResource(R.string.settings_language_en),
-                    selected = currentLang == AppLanguage.EN,
-                    index = 1,
-                    total = 3,
-                    onClick = { themeViewModel.setLanguage(AppLanguage.EN); showLanguageSheet = false }
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.GTranslate,
-                    label = stringResource(R.string.settings_language_ru),
-                    selected = currentLang == AppLanguage.RU,
-                    index = 2,
-                    total = 3,
-                    onClick = { themeViewModel.setLanguage(AppLanguage.RU); showLanguageSheet = false }
-                )
+
+                langOptions.forEach { (lang, label, badgeAndIcon) ->
+                    val isSelected = currentLang == lang
+                    val (codeBadge, icon) = badgeAndIcon
+                    val itemShape = RoundedCornerShape(20.dp)
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(itemShape)
+                            .clickable {
+                                themeViewModel.setLanguage(lang)
+                                showLanguageSheet = false
+                            },
+                        shape = itemShape,
+                        color = if (isSelected) cs.primaryContainer.copy(alpha = 0.72f) else cs.surfaceContainerLow,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isSelected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) cs.primary else cs.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (codeBadge != null) {
+                                    Text(
+                                        text = codeBadge,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

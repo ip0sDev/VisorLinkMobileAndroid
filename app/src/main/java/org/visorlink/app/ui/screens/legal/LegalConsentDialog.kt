@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,7 +17,9 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +40,6 @@ import org.visorlink.app.data.model.LegalDocument
 import org.visorlink.app.data.model.LegalSection
 import org.visorlink.app.data.repository.LegalRepository
 import org.visorlink.app.ui.components.VlButton
-import org.visorlink.app.ui.components.VlSegmentedControl
 import org.visorlink.app.ui.components.VlSurface
 import org.visorlink.app.ui.theme.VlDepth
 import org.visorlink.app.ui.theme.VlTheme
@@ -56,7 +58,7 @@ fun LegalConsentDialog(
     onLogout: () -> Unit = {},
     onDismissReadOnly: () -> Unit = {}
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: ToS, 1: Privacy
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: ToS, 1: Privacy, 2: Data Protection, 3: Child Safety
     var agreeTos by remember { mutableStateOf(false) }
     var agreePrivacy by remember { mutableStateOf(false) }
     var agreePersonalData by remember { mutableStateOf(false) }
@@ -68,25 +70,33 @@ fun LegalConsentDialog(
 
     var tosDoc by remember { mutableStateOf<LegalDocument?>(null) }
     var privacyDoc by remember { mutableStateOf<LegalDocument?>(null) }
+    var personalDataDoc by remember { mutableStateOf<LegalDocument?>(null) }
+    var childSafetyDoc by remember { mutableStateOf<LegalDocument?>(null) }
     var isLoadingDocs by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var reloadTrigger by remember { mutableIntStateOf(0) }
 
     val coroutineScope = rememberCoroutineScope()
 
-    // Загрузка документов строго с сервера (без фоллбэка на локальные ассеты)
+    // Загрузка документов с сервера (ToS и Privacy обязательны; остальные — с фолбэком на встроенные JSON)
     LaunchedEffect(reloadTrigger) {
         isLoadingDocs = true
         loadError = null
         try {
             val loadedTos = legalRepository.getTosDocument()
             val loadedPrivacy = legalRepository.getPrivacyPolicyDocument()
+            val loadedPersonalData = legalRepository.getPersonalDataPolicyDocument()
+            val loadedChildSafety = legalRepository.getChildSafetyDocument()
             tosDoc = loadedTos
             privacyDoc = loadedPrivacy
+            personalDataDoc = loadedPersonalData
+            childSafetyDoc = loadedChildSafety
         } catch (e: Exception) {
             loadError = e.message ?: "Failed to load documents"
             tosDoc = null
             privacyDoc = null
+            personalDataDoc = null
+            childSafetyDoc = null
         } finally {
             isLoadingDocs = false
         }
@@ -189,19 +199,72 @@ fun LegalConsentDialog(
                             }
                         }
 
-                        // Переключатель вкладок
-                        VlSegmentedControl(
-                            labels = listOf("📜 Условия (ToS)", "🔒 Приватность"),
-                            selectedIndex = selectedTab,
-                            onSelected = { selectedTab = it }
+                        // Горизонтально прокручиваемый переключатель всех юридических документов
+                        val tabItems = listOf(
+                            stringResource(R.string.legal_tab_tos) to Icons.Default.Gavel,
+                            stringResource(R.string.legal_tab_privacy) to Icons.Default.Lock,
+                            stringResource(R.string.legal_tab_personal_data) to Icons.Default.VerifiedUser,
+                            stringResource(R.string.legal_tab_child_safety) to Icons.Default.Security
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tabItems.forEachIndexed { index, (label, icon) ->
+                                val isSelected = selectedTab == index
+                                val pillShape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(50))
+                                Row(
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(
+                                            if (isSelected) cs.primary else cs.surfaceContainerHigh
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isSelected) cs.primary else cs.outlineVariant,
+                                            shape = pillShape
+                                        )
+                                        .clickable { selectedTab = index }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = TextStyle(
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     HorizontalDivider(color = cs.outlineVariant, thickness = 1.dp)
 
                     // ── КОНТЕНТ ДОКУМЕНТА (Scrollable) ─────────────────────────────────
-                    val activeDoc = if (selectedTab == 0) tosDoc else privacyDoc
+                    val activeDoc = when (selectedTab) {
+                        0 -> tosDoc
+                        1 -> privacyDoc
+                        2 -> personalDataDoc
+                        else -> childSafetyDoc
+                    }
                     val scrollState = rememberScrollState()
+                    LaunchedEffect(selectedTab) {
+                        scrollState.scrollTo(0)
+                    }
 
                     Box(
                         modifier = Modifier

@@ -75,11 +75,11 @@ data class AppFlags(
     /** Итоги года VisorLink Wrapped (баннер на главном экране и полноэкранная презентация). */
     val wrapped: Boolean get() = isEnabled(WRAPPED)
 
-    /** Экспериментальный редизайн мобильного UI («Editorial Glass + Subtle Depth»). */
-    val uiExperiment2612: Boolean
+    /** Объединённый редизайн мобильного UI (`2612` + `2613` — M3 Expressive × VisorLink). */
+    val designM3eRefresh: Boolean
         get() {
-            val override = overrideOf(UI_EXPERIMENT_2612)
-            val serverOn = when (val v = serverClaims[UI_EXPERIMENT_2612]) {
+            val override = overrideOf(DESIGN_M3E_REFRESH)
+            val serverOn = when (val v = serverClaims[DESIGN_M3E_REFRESH]) {
                 is Boolean -> v
                 is Number -> v.toInt() > 0
                 is String -> v.trim().toIntOrNull()?.let { it > 0 } ?: v.equals("true", ignoreCase = true)
@@ -90,23 +90,11 @@ data class AppFlags(
             return override ?: true
         }
 
-    /** Вторая вариация экспериментального UI в стиле Google Material 3 Expressive. */
-    val uiExperiment2613: Boolean
-        get() {
-            val override = overrideOf(UI_EXPERIMENT_2613)
-            val serverOn = when (val v = serverClaims[UI_EXPERIMENT_2613]) {
-                is Boolean -> v
-                is Number -> v.toInt() > 0
-                is String -> v.trim().toIntOrNull()?.let { it > 0 } ?: v.equals("true", ignoreCase = true)
-                else -> false
-            }
-            if (isDebug) return override ?: serverOn
-            if (!serverOn) return false
-            return override ?: true
-        }
+    /** Парящие пилюли в шапке главного экрана (лого/заголовок и все кнопки действий). */
+    val chatListPillRefresh: Boolean get() = isEnabled(CHAT_LIST_PILL_REFRESH)
 
-    /** Включена любая из вариаций экспериментального UI (`2612` или `2613`). */
-    val uiExperimentAny: Boolean get() = uiExperiment2612 || uiExperiment2613
+    /** Алиас для существующих экранов — теперь управляется единым флагом `design_m3e_refresh`. */
+    val uiExperimentAny: Boolean get() = designM3eRefresh
 
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
@@ -157,8 +145,8 @@ data class AppFlags(
         const val STEP_ACTIVITIES = "enable_step_activities"
         const val WINTER_THEME = "winter_theme_enabled"
         const val WRAPPED = "wrapped_enabled"
-        const val UI_EXPERIMENT_2612 = "vl_ui_expirement_2612"
-        const val UI_EXPERIMENT_2613 = "vl_ui_expirement_2613"
+        const val DESIGN_M3E_REFRESH = "design_m3e_refresh"
+        const val CHAT_LIST_PILL_REFRESH = "chat_list_pill_refresh"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
@@ -175,13 +163,19 @@ data class AppFlags(
             STEP_ACTIVITIES,
             WINTER_THEME,
             WRAPPED,
-            UI_EXPERIMENT_2612,
-            UI_EXPERIMENT_2613,
+            DESIGN_M3E_REFRESH,
+            CHAT_LIST_PILL_REFRESH,
             AEGIS_DEBUG,
         )
 
         /** Удалённые флаги: их переопределения вычищаются из настроек при загрузке. */
-        val REMOVED_KEYS = setOf("animation_test", "test_backend_enabled", "id_cards_enabled")
+        val REMOVED_KEYS = setOf(
+            "animation_test",
+            "test_backend_enabled",
+            "id_cards_enabled",
+            "vl_ui_expirement_2612",
+            "vl_ui_expirement_2613",
+        )
 
         fun canonical(key: String): String = if (key in AEGIS_DEBUG_ALIASES) AEGIS_DEBUG else key
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -219,72 +221,145 @@ fun SavedMessagesScreen(
         snackbarHost    = { SnackbarHost(snackbar) },
         containerColor  = MaterialTheme.colorScheme.background,
         topBar = {
-            VlTopAppBar(
-                navigationIcon = {
-                    org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onNavigateBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
-                    }
-                },
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("⭐", fontSize = 20.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(stringResource(R.string.saved_messages_title), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            if (uiState.isEncryptionEnabled) Text(stringResource(R.string.saved_enc_active_short), fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                VlTopAppBar(
+                    navigationIcon = {
+                        org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onNavigateBack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                         }
-                    }
-                },
-                actions = {
-                    if (uiState.settings?.pinEnabled == true) {
-                        org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); viewModel.lock() }) {
-                            Icon(Icons.Default.Lock, stringResource(R.string.saved_pin_disable), tint = MaterialTheme.colorScheme.primary)
+                    },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (uiExperiment) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bookmark,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                            } else {
+                                Text("⭐", fontSize = 20.sp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Column {
+                                Text(stringResource(R.string.saved_messages_title), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                if (uiState.isEncryptionEnabled) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            stringResource(R.string.saved_enc_active_short),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                    org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
-                        Icon(Icons.Default.Settings, stringResource(R.string.chat_action_settings))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    },
+                    actions = {
+                        if (uiState.settings?.pinEnabled == true) {
+                            org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); viewModel.lock() }) {
+                                Icon(Icons.Default.Lock, stringResource(R.string.saved_pin_disable), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
+                            Icon(Icons.Default.Settings, stringResource(R.string.chat_action_settings))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    )
                 )
-            )
         },
         bottomBar = {
             if (uiState.isUnlocked) {
                 val adaptedChatUiState = ChatUiState(
                     isRecording = uiState.isRecording,
                     chatType = ChatType.DIRECT
-                )
+                ).copy(editingMessage = uiState.editingMessage?.toMessage(viewModel.currentUid))
+                val focusRequester = remember { FocusRequester() }
+                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
 
-                ChatBottomBar(
-                    uiState = adaptedChatUiState.copy(editingMessage = uiState.editingMessage?.toMessage(viewModel.currentUid)),
-                    inputText = inputText,
-                    canSendMessage = true,
-                    canSendMedia = true,
-                    hapticEnabled = hapticEnabled,
-                    showStickerSheet = false,
-                    audioPermission = audioPermission,
-                    focusRequester = remember { FocusRequester() },
-                    onInputChange = { inputText = it },
-                    onAttach = { imagePicker.launch("image/*") },
-                    onStickerClick = { },
-                    onSend = {
-                        val t = inputText.trim()
-                        if (t.isNotBlank()) {
-                            if (uiState.editingMessage != null) viewModel.saveEdit(t)
-                            else viewModel.saveText(t)
-                            inputText = ""
-                        }
-                    },
-                    onStartRecord = { viewModel.startRecording() },
-                    onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
-                    onCancelRecord = { viewModel.cancelRecording() },
-                    onSendRecord = { viewModel.stopRecordingAndSend() },
-                    onClearReply = { },
-                    onCancelEdit = { viewModel.cancelEditing(); inputText = "" }
-                )
+                if (uiExperiment) {
+                    CleanChatBottomBar(
+                        uiState = adaptedChatUiState,
+                        inputText = inputText,
+                        canSendMessage = true,
+                        canSendMedia = true,
+                        canSendStickers = false,
+                        hapticEnabled = hapticEnabled,
+                        showStickerSheet = false,
+                        audioPermission = audioPermission,
+                        focusRequester = focusRequester,
+                        onInputChange = { inputText = it },
+                        onAttach = { imagePicker.launch("image/*") },
+                        onStickerClick = { },
+                        onCloseStickers = { },
+                        onSend = {
+                            val t = inputText.trim()
+                            if (t.isNotBlank()) {
+                                if (uiState.editingMessage != null) viewModel.saveEdit(t)
+                                else viewModel.saveText(t)
+                                inputText = ""
+                            }
+                        },
+                        onStartRecord = { viewModel.startRecording() },
+                        onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                        onCancelRecord = { viewModel.cancelRecording() },
+                        onSendRecord = { viewModel.stopRecordingAndSend() },
+                        onClearReply = { },
+                        onCancelEdit = { viewModel.cancelEditing(); inputText = "" },
+                        onJoinChannel = { },
+                        onStickerSelected = { _, _ -> },
+                        onOpenScheduled = { }
+                    )
+                } else {
+                    ChatBottomBar(
+                        uiState = adaptedChatUiState,
+                        inputText = inputText,
+                        canSendMessage = true,
+                        canSendMedia = true,
+                        hapticEnabled = hapticEnabled,
+                        showStickerSheet = false,
+                        audioPermission = audioPermission,
+                        focusRequester = focusRequester,
+                        onInputChange = { inputText = it },
+                        onAttach = { imagePicker.launch("image/*") },
+                        onStickerClick = { },
+                        onSend = {
+                            val t = inputText.trim()
+                            if (t.isNotBlank()) {
+                                if (uiState.editingMessage != null) viewModel.saveEdit(t)
+                                else viewModel.saveText(t)
+                                inputText = ""
+                            }
+                        },
+                        onStartRecord = { viewModel.startRecording() },
+                        onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
+                        onCancelRecord = { viewModel.cancelRecording() },
+                        onSendRecord = { viewModel.stopRecordingAndSend() },
+                        onClearReply = { },
+                        onCancelEdit = { viewModel.cancelEditing(); inputText = "" }
+                    )
+                }
             }
         }
     ) { padding ->

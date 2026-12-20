@@ -1,5 +1,6 @@
 package org.visorlink.app.ui.screens.folders
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -33,6 +35,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MarkChatUnread
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -41,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,7 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,6 +111,8 @@ fun ChatFoldersScreen(
     val userRepo: UserRepository = koinInject()
     val chatRepo: ChatRepository = koinInject()
     val scope = rememberCoroutineScope()
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val currentUser by userRepo.currentUserFlow().collectAsStateWithLifecycle(initialValue = null)
     val uid = currentUser?.uid.orEmpty()
@@ -134,10 +144,15 @@ fun ChatFoldersScreen(
     Scaffold(
         topBar = {
             VlTopAppBar(
-                title = { Text("Папки чатов") },
+                title = {
+                    Text(
+                        "Папки чатов",
+                        fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     VlTopAppBarButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                     }
                 },
                 actions = {
@@ -228,6 +243,8 @@ fun ChatFoldersScreen(
                             matchingCount = matchingChats,
                             canMoveUp = index > 0,
                             canMoveDown = index < folders.size - 1,
+                            uiExperiment = uiExperiment,
+                            isM3E = isM3E,
                             onMoveUp = {
                                 val list = folders.toMutableList()
                                 val item = list.removeAt(index)
@@ -267,6 +284,8 @@ fun ChatFoldersScreen(
                     itemsIndexed(availablePresets, key = { _, p -> p.rule }) { _, preset ->
                         PresetCard(
                             preset = preset,
+                            uiExperiment = uiExperiment,
+                            isM3E = isM3E,
                             onClick = {
                                 val created = ChatFolder(
                                     id = ChatFolder.newId(),
@@ -283,11 +302,29 @@ fun ChatFoldersScreen(
 
                 if (isPro && folders.size < ChatFolderRules.MAX_FOLDERS) {
                     item {
-                        VlButton(
-                            onClick = { isCreating = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("+ Создать новую папку")
+                        if (uiExperiment) {
+                            Button(
+                                onClick = { isCreating = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Создать новую папку", fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            VlButton(
+                                onClick = { isCreating = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("+ Создать новую папку")
+                            }
                         }
                     }
                 }
@@ -327,8 +364,86 @@ private fun FolderItemCard(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    uiExperiment: Boolean = false,
+    isM3E: Boolean = false
 ) {
+    val subtitle = buildString {
+        val rulesDesc = folder.rules.mapNotNull { ChatFolderRules.RULE_TITLES[it] }.joinToString(", ")
+        if (rulesDesc.isNotEmpty()) append(rulesDesc)
+        if (folder.chatIds.isNotEmpty()) {
+            if (isNotEmpty()) append(" • ")
+            append("${folder.chatIds.size} чатов вручную")
+        }
+        if (isEmpty()) append("Пустая папка") else append(" • $matchingCount чатов")
+    }
+
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        val isDark = cs.surface.luminance() < 0.5f
+        val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(if (isM3E) 24.dp else 20.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = null,
+                        tint = cs.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = folder.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Вверх", modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Вниз", modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Изменить", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = cs.error, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
+
     VlCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -358,15 +473,6 @@ private fun FolderItemCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                val subtitle = buildString {
-                    val rulesDesc = folder.rules.mapNotNull { ChatFolderRules.RULE_TITLES[it] }.joinToString(", ")
-                    if (rulesDesc.isNotEmpty()) append(rulesDesc)
-                    if (folder.chatIds.isNotEmpty()) {
-                        if (isNotEmpty()) append(" • ")
-                        append("${folder.chatIds.size} чатов вручную")
-                    }
-                    if (isEmpty()) append("Пустая папка") else append(" • $matchingCount чатов")
-                }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -393,8 +499,78 @@ private fun FolderItemCard(
 @Composable
 private fun PresetCard(
     preset: FolderPreset,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    uiExperiment: Boolean = false,
+    isM3E: Boolean = false
 ) {
+    if (uiExperiment) {
+        val cs = MaterialTheme.colorScheme
+        val isDark = cs.surface.luminance() < 0.5f
+        val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
+        val shape = RoundedCornerShape(if (isM3E) 22.dp else 18.dp)
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .clickable(onClick = onClick),
+            shape = shape,
+            color = cardBg,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(cs.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = preset.icon,
+                        contentDescription = null,
+                        tint = cs.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = preset.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                    Text(
+                        text = preset.desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(cs.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Добавить шаблон",
+                        tint = cs.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
+
     VlCard(
         modifier = Modifier
             .fillMaxWidth()

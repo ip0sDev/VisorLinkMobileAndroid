@@ -1,8 +1,10 @@
 package org.visorlink.app.ui.screens.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,6 +49,8 @@ import org.visorlink.app.ui.components.VlPresenceDot
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.idcard.ProfileIdCard
 import org.visorlink.app.ui.idcard.ProfileModeMark
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 
 /*
@@ -153,12 +158,26 @@ internal fun ProfileHeader(
 
         Spacer(Modifier.height(14.dp))
         ProfileName(user, appearance, isMe, emojiSize = 22)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            "@${user.username}",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = cs.primary
-        )
+        Spacer(Modifier.height(4.dp))
+        if (LocalUiExperiment2612.current) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = cs.primaryContainer.copy(alpha = 0.65f)
+            ) {
+                Text(
+                    "@${user.username}",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = cs.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+        } else {
+            Text(
+                "@${user.username}",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.primary
+            )
+        }
     }
 }
 
@@ -205,10 +224,12 @@ private fun ProfileName(user: UserProfile, appearance: ProfileAppearance, isMe: 
 @Composable
 internal fun ProfileDetails(user: UserProfile, isMe: Boolean, viewer: UserProfile? = null, idCardSlot: Boolean = true) {
     val cs = MaterialTheme.colorScheme
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
     Column(
         modifier = Modifier
             .padding(24.dp)
-            .liquidPillCardSlideOut(index = 1),
+            .then(if (uiExperiment) Modifier else Modifier.liquidPillCardSlideOut(index = 1)),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         DebugUidBadge(uid = user.uid)
@@ -241,25 +262,52 @@ internal fun ProfileDetails(user: UserProfile, isMe: Boolean, viewer: UserProfil
 
         if (user.bio.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            VlCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                shape = VlTheme.tokens.shapes.card
-            ) {
-                Box(
+            if (uiExperiment) {
+                val isDark = cs.surface.luminance() < 0.5f
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 4.dp),
+                    shape = RoundedCornerShape(if (isM3E) 24.dp else 20.dp),
+                    color = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f),
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
                 ) {
-                    LinkifiedText(
-                        text = user.bio,
-                        color = cs.onSurface,
-                        linkColor = cs.primary,
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LinkifiedText(
+                            text = user.bio,
+                            color = cs.onSurface,
+                            linkColor = cs.primary,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                VlCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    shape = VlTheme.tokens.shapes.card
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LinkifiedText(
+                            text = user.bio,
+                            color = cs.onSurface,
+                            linkColor = cs.primary,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

@@ -153,52 +153,152 @@ fun SignalScreen(
                     // Шаги (этап 1 активностей, флаг enable_step_activities): отдельная подстраница с Линком
                     val flagsRepository: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
                     val flags by flagsRepository.flags.collectAsStateWithLifecycle()
+                    val uiExp = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
                     if (flags.stepActivities) {
                         val stepsVm: StepsViewModel = koinViewModel()
                         val stepsUi by stepsVm.ui.collectAsStateWithLifecycle()
-                        VlCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onOpenSteps
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        if (uiExp) {
+                            val cs = MaterialTheme.colorScheme
+                            val isDark = cs.surface.luminance() < 0.5f
+                            val next = org.visorlink.app.data.activity.StepCounterModel.nextThreshold(stepsUi.steps, stepsUi.thresholds)
+                            val prevThreshold = stepsUi.thresholds.lastOrNull { it <= stepsUi.steps }
+                            val progress = when {
+                                !stepsUi.enabled -> 0f
+                                next == null -> 1f
+                                prevThreshold == null -> stepsUi.steps.toFloat() / next
+                                else -> (stepsUi.steps - prevThreshold).toFloat() / (next - prevThreshold)
+                            }.coerceIn(0f, 1f)
+
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(if (isM3E) 26.dp else 22.dp),
+                                color = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)),
+                                onClick = onOpenSteps
                             ) {
-                                Icon(
-                                    Icons.Rounded.DirectionsWalk,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.step_card_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.DirectionsWalk,
+                                                contentDescription = null,
+                                                tint = cs.onPrimaryContainer,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.step_card_title),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurface
+                                            )
+                                            Text(
+                                                text = if (stepsUi.enabled) {
+                                                    if (next != null) "До награды: ${groupDigits(next - stepsUi.steps)} шагов"
+                                                    else stringResource(R.string.step_all_reached)
+                                                } else {
+                                                    stringResource(R.string.step_entry_subtitle)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = cs.onSurfaceVariant
+                                            )
+                                        }
+                                        if (stepsUi.enabled) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = cs.primaryContainer.copy(alpha = 0.7f)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.step_entry_trailing, groupDigits(stepsUi.steps)),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.onPrimaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = cs.onSurfaceVariant
+                                        )
+                                    }
+
+                                    if (stepsUi.enabled) {
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                            color = cs.primary,
+                                            trackColor = cs.surfaceContainerHighest
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            VlCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onOpenSteps
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.DirectionsWalk,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Text(
-                                        text = stringResource(R.string.step_entry_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.step_card_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.step_entry_subtitle),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (stepsUi.enabled) {
+                                        Text(
+                                            text = stringResource(R.string.step_entry_trailing, groupDigits(stepsUi.steps)),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                if (stepsUi.enabled) {
-                                    Text(
-                                        text = stringResource(R.string.step_entry_trailing, groupDigits(stepsUi.steps)),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
                     }

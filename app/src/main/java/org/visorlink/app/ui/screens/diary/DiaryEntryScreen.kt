@@ -54,6 +54,8 @@ import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidRevealEnter
 import org.visorlink.app.ui.components.liquidRevealExit
 import org.visorlink.app.ui.components.rememberLiquidJellyState
+import org.visorlink.app.ui.theme.LocalUiExperiment2612
+import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.vlHairline
 import org.visorlink.app.ui.theme.vlRaised
 import androidx.compose.foundation.border
@@ -74,6 +76,8 @@ fun DiaryEntryScreen(
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
     val primaryColor = cs.primary
+    val uiExperiment = LocalUiExperiment2612.current
+    val isM3E = LocalUiExperiment2613.current
 
     val saveJelly = rememberLiquidJellyState(softness = 0.12f, damping = 0.65f)
 
@@ -131,18 +135,27 @@ fun DiaryEntryScreen(
             )
         },
         bottomBar = {
-            val dockShape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(32.dp))
+            val dockShape = if (uiExperiment) RoundedCornerShape(50) else VlTheme.tokens.shapes.adapt(RoundedCornerShape(32.dp))
 
-            val dockBrush = remember(isDark, cs) {
-                val top = if (isDark) cs.surfaceContainerHigh.copy(alpha = 0.96f) else cs.surfaceContainerLow.copy(alpha = 0.98f)
-                val bottom = if (isDark) cs.surfaceContainer.copy(alpha = 0.92f) else cs.surfaceContainerHigh.copy(alpha = 0.94f)
-                Brush.verticalGradient(listOf(top, bottom))
+            val dockBrush = remember(isDark, cs, uiExperiment) {
+                if (uiExperiment) {
+                    val c = if (isM3E) cs.surfaceContainerHigh else cs.surfaceContainer.copy(alpha = 0.94f)
+                    Brush.verticalGradient(listOf(c, c))
+                } else {
+                    val top = if (isDark) cs.surfaceContainerHigh.copy(alpha = 0.96f) else cs.surfaceContainerLow.copy(alpha = 0.98f)
+                    val bottom = if (isDark) cs.surfaceContainer.copy(alpha = 0.92f) else cs.surfaceContainerHigh.copy(alpha = 0.94f)
+                    Brush.verticalGradient(listOf(top, bottom))
+                }
             }
 
-            val dockBorder = remember(isDark, cs) {
-                val topHighlight = if (isDark) cs.outlineVariant.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.60f)
-                val bottomShadow = if (isDark) cs.outlineVariant.copy(alpha = 0.04f) else cs.outlineVariant.copy(alpha = 0.12f)
-                BorderStroke(1.dp, Brush.verticalGradient(listOf(topHighlight, bottomShadow)))
+            val dockBorder = remember(isDark, cs, uiExperiment) {
+                if (uiExperiment) {
+                    BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+                } else {
+                    val topHighlight = if (isDark) cs.outlineVariant.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.60f)
+                    val bottomShadow = if (isDark) cs.outlineVariant.copy(alpha = 0.04f) else cs.outlineVariant.copy(alpha = 0.12f)
+                    BorderStroke(1.dp, Brush.verticalGradient(listOf(topHighlight, bottomShadow)))
+                }
             }
 
             Box(
@@ -154,7 +167,7 @@ fun DiaryEntryScreen(
                         Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                     .then(
-                        if (tokens.structure.enabled) Modifier.vlRaised(tokens.structure, dockShape)
+                        if (!uiExperiment && tokens.structure.enabled) Modifier.vlRaised(tokens.structure, dockShape)
                         else Modifier
                     )
                     .clip(dockShape)
@@ -229,21 +242,93 @@ fun DiaryEntryScreen(
         Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             VlAmbientGlow()
 
-            BasicTextField(
-                value = textFieldValue,
-                onValueChange = { textFieldValue = it },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp)
-                    .focusRequester(focusRequester),
-                textStyle = TextStyle(
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 26.sp
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = visualTransformation
-            )
+            if (uiExperiment) {
+                val todayLabel = remember {
+                    java.text.SimpleDateFormat("d MMMM yyyy, EEEE", java.util.Locale.getDefault()).format(java.util.Date())
+                }
+                val wordCount = remember(textFieldValue.text) {
+                    val trimmed = textFieldValue.text.trim()
+                    if (trimmed.isEmpty()) 0 else trimmed.split(Regex("\\s+")).size
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(if (isM3E) 26.dp else 22.dp),
+                    color = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f),
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = todayLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.primary
+                            )
+                            Text(
+                                text = "$wordCount сл.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f))
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (textFieldValue.text.isEmpty()) {
+                                Text(
+                                    text = "О чём вы думаете сегодня?",
+                                    style = TextStyle(
+                                        fontSize = 18.sp,
+                                        color = cs.onSurfaceVariant.copy(alpha = 0.55f),
+                                        lineHeight = 26.sp
+                                    )
+                                )
+                            }
+                            BasicTextField(
+                                value = textFieldValue,
+                                onValueChange = { textFieldValue = it },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(focusRequester),
+                                textStyle = TextStyle(
+                                    fontSize = 18.sp,
+                                    color = cs.onSurface,
+                                    lineHeight = 26.sp
+                                ),
+                                cursorBrush = SolidColor(cs.primary),
+                                visualTransformation = visualTransformation
+                            )
+                        }
+                    }
+                }
+            } else {
+                BasicTextField(
+                    value = textFieldValue,
+                    onValueChange = { textFieldValue = it },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                        .focusRequester(focusRequester),
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = 26.sp
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    visualTransformation = visualTransformation
+                )
+            }
 
             LaunchedEffect(Unit) {
                 delay(300)

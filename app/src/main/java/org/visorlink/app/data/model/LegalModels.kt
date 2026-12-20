@@ -12,7 +12,13 @@ data class LegalContainer(
     val tos: LegalDocument? = null,
     @get:PropertyName("privacy_policy")
     @set:PropertyName("privacy_policy")
-    var privacyPolicy: LegalDocument? = null
+    var privacyPolicy: LegalDocument? = null,
+    @get:PropertyName("personal_data_policy")
+    @set:PropertyName("personal_data_policy")
+    var personalDataPolicy: LegalDocument? = null,
+    @get:PropertyName("child_safety")
+    @set:PropertyName("child_safety")
+    var childSafety: LegalDocument? = null
 )
 
 data class ChangelogEntry(

@@ -204,7 +204,11 @@ val LocalWinterThemeActive = compositionLocalOf { false }
 /** Включён ли редизайн мобильного UI под флагом `vl_ui_expirement_2612` или `2613`. По умолчанию `false`. */
 val LocalUiExperiment2612 = compositionLocalOf { false }
 /** Вторая вариация экспериментального UI — Google Material 3 Expressive (`vl_ui_expirement_2613`). */
+/** Объединённый редизайн UI (`design_m3e_refresh`). */
 val LocalUiExperiment2613 = compositionLocalOf { false }
+
+/** Парящая пилюля заголовка и кнопок действий на главном экране (`chat_list_pill_refresh`). */
+val LocalChatListPillRefresh = compositionLocalOf { false }
 
 // ── User Profile Theme Wrapper ─────────────────────────────────────────────
 

@@ -32,6 +32,8 @@ class LegalRepository(
         const val DEFAULT_FALLBACK_VERSION = "1.5.0"
         private const val TOS_ASSET = "legal_tos.json"
         private const val PRIVACY_ASSET = "legal_privacy_policy.json"
+        private const val PERSONAL_DATA_ASSET = "legal_personal_data_policy.json"
+        private const val CHILD_SAFETY_ASSET = "legal_child_safety.json"
     }
 
     private fun isEnglish(): Boolean = runCatching {
@@ -181,6 +183,50 @@ class LegalRepository(
     }
 
     /**
+     * Загрузка Политики обработки персональных данных (с безопасным фолбэком на встроенный JSON).
+     */
+    suspend fun getPersonalDataPolicyDocument(): LegalDocument = withContext(Dispatchers.IO) {
+        try {
+            val pdSnap = firestore.collection("internal")
+                .document("legal_personal_data_policy")
+                .get()
+                .await()
+
+            if (pdSnap.exists() && pdSnap.data != null) {
+                val json = LegalOperator.apply(JSONObject(pdSnap.data!!), operatorText())
+                val container = parseLegalContainer(json)
+                if (container.personalDataPolicy != null) return@withContext container.personalDataPolicy!!
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch remote Personal Data Policy, using bundled fallback: ${e.message}")
+        }
+
+        loadBundledPersonalDataDocument()
+    }
+
+    /**
+     * Загрузка Стандартов безопасности детей (CSAE) (с безопасным фолбэком на встроенный JSON).
+     */
+    suspend fun getChildSafetyDocument(): LegalDocument = withContext(Dispatchers.IO) {
+        try {
+            val csSnap = firestore.collection("internal")
+                .document("legal_child_safety")
+                .get()
+                .await()
+
+            if (csSnap.exists() && csSnap.data != null) {
+                val json = LegalOperator.apply(JSONObject(csSnap.data!!), operatorText())
+                val container = parseLegalContainer(json)
+                if (container.childSafety != null) return@withContext container.childSafety!!
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch remote Child Safety Policy, using bundled fallback: ${e.message}")
+        }
+
+        loadBundledChildSafetyDocument()
+    }
+
+    /**
      * Запись подтверждения согласия в профиль пользователя /users/{userId} и аудит через Cloud Function.
      */
     suspend fun recordConsent(userId: String, version: String): Unit = withContext(Dispatchers.IO) {
@@ -271,6 +317,28 @@ class LegalRepository(
         }
     }
 
+    fun loadBundledPersonalDataDocument(): LegalDocument {
+        return try {
+            val jsonStr = context.assets.open(PERSONAL_DATA_ASSET).bufferedReader().use { it.readText() }
+            val json = LegalOperator.apply(JSONObject(jsonStr), LegalOperator.format(null, isEnglish()))
+            val container = parseLegalContainer(json)
+            container.personalDataPolicy ?: LegalDocument(id = "personal_data_policy", title = "Защита данных", version = DEFAULT_FALLBACK_VERSION)
+        } catch (e: Exception) {
+            LegalDocument(id = "personal_data_policy", title = "Защита данных", version = DEFAULT_FALLBACK_VERSION)
+        }
+    }
+
+    fun loadBundledChildSafetyDocument(): LegalDocument {
+        return try {
+            val jsonStr = context.assets.open(CHILD_SAFETY_ASSET).bufferedReader().use { it.readText() }
+            val json = LegalOperator.apply(JSONObject(jsonStr), LegalOperator.format(null, isEnglish()))
+            val container = parseLegalContainer(json)
+            container.childSafety ?: LegalDocument(id = "child_safety", title = "Безопасность детей (CSAE)", version = DEFAULT_FALLBACK_VERSION)
+        } catch (e: Exception) {
+            LegalDocument(id = "child_safety", title = "Безопасность детей (CSAE)", version = DEFAULT_FALLBACK_VERSION)
+        }
+    }
+
     private fun parseLegalContainer(json: JSONObject): LegalContainer {
         val version = json.optString("version", DEFAULT_FALLBACK_VERSION)
         val versionCode = json.optInt("versionCode", 1)
@@ -331,6 +399,12 @@ class LegalRepository(
         val ppObj = json.optJSONObject("privacy_policy") ?: json.optJSONObject("privacyPolicy")
         val ppDoc = if (ppObj != null) parseLegalDocument(ppObj) else null
 
+        val pdObj = json.optJSONObject("personal_data_policy") ?: json.optJSONObject("personalDataPolicy")
+        val pdDoc = if (pdObj != null) parseLegalDocument(pdObj) else null
+
+        val csObj = json.optJSONObject("child_safety") ?: json.optJSONObject("childSafety")
+        val csDoc = if (csObj != null) parseLegalDocument(csObj) else null
+
         return LegalContainer(
             version = version,
             versionCode = versionCode,
@@ -339,7 +413,9 @@ class LegalRepository(
             changelog = changelog,
             meta = meta,
             tos = tosDoc,
-            privacyPolicy = ppDoc
+            privacyPolicy = ppDoc,
+            personalDataPolicy = pdDoc,
+            childSafety = csDoc
         )
     }
 
@@ -359,7 +435,7 @@ class LegalRepository(
                 sections.add(
                     LegalSection(
                         id = secObj.optString("id"),
-                        number = secObj.optString("number"),
+                        number = secObj.optString("number").ifBlank { secObj.optString("num") },
                         title = secObj.optString("title"),
                         badge = secObj.optNullableString("badge"),
                         keyPoints = keyPoints,

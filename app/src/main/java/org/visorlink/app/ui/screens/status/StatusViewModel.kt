@@ -134,9 +134,10 @@ class StatusViewModel(
                 
                 _uiState.update { state ->
                     val localIncidents = state.incidents.filter { it.isLocal }
-                    // Скрываем одинаковые активные инциденты для одного и того же сервиса,
-                    // оставляя только самый свежий.
+                    // Скрываем одинаковые активные инциденты для одного и того же сервиса
+                    // и фильтруем CDN-ошибки из отображения и таймлайна
                     val combined = (localIncidents + remoteList)
+                        .filterNot { it.service.contains("cdn", ignoreCase = true) }
                         .sortedByDescending { it.timestamp }
                         .distinctBy { incident -> 
                             if (incident.resolved) incident.id else incident.service

@@ -440,30 +440,32 @@ private fun IdCardScene(
                 .size(width, height)
                 .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
         ) {
-            // Тень на «столе»: чтение tilt.ry перенесено в graphicsLayer, чтобы не вызывать 60fps-рекомпозицию.
-            // Paint с BlurMaskFilter кэшируется по (em, density) — внешний вид 100% идентичен оригиналу на всех картах.
+            // Мягкая реалистичная тень на «столе»: чтение tilt перенесено в graphicsLayer.
+            // При повороте карты тень плавно масштабируется и затухает, не вылезая жёстким прямоугольником.
             val shadowPaint = remember(em, density) {
                 android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(140, 0, 0, 0)
+                    color = android.graphics.Color.argb(72, 0, 0, 0)
                     maskFilter = android.graphics.BlurMaskFilter(
-                        max(1f, with(density) { (em * 1.1f).toPx() }),
+                        max(1f, with(density) { (em * 1.45f).toPx() }),
                         android.graphics.BlurMaskFilter.Blur.NORMAL
                     )
                 }
             }
             Box(
                 Modifier
-                    .offset(x = width * 0.06f, y = height * 0.16f)
-                    .size(width * 0.88f, height * 0.89f)
+                    .offset(x = width * 0.05f, y = height * 0.08f)
+                    .size(width * 0.90f, height * 0.90f)
                     .graphicsLayer {
                         val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
-                        translationX = -tilt.faceY * 0.3f * density.density
-                        translationY = tilt.rx * -0.5f * density.density
-                        scaleX = 0.3f + 0.7f * cosY
-                        alpha = 0.75f
+                        val cosX = abs(cos(tilt.rx * PI.toFloat() / 180f))
+                        translationX = -tilt.faceY * 0.16f * density.density
+                        translationY = tilt.rx * -0.22f * density.density
+                        scaleX = 0.25f + 0.75f * cosY
+                        scaleY = 0.85f + 0.15f * cosX
+                        alpha = 0.55f * (0.25f + 0.75f * cosY)
                     }
                     .drawBehind {
-                        val radiusPx = (em * 1.4f).toPx()
+                        val radiusPx = (em * 1.5f).toPx()
                         drawIntoCanvasCompat { canvas ->
                             canvas.drawRoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx, shadowPaint)
                         }
@@ -796,6 +798,7 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
     val revealArt = remember(traits.foil, traits.seed) { if (reveal) RevealArt(traits.foil == IdFoil.GALAXY, traits.seed) else null }
     val scratches = remember(traits.seed, traits.wear) { IdCardGenerator.scratches(traits.seed, traits.wear * 5) }
     val light = palette.tone == CardTone.LIGHT
+    val hdrEnabled = LocalIdCardHdrEnabled.current
     val needsOffscreen = reveal || pattern == IdPattern.NEKO || pattern == IdPattern.ROOT || (pattern != null && isVlArt(pattern))
     val metallicBrush = remember {
         // Пиксельно-точный повторяющийся паттерн 3×1 (1px белый 6%, 1px чёрный 4%, 1px прозрачный)
@@ -916,16 +919,18 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
                 )
             }
         }
-        // Блик: на ламинате и металлических отделках ярче
-        val strong = traits.laminated || traits.finish in setOf(IdFinish.METALLIC, IdFinish.OBSIDIAN, IdFinish.GOLD)
-        val box = Size(w * 2.6f, h * 2.6f)
-        val origin = Offset(-w * 0.8f - fx * 0.2f * box.width, -h * 0.8f + fy * 0.16f * box.height)
-        val sheen = if (strong) {
-            listOf(0f to Color.Transparent, 0.39f to Color.Transparent, 0.46f to Color.White.copy(alpha = 0.06f), 0.5f to Color.White.copy(alpha = 0.16f), 0.54f to Color.White.copy(alpha = 0.06f), 0.61f to Color.Transparent, 1f to Color.Transparent)
-        } else {
-            listOf(0f to Color.Transparent, 0.43f to Color.Transparent, 0.47f to Color.White.copy(alpha = 0.04f), 0.5f to Color.White.copy(alpha = 0.09f), 0.53f to Color.White.copy(alpha = 0.04f), 0.59f to Color.Transparent, 1f to Color.Transparent)
+        // Блик: на ламинате и металлических отделках ярче (отключается настройкой HDR-эффектов)
+        if (hdrEnabled) {
+            val strong = traits.laminated || traits.finish in setOf(IdFinish.METALLIC, IdFinish.OBSIDIAN, IdFinish.GOLD)
+            val box = Size(w * 2.6f, h * 2.6f)
+            val origin = Offset(-w * 0.8f - fx * 0.2f * box.width, -h * 0.8f + fy * 0.16f * box.height)
+            val sheen = if (strong) {
+                listOf(0f to Color.Transparent, 0.39f to Color.Transparent, 0.46f to Color.White.copy(alpha = 0.06f), 0.5f to Color.White.copy(alpha = 0.16f), 0.54f to Color.White.copy(alpha = 0.06f), 0.61f to Color.Transparent, 1f to Color.Transparent)
+            } else {
+                listOf(0f to Color.Transparent, 0.43f to Color.Transparent, 0.47f to Color.White.copy(alpha = 0.04f), 0.5f to Color.White.copy(alpha = 0.09f), 0.53f to Color.White.copy(alpha = 0.04f), 0.59f to Color.Transparent, 1f to Color.Transparent)
+            }
+            drawRect(cssLinear(105f, sheen, box, origin))
         }
-        drawRect(cssLinear(105f, sheen, box, origin))
     }
 }
 
@@ -1747,6 +1752,7 @@ private fun Stamp(
 @Composable
 private fun Holo(mode: IdMode, traits: IdCardTraits, shape: IdCardGenerator.HoloShape, sizeEm: Float, modifier: Modifier, em: Dp, p: IssueProgress, tilt: CardTiltState? = null, pattern: IdPattern? = null) {
     val tiltState = tilt ?: LocalCardTilt.current
+    val hdrEnabled = LocalIdCardHdrEnabled.current
     if (pattern != null && isVlArt(pattern)) {
         val sweep = 1f - p.holoSweep
         Canvas(modifier.size(em * sizeEm)) {
@@ -1803,8 +1809,10 @@ private fun Holo(mode: IdMode, traits: IdCardTraits, shape: IdCardGenerator.Holo
                     }
                 }
             }
-            val glintOrigin = Offset(-size.width - fx * 0.34f * box.width, -size.height + fy * 0.26f * box.height)
-            drawRect(cssLinear(115f, listOf(0f to Color.Transparent, 0.44f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.8f), 0.56f to Color.Transparent, 1f to Color.Transparent), box, glintOrigin))
+            if (hdrEnabled) {
+                val glintOrigin = Offset(-size.width - fx * 0.34f * box.width, -size.height + fy * 0.26f * box.height)
+                drawRect(cssLinear(115f, listOf(0f to Color.Transparent, 0.44f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.8f), 0.56f to Color.Transparent, 1f to Color.Transparent), box, glintOrigin))
+            }
             scale(s, s, pivot = Offset.Zero) {
                 when {
                     root -> with(RootArt) { drawHoloEmblem() }
@@ -1817,6 +1825,8 @@ private fun Holo(mode: IdMode, traits: IdCardTraits, shape: IdCardGenerator.Holo
 }
 
 internal val LocalCardTilt = androidx.compose.runtime.staticCompositionLocalOf<CardTiltState?> { null }
+/** Управление яркими HDR-бликами и голографическим блеском на ID-картах (по умолчанию включено). */
+val LocalIdCardHdrEnabled = androidx.compose.runtime.compositionLocalOf { true }
 
 // ── Оборот ──
 
