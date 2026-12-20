@@ -5,7 +5,11 @@ import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.Firebase
+import com.google.firebase.functions.functions
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
@@ -163,6 +167,121 @@ class CkHandshakeManager {
             // Ошибки сети/крипты — без деталей конверта (ключи не логируем)
             Log.e(TAG, "handshake approve failed: ${e.javaClass.simpleName}")
             ApproveResult.Error
+        }
+    }
+
+    /** Активная исходящая заявка на получение ключа с другого устройства. */
+    data class OutgoingRequest(
+        val requestId: String,
+        val code: String,
+        val registration: ListenerRegistration,
+    )
+
+    /**
+     * Инициация хендшейка с нового Android-устройства (аналог startCkHandshake в вебе):
+     * 1. генерирует одноразовую пару ECDH P-256 (приватник только в памяти);
+     * 2. пишет заявку users/{uid}/ck_requests/{requestId};
+     * 3. вызывает callable notifyCkHandshake (data-пуш на другие устройства);
+     * 4. слушает статус approved → разворачивает AES-GCM(CK) → удаляет заявку → onApproved(ck).
+     */
+    suspend fun startOutgoingRequest(
+        uid: String,
+        onApproved: (SecretKey) -> Unit,
+        onRejected: () -> Unit,
+        onPushFailed: () -> Unit,
+        onFailed: () -> Unit,
+    ): OutgoingRequest {
+        val kp = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"), SecureRandom())
+        }.generateKeyPair()
+        val pubRaw = exportUncompressedPoint(kp.public)
+        val code = verificationCode(pubRaw)
+        val requestId = UUID.randomUUID().toString().replace("-", "")
+        val docRef = db.collection("users").document(uid)
+            .collection("ck_requests").document(requestId)
+
+        docRef.set(
+            mapOf(
+                "ephemeralPub" to Base64.encodeToString(pubRaw, Base64.NO_WRAP),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "status" to "pending",
+                "client" to "Android ${android.os.Build.MODEL}".take(120),
+            )
+        ).await()
+
+        // Отправляем push на другие устройства; если не дошёл — заявка остаётся живой
+        val pushOk = try {
+            val res = Firebase.functions("europe-west1")
+                .getHttpsCallable("notifyCkHandshake")
+                .call(mapOf("requestId" to requestId, "client" to "Android ${android.os.Build.MODEL}".take(60)))
+                .await()
+            val data = res.data as? Map<*, *>
+            ((data?.get("sent") as? Number)?.toInt() ?: 0) > 0
+        } catch (e: Exception) {
+            Log.w(TAG, "notifyCkHandshake failed: ${e.message}")
+            false
+        }
+        if (!pushOk) onPushFailed()
+
+        var finished = false
+        lateinit var reg: ListenerRegistration
+        reg = docRef.addSnapshotListener { snap, err ->
+            if (finished) return@addSnapshotListener
+            if (err != null) {
+                finished = true
+                reg.remove()
+                onFailed()
+                return@addSnapshotListener
+            }
+            if (snap == null || !snap.exists()) {
+                finished = true
+                reg.remove()
+                onRejected()
+                return@addSnapshotListener
+            }
+            when (snap.getString("status")) {
+                "approved" -> {
+                    finished = true
+                    reg.remove()
+                    try {
+                        val payload = snap.get("payload") as? Map<*, *> ?: error("Empty payload")
+                        val peerPubB64 = payload["ephemeralPub"] as? String ?: error("Missing peer pub")
+                        val ivB64 = payload["iv"] as? String ?: error("Missing iv")
+                        val ctB64 = payload["ct"] as? String ?: error("Missing ct")
+                        val peerPub = importUncompressedPoint(Base64.decode(peerPubB64, Base64.NO_WRAP))
+                        val shared = ecdhShared32(kp.private, peerPub)
+                        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                        cipher.init(
+                            Cipher.DECRYPT_MODE,
+                            SecretKeySpec(shared, "AES"),
+                            GCMParameterSpec(GCM_TAG_LENGTH, Base64.decode(ivB64, Base64.NO_WRAP))
+                        )
+                        val rawCk = cipher.doFinal(Base64.decode(ctB64, Base64.NO_WRAP))
+                        shared.fill(0)
+                        docRef.delete()
+                        onApproved(SecretKeySpec(rawCk, "AES"))
+                    } catch (e: Exception) {
+                        Log.e(TAG, "outgoing unwrap failed: ${e.javaClass.simpleName}")
+                        onFailed()
+                    }
+                }
+                "rejected" -> {
+                    finished = true
+                    reg.remove()
+                    onRejected()
+                }
+            }
+        }
+        return OutgoingRequest(requestId = requestId, code = code, registration = reg)
+    }
+
+    /** Отменяет исходящую заявку и снимает подписку. */
+    suspend fun cancelOutgoingRequest(uid: String, request: OutgoingRequest) {
+        runCatching { request.registration.remove() }
+        runCatching {
+            db.collection("users").document(uid)
+                .collection("ck_requests").document(request.requestId)
+                .delete().await()
         }
     }
 

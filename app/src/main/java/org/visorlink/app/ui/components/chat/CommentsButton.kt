@@ -41,7 +41,8 @@ fun CommentsButton(
     post: Message,
     channelAllowsComments: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     val allowed = channelAllowsComments && post.commentsEnabled != false
     val contentAlpha = if (allowed) 1f else 0.4f
@@ -56,6 +57,58 @@ fun CommentsButton(
 
     val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
     val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+
+    // Вшитая строка комментариев в стиле Telegram (внутри тела пузыря, без отдельной коробки)
+    if (embedded) {
+        val cs = MaterialTheme.colorScheme
+        val hasComments = post.commentsCount > 0 && allowed
+        val accent = if (allowed) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.45f)
+        Column(modifier = modifier.fillMaxWidth()) {
+            HorizontalDivider(
+                thickness = 0.6.dp,
+                color = cs.outlineVariant.copy(alpha = 0.30f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = allowed) {
+                        haptic.perform(HapticType.CLICK, true)
+                        onClick()
+                    }
+                    .padding(horizontal = 2.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        Icons.Default.ChatBubbleOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = accent,
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        fontWeight = if (hasComments || isM3E) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 12.5.sp,
+                    )
+                }
+                if (allowed) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                        tint = accent.copy(alpha = 0.72f),
+                    )
+                }
+            }
+        }
+        return
+    }
 
     // Экспериментальный стиль (2612 / 2613): выразительная кнопка-пилюля с shape-morph при нажатии
     if (uiExperiment) {

@@ -230,7 +230,20 @@ fun SettingsScreen(
             topBar = {
                 VlTopAppBar(
                     modifier = Modifier.liquidJelly(topBarJelly),
-                    title = { Text(stringResource(R.string.settings_title), fontWeight = if (uiExperiment) FontWeight.SemiBold else FontWeight.Bold) },
+                    title = {
+                        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+                        if (uiExperiment) {
+                            Text(
+                                text = stringResource(R.string.settings_title),
+                                fontSize = if (isM3E) 26.sp else 24.sp,
+                                fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
+                                letterSpacing = if (isM3E) (-0.6).sp else (-0.4).sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold)
+                        }
+                    },
                     navigationIcon = if (asTab) null else {
                         {
                             VlTopAppBarButton(

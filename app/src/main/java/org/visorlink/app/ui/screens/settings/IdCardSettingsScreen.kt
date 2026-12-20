@@ -117,10 +117,11 @@ fun IdCardSettingsScreen(
         val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
         val isDark = cs.surface.luminance() < 0.5f
 
+        // Убрали vlHazeSource() с Column, содержащего 3D-карту с гироскопом и инвентарь:
+        // иначе Haze принудительно переблюривал всю страницу на каждом кадре наклона и скролла.
         Column(
             Modifier
                 .fillMaxSize()
-                .vlHazeSource()
                 .verticalScroll(rememberScrollState())
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp),
         ) {

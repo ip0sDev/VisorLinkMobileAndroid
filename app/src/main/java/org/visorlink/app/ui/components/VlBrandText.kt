@@ -2,6 +2,7 @@ package org.visorlink.app.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,12 +53,13 @@ fun VlBrandText(
 
 /**
  * Векторный логотип VisorLink из верхнего слоя адаптивной иконки (`ic_launcher_foreground`).
- * Компенсирует safe-zone отступ (0.58) адаптивной иконки, чтобы знак сидел вровень с заголовком.
+ * Увеличивает саму маску, компенсируя safe-zone (scaleX/Y = 0.58 и смещение группы в XML),
+ * чтобы знак был крупным и не обрезался границами адаптивной иконки.
  */
 @Composable
 fun VlBrandLogoMark(
     modifier: Modifier = Modifier,
-    size: Dp = 30.dp,
+    size: Dp = 36.dp,
 ) {
     Box(
         modifier = modifier.size(size),
@@ -67,10 +69,10 @@ fun VlBrandLogoMark(
             painter = painterResource(id = R.drawable.ic_launcher_foreground),
             contentDescription = null,
             modifier = Modifier
-                .size(size)
+                .requiredSize(size * 1.92f)
                 .graphicsLayer {
-                    scaleX = 1.62f
-                    scaleY = 1.62f
+                    translationX = -size.toPx() * 0.04f
+                    translationY = size.toPx() * 0.04f
                 },
         )
     }

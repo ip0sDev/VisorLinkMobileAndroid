@@ -283,36 +283,37 @@ internal fun ExperimentSettingsContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                            .padding(horizontal = 20.dp, vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        val avatarOuterCorner = if (isM3E) 28.dp else 26.dp
-                        val avatarOuterSize = if (isM3E) 86.dp else 84.dp
+                        val avatarOuterSize = if (isM3E) 92.dp else 88.dp
+                        val avatarInnerSize = if (isM3E) 84.dp else 81.dp
+                        // Круглое градиентное кольцо строго повторяет форму круглого AvatarWithPresence
                         Box(
                             modifier = Modifier
                                 .size(avatarOuterSize)
                                 .shadow(
-                                    elevation = if (isM3E) 6.dp else 8.dp,
-                                    shape = RoundedCornerShape(avatarOuterCorner),
-                                    ambientColor = pcs.primary.copy(alpha = 0.30f),
-                                    spotColor = Color.Black.copy(alpha = 0.24f)
+                                    elevation = if (isM3E) 10.dp else 8.dp,
+                                    shape = CircleShape,
+                                    ambientColor = pcs.primary.copy(alpha = 0.36f),
+                                    spotColor = pcs.primary.copy(alpha = 0.24f)
                                 )
-                                .clip(RoundedCornerShape(avatarOuterCorner))
+                                .clip(CircleShape)
                                 .background(
                                     Brush.linearGradient(listOf(pcs.primary, pcs.tertiary)),
-                                    RoundedCornerShape(avatarOuterCorner)
+                                    CircleShape
                                 )
-                                .padding(if (isM3E) 3.dp else 2.5.dp),
+                                .padding(if (isM3E) 3.dp else 2.5.dp)
+                                .background(pcs.surface, CircleShape)
+                                .padding(if (isM3E) 1.5.dp else 1.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(modifier = Modifier.clip(RoundedCornerShape(if (isM3E) 25.dp else 23.5.dp))) {
-                                AvatarWithPresence(
-                                    avatarUrl = p.avatarUrl,
-                                    displayName = p.displayName.ifEmpty { p.username },
-                                    isOnline = true,
-                                    size = if (isM3E) 80.dp else 79.dp
-                                )
-                            }
+                            AvatarWithPresence(
+                                avatarUrl = p.avatarUrl,
+                                displayName = p.displayName.ifEmpty { p.username },
+                                isOnline = true,
+                                size = avatarInnerSize
+                            )
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(

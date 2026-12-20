@@ -271,7 +271,7 @@ val appModule = module {
     single { ForwardRepository(get(), get()) }
     single { org.visorlink.app.utils.BiometricPinManager(androidContext()) }
 
-    viewModel { SavedMessagesViewModel(get(), get(), get(), get(), androidApplication(), get(), get(), get(), get()) }
+    viewModel { SavedMessagesViewModel(get(), get(), get(), get(), androidApplication(), get(), get(), get(), get(), get()) }
     viewModel { DiaryViewModel(get(), get(), get(), androidApplication(), get(), get(), get()) }
     viewModel { FeedViewModel(get(), get(), get()) }
 

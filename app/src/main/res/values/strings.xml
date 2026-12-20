@@ -1760,4 +1760,16 @@
     <string name="comments_empty_sub">Be the first to comment</string>
     <string name="comments_delete_title">Delete comment?</string>
     <string name="comments_delete_desc">This action cannot be undone.</string>
+    <string name="saved_v2_recovery_title">Encryption key required</string>
+    <string name="saved_v2_recovery_hint">This device does not have your encryption key yet. Enter your recovery code or request the key from another active device.</string>
+    <string name="saved_v2_recovery_label">Recovery code</string>
+    <string name="saved_v2_recovery_unlock">Unlock</string>
+    <string name="saved_v2_recovery_wrong">Invalid recovery code</string>
+    <string name="saved_v2_forgot_code">Forgot code?</string>
+    <string name="saved_v2_hs_request_btn">Request from another device</string>
+    <string name="saved_v2_hs_sending">Sending request…</string>
+    <string name="saved_v2_hs_waiting">Confirm on your other device and verify this code</string>
+    <string name="saved_v2_hs_push_failed">Push notification could not be sent. You can keep waiting or use your recovery code.</string>
+    <string name="saved_v2_hs_rejected">Request was declined on the other device</string>
+    <string name="saved_v2_hs_failed">Could not receive key. Please try again or use your recovery code.</string>
 </resources>

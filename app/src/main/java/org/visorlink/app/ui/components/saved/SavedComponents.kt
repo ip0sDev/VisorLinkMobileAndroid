@@ -105,10 +105,131 @@ fun PinInputDialog(
     clearError: () -> Unit,
     // «Забыли код?» — escape-hatch полного стирания (TODO §14.4). null = ссылка не показывается
     // (дневник её не передаёт: стирание общее, одной точки входа достаточно)
-    onForgotCode: (() -> Unit)? = null
+    onForgotCode: (() -> Unit)? = null,
+    // Восстановление ключа v2 на новом устройстве (код восстановления или запрос с другого устройства)
+    needRecovery: Boolean = false,
+    recoveryError: String? = null,
+    recoveryLoading: Boolean = false,
+    handshakeCode: String? = null,
+    handshakeStatus: String? = null,
+    handshakeBusy: Boolean = false,
+    onRecoveryCodeSubmitted: ((code: String, pin: String, useBio: Boolean) -> Unit)? = null,
+    onRequestFromOtherDevice: ((pin: String, useBio: Boolean) -> Unit)? = null,
+    onCancelHandshake: (() -> Unit)? = null,
+    onExitRecovery: (() -> Unit)? = null,
+    onClearRecoveryError: (() -> Unit)? = null,
 ) {
     var pin by remember { mutableStateOf("") }
+    var recoveryCode by remember { mutableStateOf("") }
     var useBiometrics by remember { mutableStateOf(false) }
+
+    if (needRecovery && onRecoveryCodeSubmitted != null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.saved_v2_recovery_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.saved_v2_recovery_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (handshakeBusy) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(VlTheme.tokens.shapes.adapt(RoundedCornerShape(14.dp)))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (handshakeCode != null) {
+                                Text(
+                                    text = handshakeCode,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    letterSpacing = 2.sp,
+                                )
+                            } else {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            }
+                            handshakeStatus?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                )
+                            }
+                            TextButton(onClick = { onCancelHandshake?.invoke() }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        }
+                    } else {
+                        VlTextField(
+                            value = recoveryCode,
+                            onValueChange = {
+                                recoveryCode = it.uppercase()
+                                onClearRecoveryError?.invoke()
+                            },
+                            label = stringResource(R.string.saved_v2_recovery_label),
+                            singleLine = true,
+                            isError = recoveryError != null,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (recoveryError != null) {
+                            Text(
+                                text = recoveryError,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        if (onRequestFromOtherDevice != null) {
+                            OutlinedButton(
+                                onClick = { onRequestFromOtherDevice(pin, useBiometrics) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.saved_v2_hs_request_btn))
+                            }
+                        }
+                    }
+                    if (onForgotCode != null) {
+                        TextButton(
+                            onClick = onForgotCode,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.saved_v2_forgot_code),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onRecoveryCodeSubmitted(recoveryCode, pin, useBiometrics) },
+                    enabled = recoveryCode.trim().length >= 8 && !recoveryLoading,
+                ) {
+                    if (recoveryLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.saved_v2_recovery_unlock))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    if (onExitRecovery != null) onExitRecovery() else onDismiss()
+                }) {
+                    Text(stringResource(R.string.action_back))
+                }
+            },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,

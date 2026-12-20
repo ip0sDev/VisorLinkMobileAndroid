@@ -364,15 +364,18 @@ internal fun VlDisplay(
         clipPath(screenOutline) {
             val origin = screenRect.topLeft + Offset(emPx * 0.5f, emPx * 0.5f)
 
-            // Погашенная матрица точек (на миниатюрах пропускаем 308 кругов для скорости рендера)
-            if (tilt.interactive) {
+            // Погашенная матрица точек: 100% оригинальный вид, но 1 drawPath вместо 308 drawCircle
+            val dotRadius = pitch * 0.22f
+            val dotMatrixPath = Path().apply {
                 for (r in 0 until LED_ROWS) {
+                    val cy = origin.y + (r + 0.5f) * pitch
                     for (c in 0 until LED_COLS) {
-                        val pt = origin + Offset((c + 0.5f) * pitch, (r + 0.5f) * pitch)
-                        drawCircle(Color.White.copy(alpha = 0.07f), radius = pitch * 0.22f, center = pt)
+                        val cx = origin.x + (c + 0.5f) * pitch
+                        addOval(Rect(cx - dotRadius, cy - dotRadius, cx + dotRadius, cy + dotRadius))
                     }
                 }
             }
+            drawPath(dotMatrixPath, Color.White.copy(alpha = 0.07f))
 
             // Зажжённые точки
             val tickerVal = tickerValue

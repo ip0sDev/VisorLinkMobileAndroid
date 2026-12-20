@@ -100,6 +100,10 @@ class ContentKeyManager(
         return ck
     }
 
+    fun saveKeystoreWrapPublic(uid: String, domain: String, ck: SecretKey) {
+        putKeystoreWrap(uid, domain, ck)
+    }
+
     private fun putKeystoreWrap(uid: String, domain: String, ck: SecretKey) {
         prefs.edit().putString("ck_ks_${uid}_$domain", SecureVault.wrapSecretKey(ck)).apply()
     }

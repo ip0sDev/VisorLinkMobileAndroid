@@ -1,7 +1,13 @@
 package org.visorlink.app.ui.screens.signal
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +51,7 @@ import org.visorlink.app.ui.components.VlSegmentedControl
 import org.visorlink.app.ui.components.VlSwitch
 import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.VlTopAppBarButton
+import org.visorlink.app.ui.components.vlHazeSource
 import org.visorlink.app.ui.theme.VlDepth
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.vlDashedBorder
@@ -86,9 +93,19 @@ fun SignalScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             VlTopAppBar(
-                title = { Text(stringResource(R.string.signal_title)) },
+                title = {
+                    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+                    val uiExp = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                    Text(
+                        text = stringResource(R.string.signal_title),
+                        fontSize = if (isM3E) 26.sp else if (uiExp) 23.sp else 20.sp,
+                        fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
+                        letterSpacing = if (uiExp) (-0.5).sp else 0.sp,
+                    )
+                },
                 navigationIcon = if (asTab) {
                     // Вкладка навбара: без стрелки назад (прецедент ProfileScreen.asTab)
                     {}
@@ -116,17 +133,21 @@ fun SignalScreen(
             }
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 720.dp)
                         .fillMaxWidth()
+                        .vlHazeSource()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = innerPadding.calculateTopPadding() + 12.dp,
+                            bottom = innerPadding.calculateBottomPadding() + if (asTab) 104.dp else 32.dp,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     // Шаги (этап 1 активностей, флаг enable_step_activities): отдельная подстраница с Линком
@@ -235,6 +256,86 @@ private fun SignalCardContainer(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+
+    if (uiExperiment) {
+        val isDark = cs.surface.luminance() < 0.5f
+        val cardShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)
+        val cardBg = if (isM3E) {
+            cs.surfaceContainerLow
+        } else {
+            (if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest).copy(alpha = if (isDark) 0.78f else 0.88f)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(cardBg, cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDark) 0.05f else 0.28f),
+                            Color.Transparent,
+                        )
+                    ),
+                    cardShape,
+                )
+                .border(
+                    0.75.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDark) 0.14f else 0.72f),
+                            cs.outlineVariant.copy(alpha = 0.14f),
+                        )
+                    ),
+                    cardShape,
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(if (isM3E) CircleShape else RoundedCornerShape(11.dp))
+                                .background(cs.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
+                        color = cs.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    trailing?.invoke()
+                }
+                if (desc != null) {
+                    Text(
+                        text = desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+                content()
+            }
+        }
+        return
+    }
+
     VlCard(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -289,8 +390,19 @@ private fun SignalSmallButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val shape = tokens.shapes.button
-    val depthModifier = if (tokens.structure.enabled && enabled) {
+    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val m3eCorner by animateDpAsState(
+        targetValue = if (isPressed && enabled) 10.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = 480f),
+        label = "signal_btn_m3e_corner",
+    )
+    val m3eScale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+        label = "signal_btn_m3e_scale",
+    )
+    val shape = if (isM3E) RoundedCornerShape(m3eCorner) else tokens.shapes.button
+    val depthModifier = if (!isM3E && tokens.structure.enabled && enabled) {
         if (isPressed) Modifier.vlInset(tokens.structure, shape)
         else Modifier.vlRaised(tokens.structure, shape)
     } else Modifier
@@ -303,7 +415,13 @@ private fun SignalSmallButton(
         interactionSource = interactionSource,
         modifier = modifier
             .height(40.dp)
-            .alpha(if (enabled) (if (isPressed) 0.75f else 1f) else 0.45f)
+            .graphicsLayer {
+                if (isM3E) {
+                    scaleX = m3eScale
+                    scaleY = m3eScale
+                }
+            }
+            .alpha(if (enabled) (if (isPressed && !isM3E) 0.75f else 1f) else 0.45f)
             .then(depthModifier)
     ) {
         Row(

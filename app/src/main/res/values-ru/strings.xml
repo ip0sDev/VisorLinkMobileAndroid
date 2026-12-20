@@ -1766,4 +1766,16 @@
     <string name="comments_empty_sub">Станьте первым, кто оставит комментарий</string>
     <string name="comments_delete_title">Удалить комментарий?</string>
     <string name="comments_delete_desc">Это действие нельзя отменить.</string>
+    <string name="saved_v2_recovery_title">Нужен ключ шифрования</string>
+    <string name="saved_v2_recovery_hint">На этом устройстве ещё нет локальной копии ключа. Введите код восстановления или запросите ключ с другого устройства.</string>
+    <string name="saved_v2_recovery_label">Код восстановления</string>
+    <string name="saved_v2_recovery_unlock">Восстановить</string>
+    <string name="saved_v2_recovery_wrong">Неверный код восстановления</string>
+    <string name="saved_v2_forgot_code">Забыли код?</string>
+    <string name="saved_v2_hs_request_btn">Запросить с другого устройства</string>
+    <string name="saved_v2_hs_sending">Отправляем запрос…</string>
+    <string name="saved_v2_hs_waiting">Подтвердите вход на другом устройстве и сверьте этот код</string>
+    <string name="saved_v2_hs_push_failed">Не удалось отправить пуш. Можно продолжить ждать или ввести код восстановления.</string>
+    <string name="saved_v2_hs_rejected">Запрос отклонён на другом устройстве</string>
+    <string name="saved_v2_hs_failed">Не удалось получить ключ. Попробуйте ещё раз или введите код восстановления.</string>
 </resources>

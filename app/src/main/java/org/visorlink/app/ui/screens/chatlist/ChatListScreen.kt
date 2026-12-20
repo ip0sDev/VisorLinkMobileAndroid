@@ -187,11 +187,11 @@ fun ChatListScreen(
                     Column {
                         if (uiExperiment) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                VlBrandLogoMark(size = if (isM3E) 32.dp else 30.dp)
-                                Spacer(Modifier.width(8.dp))
+                                VlBrandLogoMark(size = if (isM3E) 36.dp else 34.dp)
+                                Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = stringResource(R.string.app_name),
-                                    fontSize = if (isM3E) 24.sp else 22.sp,
+                                    fontSize = if (isM3E) 25.sp else 23.sp,
                                     fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
                                     letterSpacing = if (isM3E) (-0.6).sp else (-0.4).sp,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -218,8 +218,8 @@ fun ChatListScreen(
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                VlBrandLogoMark(size = 28.dp)
-                                Spacer(Modifier.width(8.dp))
+                                VlBrandLogoMark(size = 34.dp)
+                                Spacer(Modifier.width(9.dp))
                                 VlBarBrandText(stringResource(R.string.app_name))
                             }
                         }

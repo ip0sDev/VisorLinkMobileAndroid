@@ -52,7 +52,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -343,6 +346,9 @@ internal class CardTiltState {
     val showBack: Boolean get() = abs((((ry % 360f) + 540f) % 360f) - 180f) > 90f
 }
 
+/** Коллбэк перерисовки кэшированного GPU-слоя статичной карточки (например, после загрузки аватара Coil). */
+private val LocalStaticCardInvalidator = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 private fun IdCardScene(
     card: IdCard,
@@ -419,81 +425,105 @@ private fun IdCardScene(
         }
     }
 
-    Box(
-        modifier
-            .size(width, height)
-            .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
-    ) {
-        // Тень на «столе»: чтение tilt.ry перенесено в graphicsLayer, чтобы не вызывать 60fps-рекомпозицию
-        val shadowPaint = remember(em, density, active) {
-            if (!active) null
-            else android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.argb(140, 0, 0, 0)
-                maskFilter = android.graphics.BlurMaskFilter(
-                    max(1f, with(density) { (em * 1.1f).toPx() }),
-                    android.graphics.BlurMaskFilter.Blur.NORMAL
-                )
-            }
-        }
+    // Статичные миниатюры (!active && issueTime == null) кэшируются в GPU-слой:
+    // рисуются один раз в 100% оригинальном качестве (включая блюр, точки, фольгу и печати),
+    // а при скролле инвентаря просто блитятся как одна текстура за ~0.05 мс.
+    val cacheStatic = !active && issueTime == null
+    val staticLayer = if (cacheStatic) rememberGraphicsLayer() else null
+    var staticRevision by remember(card, person, width, accent, emojis, signature, reduceMotion) { mutableIntStateOf(0) }
+    var recordedRevision by remember(card, person, width, accent, emojis, signature, reduceMotion) { mutableIntStateOf(-1) }
+    val invalidateStatic: (() -> Unit)? = if (cacheStatic) remember { { staticRevision++ } } else null
+
+    val cardSceneContent: @Composable () -> Unit = {
         Box(
-            Modifier
-                .offset(x = width * 0.06f, y = height * 0.16f)
-                .size(width * 0.88f, height * 0.89f)
-                .graphicsLayer {
-                    val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
-                    translationX = -tilt.faceY * 0.3f * density.density
-                    translationY = tilt.rx * -0.5f * density.density
-                    scaleX = 0.3f + 0.7f * cosY
-                    alpha = 0.75f
+            modifier
+                .size(width, height)
+                .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
+        ) {
+            // Тень на «столе»: чтение tilt.ry перенесено в graphicsLayer, чтобы не вызывать 60fps-рекомпозицию.
+            // Paint с BlurMaskFilter кэшируется по (em, density) — внешний вид 100% идентичен оригиналу на всех картах.
+            val shadowPaint = remember(em, density) {
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(140, 0, 0, 0)
+                    maskFilter = android.graphics.BlurMaskFilter(
+                        max(1f, with(density) { (em * 1.1f).toPx() }),
+                        android.graphics.BlurMaskFilter.Blur.NORMAL
+                    )
                 }
-                .drawBehind {
-                    val radiusPx = (em * 1.4f).toPx()
-                    if (shadowPaint != null) {
+            }
+            Box(
+                Modifier
+                    .offset(x = width * 0.06f, y = height * 0.16f)
+                    .size(width * 0.88f, height * 0.89f)
+                    .graphicsLayer {
+                        val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
+                        translationX = -tilt.faceY * 0.3f * density.density
+                        translationY = tilt.rx * -0.5f * density.density
+                        scaleX = 0.3f + 0.7f * cosY
+                        alpha = 0.75f
+                    }
+                    .drawBehind {
+                        val radiusPx = (em * 1.4f).toPx()
                         drawIntoCanvasCompat { canvas ->
                             canvas.drawRoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx, shadowPaint)
                         }
-                    } else {
-                        // На статичных миниатюрах не используем тяжёлый BlurMaskFilter
-                        drawRoundRect(
-                            color = Color.Black.copy(alpha = 0.22f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx),
-                        )
-                    }
-                },
-        )
-        val thunk = p.thunk
-        val showBack by remember(tilt) { androidx.compose.runtime.derivedStateOf { tilt.showBack } }
-        androidx.compose.runtime.CompositionLocalProvider(LocalCardTilt provides tilt) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    rotationX = tilt.rx + 2.5f * thunk
-                    rotationY = tilt.ry
-                    scaleX = (1f - 0.04f * thunk) * press.value
-                    scaleY = (1f - 0.04f * thunk) * press.value
-                    cameraDistance = 11f * density.density * (width.value / 36f)
-                },
-        ) {
-            val pat = card.pattern
-            val faceShape = when {
-                card.mode == IdMode.PROTOGEN -> ProtogenFaceShape
-                pat != null && isVlArt(pat) -> IdCardMaterials.corner(em * 1.15f)
-                else -> IdCardMaterials.corner(em * 0.95f)
-            }
-            if (!showBack) {
-                Face(card, palette, details, faceShape, em, tilt, p) {
-                    FrontContent(card, person, name, palette, details, em, accent, emojis, p, strokes, tilt)
+                    },
+            )
+            val thunk = p.thunk
+            val showBack by remember(tilt) { androidx.compose.runtime.derivedStateOf { tilt.showBack } }
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalCardTilt provides tilt,
+                LocalStaticCardInvalidator provides invalidateStatic,
+            ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationX = tilt.rx + 2.5f * thunk
+                        rotationY = tilt.ry
+                        scaleX = (1f - 0.04f * thunk) * press.value
+                        scaleY = (1f - 0.04f * thunk) * press.value
+                        cameraDistance = 11f * density.density * (width.value / 36f)
+                    },
+            ) {
+                val pat = card.pattern
+                val faceShape = when {
+                    card.mode == IdMode.PROTOGEN -> ProtogenFaceShape
+                    pat != null && isVlArt(pat) -> IdCardMaterials.corner(em * 1.15f)
+                    else -> IdCardMaterials.corner(em * 0.95f)
                 }
-            } else {
-                Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
+                if (!showBack) {
                     Face(card, palette, details, faceShape, em, tilt, p) {
-                        BackContent(card, person, name, palette, details, em, p, strokes)
+                        FrontContent(card, person, name, palette, details, em, accent, emojis, p, strokes, tilt)
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
+                        Face(card, palette, details, faceShape, em, tilt, p) {
+                            BackContent(card, person, name, palette, details, em, p, strokes)
+                        }
                     }
                 }
             }
+            }
         }
+    }
+
+    if (staticLayer != null) {
+        Box(
+            modifier = Modifier
+                .size(width, height)
+                .drawWithContent {
+                    if (recordedRevision != staticRevision) {
+                        staticLayer.record { this@drawWithContent.drawContent() }
+                        recordedRevision = staticRevision
+                    }
+                    drawLayer(staticLayer)
+                }
+        ) {
+            cardSceneContent()
         }
+    } else {
+        cardSceneContent()
     }
 }
 
@@ -727,25 +757,28 @@ private fun Face(
                 if (pattern == IdPattern.NEKO) drawNekoLattice(tilt, palette.tone == CardTone.LIGHT)
                 if (pattern == IdPattern.ROOT) with(RootArt) { drawRootLattice(tilt, palette.tone == CardTone.LIGHT) }
             }
-            .drawWithContent {
-                drawContent()
-                // Край: inset 0 0 0 1px edge + блик сверху
+            .drawWithCache {
+                // Кэшируем контурный Path, чтобы не пересоздавать его на каждом кадре
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val path = Path().apply { addOutline(outline) }
-                clipPath(path) {
-                    when {
-                        traits.finish == IdFinish.GOLD -> {
-                            drawPath(path, IdCardMaterials.GoldEdge, style = Stroke(2f))
-                            drawPath(path, IdCardMaterials.GoldInner, style = Stroke((em * 0.4f).toPx()))
+                onDrawWithContent {
+                    drawContent()
+                    // Край: inset 0 0 0 1px edge + блик сверху
+                    clipPath(path) {
+                        when {
+                            traits.finish == IdFinish.GOLD -> {
+                                drawPath(path, IdCardMaterials.GoldEdge, style = Stroke(2f))
+                                drawPath(path, IdCardMaterials.GoldInner, style = Stroke((em * 0.4f).toPx()))
+                            }
+                            else -> drawPath(path, palette.edge, style = Stroke(2f))
                         }
-                        else -> drawPath(path, palette.edge, style = Stroke(2f))
-                    }
-                    drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 1f), Offset(size.width, 1f), 1f)
-                    if (traits.wear == 3) {
-                        // inset 0 0 1.8em — затемнение по краю: несколько полос, гаснущих внутрь
-                        val c = if (palette.tone == CardTone.LIGHT) IdCardMaterials.WearShadowLight.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.22f)
-                        val band = (em * 1.8f).toPx()
-                        for (i in 1..6) drawPath(path, c.copy(alpha = c.alpha / 6f), style = Stroke(band * 2f * i / 6f))
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 1f), Offset(size.width, 1f), 1f)
+                        if (traits.wear == 3) {
+                            // inset 0 0 1.8em — затемнение по краю: несколько полос, гаснущих внутрь
+                            val c = if (palette.tone == CardTone.LIGHT) IdCardMaterials.WearShadowLight.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.22f)
+                            val band = (em * 1.8f).toPx()
+                            for (i in 1..6) drawPath(path, c.copy(alpha = c.alpha / 6f), style = Stroke(band * 2f * i / 6f))
+                        }
                     }
                 }
             },
@@ -763,21 +796,20 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
     val revealArt = remember(traits.foil, traits.seed) { if (reveal) RevealArt(traits.foil == IdFoil.GALAXY, traits.seed) else null }
     val scratches = remember(traits.seed, traits.wear) { IdCardGenerator.scratches(traits.seed, traits.wear * 5) }
     val light = palette.tone == CardTone.LIGHT
-    val needsOffscreen = tilt.interactive && (reveal || pattern == IdPattern.NEKO || pattern == IdPattern.ROOT || (pattern != null && isVlArt(pattern)))
+    val needsOffscreen = reveal || pattern == IdPattern.NEKO || pattern == IdPattern.ROOT || (pattern != null && isVlArt(pattern))
     val metallicBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.06f),
-                Color.Black.copy(alpha = 0.04f),
-                Color.Transparent,
-            ),
-            startX = 0f,
-            endX = 3f,
-            tileMode = androidx.compose.ui.graphics.TileMode.Repeated,
-        )
+        // Пиксельно-точный повторяющийся паттерн 3×1 (1px белый 6%, 1px чёрный 4%, 1px прозрачный)
+        // — 100% идентичен циклу drawLine, но рисуется за 1 GPU-вызов без муара
+        val bmp = android.graphics.Bitmap.createBitmap(3, 1, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            setPixel(0, 0, android.graphics.Color.argb(15, 255, 255, 255))
+            setPixel(1, 0, android.graphics.Color.argb(10, 0, 0, 0))
+            setPixel(2, 0, android.graphics.Color.TRANSPARENT)
+        }
+        val shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        ShaderBrush(shader)
     }
     Canvas(
-        // Offscreen-слой выделяем только для интерактивных карт со сложным фольгированием
+        // Offscreen: внутри есть blend-режимы и слои (reveal-фольга) — без изоляции слоя они артефачат
         Modifier.matchParentSize().then(
             if (needsOffscreen) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             else Modifier
@@ -897,12 +929,19 @@ private fun BoxScope.Overlays(traits: IdCardTraits, details: IdCardGenerator.Det
     }
 }
 
+private val textureBrushCache = java.util.WeakHashMap<androidx.compose.ui.graphics.ImageBitmap, HashMap<Int, Brush>>()
+
 private fun textureBrush(texture: androidx.compose.ui.graphics.ImageBitmap, tilePx: Float): Brush {
+    val key = tilePx.roundToInt().coerceAtLeast(1)
+    val bySize = synchronized(textureBrushCache) {
+        textureBrushCache.getOrPut(texture) { HashMap() }
+    }
+    bySize[key]?.let { return it }
     val bitmap = texture.asAndroidBitmap()
     val shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-        setLocalMatrix(android.graphics.Matrix().apply { setScale(tilePx / bitmap.width, tilePx / bitmap.height) })
+        setLocalMatrix(android.graphics.Matrix().apply { setScale(key.toFloat() / bitmap.width, key.toFloat() / bitmap.height) })
     }
-    return ShaderBrush(shader)
+    return ShaderBrush(shader).also { bySize[key] = it }
 }
 
 private fun DrawScope.drawSmudge(s: IdCardGenerator.Smudge, emPx: Float, light: Boolean) {
@@ -1075,10 +1114,12 @@ private fun BoxScope.FrontContent(
                                 drawRect(Brush.radialGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent, radius = min(size.width, size.height) / 2f), blendMode = BlendMode.DstIn)
                             },
                     ) {
+                        val invalidateStatic = LocalStaticCardInvalidator.current
                         AsyncImage(
                             model = url, contentDescription = null, contentScale = ContentScale.Crop,
                             // grayscale(1) contrast(1.3)
                             colorFilter = ColorFilter.colorMatrix(saturationContrast(0f, 1.3f)),
+                            onSuccess = { invalidateStatic?.invoke() },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -1366,6 +1407,18 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
     Box(Modifier.at(left, top, em).size(em * w, em * h).graphicsLayer { rotationZ = tiltDeg }) {
         if (lens != null) {
             val ring = 0.48f
+            val density = LocalDensity.current
+            val lampGlowPaint = remember(em, density, lens) {
+                val emPx = with(density) { em.toPx() }
+                android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    color = lens.toArgb()
+                    maskFilter = android.graphics.BlurMaskFilter(
+                        (emPx * 0.9f) * 0.57735f + 0.5f,
+                        android.graphics.BlurMaskFilter.Blur.OUTER,
+                    )
+                }
+            }
             Canvas(Modifier.matchParentSize()) {
                 val emPx = em.toPx()
                 // Кольцо — во всех режимах; у Protogen его срезает полигон фото (F _VlLensPainter:1023-1031)
@@ -1383,19 +1436,12 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
                 } else {
                     ringStroke()
                 }
-                // Лампочка: подложка + внешнее свечение σ≈0.9em + ядро
+                // Лампочка: подложка + внешнее свечение σ≈0.9em + ядро (Paint кэширован)
                 val lamp = Offset(size.width - emPx * 0.1f, emPx * 0.1f)
                 drawCircle(pal.photoBg, radius = (em * (0.45f + 0.18f)).toPx(), center = lamp)
                 drawIntoCanvas { canvas ->
-                    val paint = android.graphics.Paint().apply {
-                        isAntiAlias = true
-                        color = lens.copy(alpha = p.develop).toArgb()
-                        maskFilter = android.graphics.BlurMaskFilter(
-                            (emPx * 0.9f) * 0.57735f + 0.5f,
-                            android.graphics.BlurMaskFilter.Blur.OUTER,
-                        )
-                    }
-                    canvas.nativeCanvas.drawCircle(lamp.x, lamp.y, (em * 0.45f).toPx(), paint)
+                    lampGlowPaint.alpha = (p.develop.coerceIn(0f, 1f) * 255).toInt()
+                    canvas.nativeCanvas.drawCircle(lamp.x, lamp.y, (em * 0.45f).toPx(), lampGlowPaint)
                 }
                 drawCircle(lens.copy(alpha = p.develop), radius = (em * 0.45f).toPx(), center = lamp)
             }
@@ -1428,11 +1474,13 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
                 // Standard: saturate(0.85) contrast(1.03); при проявлении — из ч/б
                 val saturation = (if (mode == IdMode.STANDARD) 0.85f else 1f) * develop
                 val contrast = if (mode == IdMode.STANDARD) 1.03f else 1f
+                val invalidateStatic = LocalStaticCardInvalidator.current
                 AsyncImage(
                     model = person.avatarUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = if (saturation < 1f || contrast != 1f) ColorFilter.colorMatrix(saturationContrast(saturation, contrast)) else null,
+                    onSuccess = { invalidateStatic?.invoke() },
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.2f + 0.8f * develop },
                 )
             } else {

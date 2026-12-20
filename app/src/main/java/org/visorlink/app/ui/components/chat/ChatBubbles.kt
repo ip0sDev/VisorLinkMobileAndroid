@@ -833,6 +833,17 @@ internal fun TextBubble(
                         }
                     }
                 }
+
+                // В экспериментальных темах кнопка комментариев вшита прямо в тело сообщения, как в Telegram
+                if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+                    Spacer(Modifier.height(4.dp))
+                    CommentsButton(
+                        post = message,
+                        channelAllowsComments = chat.settings.allowComments,
+                        onClick = onOpenComments,
+                        embedded = true,
+                    )
+                }
             }
         }
 
@@ -848,7 +859,7 @@ internal fun TextBubble(
             )
         }
 
-        if (chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+        if (!org.visorlink.app.ui.theme.LocalUiExperiment2612.current && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
             CommentsButton(post = message, channelAllowsComments = chat.settings.allowComments, onClick = onOpenComments)
         }
     }

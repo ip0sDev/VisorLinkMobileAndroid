@@ -172,18 +172,33 @@ fun SavedMessagesScreen(
 
     if (uiState.showPinInput) {
         PinInputDialog(
-            pinError              = uiState.pinError,
-            hasBiometric          = viewModel.hasBiometricPinSaved(),
-            keystoreSecurityLevel = viewModel.getKeystoreSecurityLevel(),
-            onPinEntered          = { pin, useBio -> viewModel.onPinEntered(pin, useBio, context as? FragmentActivity) },
-            onDismiss             = onNavigateBack,
-            onBiometric           = {
+            pinError                 = uiState.pinError,
+            hasBiometric             = viewModel.hasBiometricPinSaved(),
+            keystoreSecurityLevel    = viewModel.getKeystoreSecurityLevel(),
+            onPinEntered             = { pin, useBio -> viewModel.onPinEntered(pin, useBio, context as? FragmentActivity) },
+            onDismiss                = onNavigateBack,
+            onBiometric              = {
                 (context as? FragmentActivity)?.let { activity ->
                     viewModel.launchBiometricUnlock(activity) {}
                 }
             },
-            clearError            = { viewModel.clearPinError() },
-            onForgotCode          = { showWipeConfirm = true }
+            clearError               = { viewModel.clearPinError() },
+            onForgotCode             = { showWipeConfirm = true },
+            needRecovery             = uiState.needRecovery,
+            recoveryError            = uiState.recoveryError,
+            recoveryLoading          = uiState.recoveryLoading,
+            handshakeCode            = uiState.handshakeCode,
+            handshakeStatus          = uiState.handshakeStatus,
+            handshakeBusy            = uiState.handshakeBusy,
+            onRecoveryCodeSubmitted  = { code, pin, useBio ->
+                viewModel.unlockWithRecoveryCode(code, pin, useBio, context as? FragmentActivity)
+            },
+            onRequestFromOtherDevice = { pin, useBio ->
+                viewModel.requestKeyFromOtherDevice(pin, useBio, context as? FragmentActivity)
+            },
+            onCancelHandshake        = { viewModel.cancelHandshakeRequest() },
+            onExitRecovery           = { viewModel.exitRecoveryMode() },
+            onClearRecoveryError     = { viewModel.clearRecoveryError() },
         )
         if (showWipeConfirm) {
             WipeAllConfirmDialog(

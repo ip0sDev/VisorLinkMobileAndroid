@@ -67,7 +67,15 @@ data class SavedMessagesUiState(
     // Recovery-код миграции v2 (показывается один раз; TODO §14.4)
     val recoveryCode: String?                = null,
     // Ошибка проверки PIN в диалоге сброса ключа восстановления
-    val recoveryResetError: String?          = null
+    val recoveryResetError: String?          = null,
+    // Восстановление ключа v2 на новом устройстве (код восстановления или хендшейк с другого устройства)
+    val needRecovery: Boolean                = false,
+    val pendingPin: String                   = "",
+    val recoveryError: String?               = null,
+    val recoveryLoading: Boolean             = false,
+    val handshakeCode: String?               = null,
+    val handshakeStatus: String?             = null,
+    val handshakeBusy: Boolean               = false
 )
 
 class SavedMessagesViewModel(
@@ -79,7 +87,8 @@ class SavedMessagesViewModel(
     private val draftManager: DraftManager,
     private val forwardRepository: ForwardRepository,
     private val biometricPinManager: BiometricPinManager,
-    private val contentKeyManager: ContentKeyManager
+    private val contentKeyManager: ContentKeyManager,
+    private val ckHandshakeManager: CkHandshakeManager
 ) : AndroidViewModel(context) {
 
     val currentUid: String get() = auth.currentUser?.uid ?: ""
@@ -99,6 +108,8 @@ class SavedMessagesViewModel(
     private var resumingRotation = false
     // Текущая подписка на сообщения: перезапускается при смене ключа (ротация CK)
     private var messagesJob: kotlinx.coroutines.Job? = null
+    // Активная исходящая заявка на получение CK v2 с другого устройства
+    private var outgoingHandshake: CkHandshakeManager.OutgoingRequest? = null
 
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
@@ -183,6 +194,20 @@ class SavedMessagesViewModel(
             var ck: SecretKey?
 
             if (settings?.cryptoV2 == true) {
+                // Если на этом устройстве вообще нет локальной PIN-обёртки ключа v2 —
+                // НЕ считаем это «неверным PIN», а переводим в режим восстановления / запроса ключа
+                val hasLocalWrap = contentKeyManager.pinWrapExists(currentUid, ContentKeyManager.DOMAIN_SAVED)
+                if (!hasLocalWrap) {
+                    _uiState.update {
+                        it.copy(
+                            needRecovery = true,
+                            pendingPin = pin,
+                            pinError = false,
+                            recoveryError = null,
+                        )
+                    }
+                    return@launch
+                }
                 // v2: проверка PIN = разворот PIN-обёртки CK (локально на Default диспетчере без блокировки UI)
                 ck = withContext(Dispatchers.Default) {
                     contentKeyManager.ckByPin(currentUid, ContentKeyManager.DOMAIN_SAVED, pin)
@@ -269,9 +294,199 @@ class SavedMessagesViewModel(
 
             encryptionKey = ck
             lastUnlockTime = System.currentTimeMillis()
-            _uiState.update { it.copy(isUnlocked = true, showPinInput = false, pinError = false) }
+            _uiState.update {
+                it.copy(
+                    isUnlocked = true,
+                    showPinInput = false,
+                    pinError = false,
+                    needRecovery = false,
+                    pendingPin = "",
+                    recoveryError = null,
+                    handshakeCode = null,
+                    handshakeStatus = null,
+                    handshakeBusy = false,
+                )
+            }
             startMessagesFlow()
         }
+    }
+
+    /** Разблокировка на новом устройстве через 24-символьный recovery-код v2. */
+    fun unlockWithRecoveryCode(
+        code: String,
+        pin: String,
+        enableBiometrics: Boolean,
+        activity: FragmentActivity? = null
+    ) {
+        val cleaned = code.trim()
+        if (cleaned.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(recoveryLoading = true, recoveryError = null) }
+            val ck = try {
+                contentKeyManager.ckByRecoveryCode(currentUid, ContentKeyManager.DOMAIN_SAVED, cleaned)
+            } catch (e: Exception) {
+                null
+            }
+            if (ck == null) {
+                _uiState.update {
+                    it.copy(
+                        recoveryLoading = false,
+                        recoveryError = context.getString(R.string.saved_v2_recovery_wrong)
+                    )
+                }
+                return@launch
+            }
+            val effectivePin = pin.ifBlank { _uiState.value.pendingPin }
+            withContext(Dispatchers.Default) {
+                contentKeyManager.saveKeystoreWrapPublic(currentUid, ContentKeyManager.DOMAIN_SAVED, ck)
+                if (effectivePin.length in 4..8) {
+                    contentKeyManager.enablePin(currentUid, ContentKeyManager.DOMAIN_SAVED, ck, effectivePin)
+                }
+            }
+            if (enableBiometrics) {
+                saveBiometricAccess(activity, ck)
+            }
+            legacyKey = null
+            encryptionKey = ck
+            lastUnlockTime = System.currentTimeMillis()
+            _uiState.update {
+                it.copy(
+                    isUnlocked = true,
+                    showPinInput = false,
+                    pinError = false,
+                    needRecovery = false,
+                    pendingPin = "",
+                    recoveryLoading = false,
+                    recoveryError = null,
+                    handshakeCode = null,
+                    handshakeStatus = null,
+                    handshakeBusy = false,
+                )
+            }
+            startMessagesFlow()
+        }
+    }
+
+    /** Запрос ключа контента v2 с другого активного устройства через ECDH-хендшейк. */
+    fun requestKeyFromOtherDevice(
+        pin: String,
+        enableBiometrics: Boolean,
+        activity: FragmentActivity? = null
+    ) {
+        if (outgoingHandshake != null || _uiState.value.handshakeBusy) return
+        val effectivePin = pin.ifBlank { _uiState.value.pendingPin }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    handshakeBusy = true,
+                    handshakeCode = null,
+                    handshakeStatus = context.getString(R.string.saved_v2_hs_sending),
+                    recoveryError = null,
+                )
+            }
+            try {
+                val req = ckHandshakeManager.startOutgoingRequest(
+                    uid = currentUid,
+                    onApproved = { ck ->
+                        viewModelScope.launch {
+                            outgoingHandshake = null
+                            withContext(Dispatchers.Default) {
+                                contentKeyManager.saveKeystoreWrapPublic(currentUid, ContentKeyManager.DOMAIN_SAVED, ck)
+                                if (effectivePin.length in 4..8) {
+                                    contentKeyManager.enablePin(currentUid, ContentKeyManager.DOMAIN_SAVED, ck, effectivePin)
+                                }
+                            }
+                            if (enableBiometrics) {
+                                saveBiometricAccess(activity, ck)
+                            }
+                            legacyKey = null
+                            encryptionKey = ck
+                            lastUnlockTime = System.currentTimeMillis()
+                            _uiState.update {
+                                it.copy(
+                                    isUnlocked = true,
+                                    showPinInput = false,
+                                    pinError = false,
+                                    needRecovery = false,
+                                    pendingPin = "",
+                                    recoveryError = null,
+                                    handshakeCode = null,
+                                    handshakeStatus = null,
+                                    handshakeBusy = false,
+                                )
+                            }
+                            startMessagesFlow()
+                        }
+                    },
+                    onRejected = {
+                        outgoingHandshake = null
+                        _uiState.update {
+                            it.copy(
+                                handshakeBusy = false,
+                                handshakeCode = null,
+                                handshakeStatus = null,
+                                recoveryError = context.getString(R.string.saved_v2_hs_rejected),
+                            )
+                        }
+                    },
+                    onPushFailed = {
+                        _uiState.update {
+                            it.copy(handshakeStatus = context.getString(R.string.saved_v2_hs_push_failed))
+                        }
+                    },
+                    onFailed = {
+                        outgoingHandshake = null
+                        _uiState.update {
+                            it.copy(
+                                handshakeBusy = false,
+                                handshakeCode = null,
+                                handshakeStatus = null,
+                                recoveryError = context.getString(R.string.saved_v2_hs_failed),
+                            )
+                        }
+                    },
+                )
+                outgoingHandshake = req
+                _uiState.update {
+                    it.copy(
+                        handshakeCode = req.code,
+                        handshakeStatus = it.handshakeStatus ?: context.getString(R.string.saved_v2_hs_waiting),
+                    )
+                }
+            } catch (e: Exception) {
+                outgoingHandshake = null
+                _uiState.update {
+                    it.copy(
+                        handshakeBusy = false,
+                        handshakeCode = null,
+                        handshakeStatus = null,
+                        recoveryError = context.getString(R.string.saved_v2_hs_failed),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Отмена активного запроса ключа с другого устройства. */
+    fun cancelHandshakeRequest() {
+        val current = outgoingHandshake ?: run {
+            _uiState.update { it.copy(handshakeBusy = false, handshakeCode = null, handshakeStatus = null) }
+            return
+        }
+        outgoingHandshake = null
+        _uiState.update { it.copy(handshakeBusy = false, handshakeCode = null, handshakeStatus = null) }
+        viewModelScope.launch {
+            ckHandshakeManager.cancelOutgoingRequest(currentUid, current)
+        }
+    }
+
+    fun exitRecoveryMode() {
+        cancelHandshakeRequest()
+        _uiState.update { it.copy(needRecovery = false, recoveryError = null, pinError = false) }
+    }
+
+    fun clearRecoveryError() {
+        _uiState.update { it.copy(recoveryError = null) }
     }
 
     /**
