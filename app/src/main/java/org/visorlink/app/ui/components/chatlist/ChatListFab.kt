@@ -222,7 +222,7 @@ fun ChatListFab(
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
         val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-        // M3 Expressive (2613): крупный сквиркл FAB 58dp в tertiaryContainer, морфирующийся в круг при нажатии/раскрытии
+        // M3 Expressive (2613): крупный сквиркл FAB 58dp в primaryContainer (единая палитра с экраном), морфирующийся в круг при нажатии/раскрытии
         val m3eFabRadius by androidx.compose.animation.core.animateDpAsState(
             targetValue = if (isPressed || showMenu) 29.dp else 20.dp,
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
@@ -233,17 +233,17 @@ fun ChatListFab(
             isM3E -> RoundedCornerShape(m3eFabRadius)
             else -> CircleShape
         }
-        val resolvedFabBg = if (isM3E && !showMenu) cs.tertiaryContainer else fabContainerColor
-        val resolvedFabFg = if (isM3E && !showMenu) cs.onTertiaryContainer else fabContentColor
+        val resolvedFabBg = if (isM3E && !showMenu) cs.primaryContainer else fabContainerColor
+        val resolvedFabFg = if (isM3E && !showMenu) cs.onPrimaryContainer else fabContentColor
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
 
         val fabShadowMod = when {
             uiExperiment && isM3E && !showMenu -> Modifier.shadow(
-                elevation = 10.dp,
+                elevation = 8.dp,
                 shape = fabShape,
-                ambientColor = cs.tertiary.copy(alpha = 0.34f),
-                spotColor = Color.Black.copy(alpha = 0.24f)
+                ambientColor = cs.primary.copy(alpha = 0.26f),
+                spotColor = Color.Black.copy(alpha = 0.18f)
             )
             uiExperiment && !isM3E && !showMenu -> Modifier.shadow(
                 elevation = 12.dp,
@@ -332,14 +332,24 @@ private fun FabMenuItem(
 
     if (uiExperiment) {
         val cs = MaterialTheme.colorScheme
+        val itemScale by animateFloatAsState(
+            targetValue = if (isPressed && !tokens.reduceMotion) 0.93f else 1f,
+            animationSpec = if (tokens.reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 480f),
+            label = "fab_exp_item_scale"
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = itemScale
+                    scaleY = itemScale
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                )
         ) {
             androidx.compose.material3.Surface(
                 shape = RoundedCornerShape(14.dp),

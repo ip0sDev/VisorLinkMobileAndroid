@@ -1,10 +1,20 @@
 package org.visorlink.app.ui.components.chatlist
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,22 +80,34 @@ fun MessageStatusIcon(
     modifier: Modifier = Modifier
 ) {
     val tokens = VlTheme.tokens
-    if (isRead) {
-        // Двойная галочка (✓✓)
-        Icon(
-            painter = painterResource(id = R.drawable.ic_check_double),
-            contentDescription = "Прочитано",
-            tint = tokens.led?.color ?: MaterialTheme.colorScheme.primary,
-            modifier = modifier.size(16.dp, 11.dp)
-        )
-    } else {
-        // Одинарная галочка (✓)
-        Icon(
-            painter = painterResource(id = R.drawable.ic_check_single),
-            contentDescription = "Отправлено",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = modifier.size(13.dp, 11.dp)
-        )
+    val primary = MaterialTheme.colorScheme.primary
+    val sentTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    AnimatedContent(
+        targetState = isRead,
+        transitionSpec = {
+            if (tokens.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+            else (scaleIn(spring(dampingRatio = 0.62f, stiffness = 500f), initialScale = 0.65f) + fadeIn(tween(130))) togetherWith
+                (scaleOut(tween(90), targetScale = 0.7f) + fadeOut(tween(90)))
+        },
+        label = "msg_status_icon",
+    ) { read ->
+        if (read) {
+            // Двойная галочка (✓✓)
+            Icon(
+                painter = painterResource(id = R.drawable.ic_check_double),
+                contentDescription = "Прочитано",
+                tint = tokens.led?.color ?: primary,
+                modifier = modifier.size(16.dp, 11.dp)
+            )
+        } else {
+            // Одинарная галочка (✓)
+            Icon(
+                painter = painterResource(id = R.drawable.ic_check_single),
+                contentDescription = "Отправлено",
+                tint = sentTint,
+                modifier = modifier.size(13.dp, 11.dp)
+            )
+        }
     }
 }
 
@@ -448,10 +470,14 @@ fun GroupChannelAvatar(
     isChannel: Boolean,
     size: Dp = 48.dp
 ) {
-    val bgBrush = if (isChannel) Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF8B5CF6)))
-    else Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.tertiaryContainer))
+    val cs = MaterialTheme.colorScheme
+    val bgBrush = if (isChannel) {
+        Brush.linearGradient(listOf(cs.primaryContainer, cs.secondaryContainer))
+    } else {
+        Brush.linearGradient(listOf(cs.secondaryContainer, cs.tertiaryContainer))
+    }
 
-    val textColor = if (isChannel) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+    val textColor = if (isChannel) cs.onPrimaryContainer else cs.onSecondaryContainer
 
     val shape = VlTheme.tokens.shapes.avatar
 
@@ -560,9 +586,14 @@ private fun CleanChatListItem(
     val hasUnread = unreadCount > 0
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) (if (isM3E) 0.98f else 0.985f) else 1f,
-        animationSpec = spring(dampingRatio = if (isM3E) 0.72f else 0.85f, stiffness = 520f),
+        targetValue = if (isPressed) (if (isM3E) 0.972f else 0.980f) else 1f,
+        animationSpec = if (tokens.reduceMotion) snap() else spring(dampingRatio = if (isM3E) 0.66f else 0.78f, stiffness = 500f),
         label = "clean_chat_row_press"
+    )
+    val avatarScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = if (tokens.reduceMotion) snap() else spring(dampingRatio = 0.60f, stiffness = 460f),
+        label = "clean_chat_avatar_press"
     )
     // M3 Expressive (2613): выразительный shape-morph углов карточки при нажатии (24dp -> 12dp)
     val m3eCorner by androidx.compose.animation.core.animateDpAsState(
@@ -574,9 +605,9 @@ private fun CleanChatListItem(
     val rowShape = if (isM3E) RoundedCornerShape(m3eCorner) else RoundedCornerShape(20.dp)
     val rowBg = if (isM3E) {
         when {
-            isPressed -> cs.surfaceContainerHighest
-            hasUnread -> cs.primaryContainer.copy(alpha = if (isDark) 0.50f else 0.60f)
-            else -> cs.surfaceContainerLow
+            isPressed -> cs.surfaceContainerHigh
+            hasUnread -> cs.primaryContainer.copy(alpha = if (isDark) 0.48f else 0.56f)
+            else -> if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
         }
     } else {
         when {
@@ -620,12 +651,12 @@ private fun CleanChatListItem(
             }
             .then(
                 if (isM3E) {
-                    if (hasUnread && !isPressed) {
+                    if (!isPressed) {
                         Modifier.shadow(
-                            elevation = 5.dp,
+                            elevation = if (hasUnread) 5.dp else 2.dp,
                             shape = rowShape,
-                            ambientColor = accentColor.copy(alpha = 0.22f),
-                            spotColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.14f)
+                            ambientColor = if (hasUnread) accentColor.copy(alpha = 0.18f) else Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
+                            spotColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f)
                         )
                     } else Modifier
                 } else Modifier.shadow(
@@ -640,23 +671,14 @@ private fun CleanChatListItem(
             .then(
                 if (isM3E) {
                     Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (isDark) 0.04f else 0.26f),
-                                    Color.Transparent
-                                )
-                            ),
-                            rowShape
-                        )
                         .border(
-                            width = if (hasUnread) 1.dp else 0.75.dp,
+                            width = 0.75.dp,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    if (hasUnread) accentColor.copy(alpha = 0.32f)
-                                    else Color.White.copy(alpha = if (isDark) 0.10f else 0.65f),
-                                    if (hasUnread) accentColor.copy(alpha = 0.12f)
-                                    else cs.outlineVariant.copy(alpha = 0.12f)
+                                    if (hasUnread) accentColor.copy(alpha = 0.30f)
+                                    else Color.White.copy(alpha = if (isDark) 0.12f else 0.80f),
+                                    if (hasUnread) accentColor.copy(alpha = 0.14f)
+                                    else cs.outlineVariant.copy(alpha = if (isDark) 0.18f else 0.22f)
                                 )
                             ),
                             shape = rowShape
@@ -697,6 +719,10 @@ private fun CleanChatListItem(
             Box(
                 modifier = Modifier
                     .size(avatarSize)
+                    .graphicsLayer {
+                        scaleX = avatarScale
+                        scaleY = avatarScale
+                    }
             ) {
                 if (isInvites) {
                     InvitesIcon(size = avatarSize)
@@ -810,70 +836,83 @@ private fun CleanChatListItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        if (isTyping) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                if (tokens.led != null) {
-                                    VlLedTyping()
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = null,
-                                        tint = accentColor,
-                                        modifier = Modifier.size(13.dp)
+                        val subtitleState = when {
+                            isTyping -> 0
+                            !draftText.isNullOrEmpty() -> 1
+                            else -> 2
+                        }
+                        AnimatedContent(
+                            targetState = subtitleState,
+                            transitionSpec = {
+                                if (tokens.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                                else (slideInVertically(tween(170)) { it / 3 } + fadeIn(tween(170))) togetherWith
+                                    (slideOutVertically(tween(120)) { -it / 3 } + fadeOut(tween(110)))
+                            },
+                            label = "clean_chat_subtitle",
+                        ) { state ->
+                            when (state) {
+                                0 -> Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    if (tokens.led != null) {
+                                        VlLedTyping()
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = null,
+                                            tint = accentColor,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.chat_typing),
+                                        fontSize = 14.sp,
+                                        color = accentColor,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(
-                                    text = stringResource(R.string.chat_typing),
-                                    fontSize = 14.sp,
-                                    color = accentColor,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        } else if (!draftText.isNullOrEmpty()) {
-                            Row {
-                                Text(
-                                    text = stringResource(R.string.chatlist_draft_prefix),
-                                    fontSize = 14.sp,
-                                    color = cs.error,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = draftText,
-                                    fontSize = 14.sp,
-                                    color = cs.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                if (isOwnLast) {
-                                    MessageStatusIcon(isRead = isRead)
-                                    Spacer(Modifier.width(5.dp))
+                                1 -> Row {
+                                    Text(
+                                        text = stringResource(R.string.chatlist_draft_prefix),
+                                        fontSize = 14.sp,
+                                        color = cs.error,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = draftText.orEmpty(),
+                                        fontSize = 14.sp,
+                                        color = cs.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                val tradePreview = stringResource(R.string.preview_id_trade)
-                                val messageText = remember(chat.lastMessage, tradePreview) {
-                                    if (org.visorlink.app.data.model.isIdTradePreview(chat.lastMessage)) tradePreview
-                                    else org.visorlink.app.utils.MarkdownTextParser.stripMarkdown(chat.lastMessageText())
+                                else -> Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (isOwnLast) {
+                                        MessageStatusIcon(isRead = isRead)
+                                        Spacer(Modifier.width(5.dp))
+                                    }
+                                    val tradePreview = stringResource(R.string.preview_id_trade)
+                                    val messageText = remember(chat.lastMessage, tradePreview) {
+                                        if (org.visorlink.app.data.model.isIdTradePreview(chat.lastMessage)) tradePreview
+                                        else org.visorlink.app.utils.MarkdownTextParser.stripMarkdown(chat.lastMessageText())
+                                    }
+                                    Text(
+                                        text = previewOverride
+                                            ?: if (messageText.isNotEmpty()) messageText else stringResource(R.string.chatlist_no_messages),
+                                        fontSize = 14.sp,
+                                        color = if (hasUnread) cs.onSurface.copy(alpha = 0.88f) else cs.onSurfaceVariant.copy(alpha = 0.85f),
+                                        fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
                                 }
-                                Text(
-                                    text = previewOverride
-                                        ?: if (messageText.isNotEmpty()) messageText else stringResource(R.string.chatlist_no_messages),
-                                    fontSize = 14.sp,
-                                    color = if (hasUnread) cs.onSurface.copy(alpha = 0.88f) else cs.onSurfaceVariant.copy(alpha = 0.85f),
-                                    fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
                             }
                         }
                     }
@@ -882,16 +921,26 @@ private fun CleanChatListItem(
                         if (isM3E) {
                             Surface(
                                 shape = CircleShape,
-                                color = cs.tertiary
+                                color = cs.primary
                             ) {
-                                Text(
-                                    text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.onTertiary,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    maxLines = 1
-                                )
+                                AnimatedContent(
+                                    targetState = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                    transitionSpec = {
+                                        if (tokens.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                                        else (slideInVertically(spring(dampingRatio = 0.70f, stiffness = 520f)) { -it / 2 } + fadeIn(tween(130))) togetherWith
+                                            (slideOutVertically(tween(100)) { it / 2 } + fadeOut(tween(90)))
+                                    },
+                                    label = "m3e_unread_count",
+                                ) { countText ->
+                                    Text(
+                                        text = countText,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         } else {
                             ChatUnreadBadge(count = unreadCount)

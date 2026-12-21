@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -185,19 +186,25 @@ fun ChatListScreen(
             if (pillRefresh) {
                 val cs = MaterialTheme.colorScheme
                 val isDarkBar = cs.surface.luminance() < 0.5f
+                val reduceMotion = VlTheme.tokens.reduceMotion
                 val pillBg = (if (isDarkBar) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-                    alpha = if (matte) (if (isDarkBar) 0.78f else 0.88f) else 0.96f
+                    alpha = if (matte) (if (isDarkBar) 0.80f else 0.90f) else 0.96f
                 )
                 val pillBorder = BorderStroke(
                     0.75.dp,
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (isDarkBar) 0.20f else 0.85f),
-                            cs.outlineVariant.copy(alpha = 0.20f),
+                            Color.White.copy(alpha = if (isDarkBar) 0.16f else 0.82f),
+                            cs.outlineVariant.copy(alpha = if (isDarkBar) 0.22f else 0.26f),
                         )
                     )
                 )
                 val pillShape = androidx.compose.foundation.shape.CircleShape
+                val brandScale by animateFloatAsState(
+                    targetValue = if (isScrolled) 0.95f else 1f,
+                    animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
+                    label = "topbar_brand_scale",
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -209,15 +216,23 @@ fun ChatListScreen(
                     // Парящая пилюля с логотипом VisorLink и счётчиком непрочитанных
                     Surface(
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = brandScale
+                                scaleY = brandScale
+                            }
                             .clip(pillShape)
                             .vlBackdropBlur(),
                         shape = pillShape,
                         color = pillBg,
-                        shadowElevation = 6.dp,
+                        shadowElevation = if (isScrolled) 8.dp else 5.dp,
                         border = pillBorder,
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            modifier = Modifier
+                                .animateContentSize(
+                                    animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 420f)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 VlBrandLogoMark(size = 30.dp)
@@ -229,19 +244,35 @@ fun ChatListScreen(
                                     letterSpacing = (-0.5).sp,
                                     color = cs.onSurface,
                                 )
-                                if (totalUnread > 0) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        shape = pillShape,
-                                        color = cs.tertiaryContainer,
-                                    ) {
-                                        Text(
-                                            text = if (totalUnread > 99) "99+" else totalUnread.toString(),
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onTertiaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
+                                AnimatedVisibility(
+                                    visible = totalUnread > 0,
+                                    enter = if (reduceMotion) EnterTransition.None else (expandHorizontally(spring(dampingRatio = 0.70f, stiffness = 420f)) + scaleIn(spring(dampingRatio = 0.62f, stiffness = 460f), initialScale = 0.5f) + fadeIn(tween(150))),
+                                    exit = if (reduceMotion) ExitTransition.None else (shrinkHorizontally(tween(140)) + scaleOut(tween(120), targetScale = 0.5f) + fadeOut(tween(100))),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            shape = pillShape,
+                                            color = cs.primary,
+                                        ) {
+                                            AnimatedContent(
+                                                targetState = if (totalUnread > 99) "99+" else totalUnread.toString(),
+                                                transitionSpec = {
+                                                    if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                                                    else (slideInVertically(spring(dampingRatio = 0.72f, stiffness = 500f)) { -it / 2 } + fadeIn(tween(140))) togetherWith
+                                                        (slideOutVertically(tween(110)) { it / 2 } + fadeOut(tween(90)))
+                                                },
+                                                label = "topbar_unread_count",
+                                            ) { countText ->
+                                                Text(
+                                                    text = countText,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.onPrimary,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -480,17 +511,23 @@ fun ChatListScreen(
                             .fillMaxSize()
                             .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
                     ) {
-                        if (isLed && !uiExperiment) {
+                        if (isLed) {
                             ChatBoard(
                                 unread = 0,
                                 online = isOnline,
                                 sync = syncState,
                                 compact = true,
+                                pill = uiExperiment,
                                 gift = ionGiftAvailable,
                                 onGift = { showIonReveal = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)
+                                    .padding(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = if (uiExperiment) 2.dp else 6.dp,
+                                        bottom = 4.dp
+                                    )
                             )
                         } else {
                             org.visorlink.app.ui.idcard.IonGiftBanner(
@@ -622,30 +659,42 @@ fun ChatListScreen(
                                 val cs = MaterialTheme.colorScheme
                                 val isDarkSearch = cs.surface.luminance() < 0.5f
                                 val searchShape = if (isM3E) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(22.dp)
+                                val searchInteraction = remember { MutableInteractionSource() }
+                                val searchPressed by searchInteraction.collectIsPressedAsState()
+                                val searchScale by animateFloatAsState(
+                                    targetValue = if (searchPressed) 0.97f else 1f,
+                                    animationSpec = if (listTokens.reduceMotion) snap() else spring(dampingRatio = 0.65f, stiffness = 460f),
+                                    label = "search_pill_scale",
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .graphicsLayer {
+                                            scaleX = searchScale
+                                            scaleY = searchScale
+                                        }
                                         .clip(searchShape)
                                         .then(if (isM3E) Modifier.vlBackdropBlur() else Modifier)
-                                        .clickable {
+                                        .clickable(
+                                            interactionSource = searchInteraction,
+                                            indication = null,
+                                        ) {
                                             haptic.perform(HapticType.CLICK, hapticEnabled)
                                             onOpenSearch()
                                         },
                                     shape = searchShape,
-                                    color = if (isM3E) {
-                                        cs.surfaceContainerHighest.copy(alpha = if (isDarkSearch) 0.78f else 0.88f)
-                                    } else {
-                                        cs.surfaceContainerLow.copy(alpha = 0.82f)
-                                    },
-                                    tonalElevation = if (isM3E) 1.dp else 2.dp,
-                                    shadowElevation = if (isM3E) 2.dp else 3.dp,
+                                    color = (if (isDarkSearch) cs.surfaceContainer else cs.surfaceContainerLowest).copy(
+                                        alpha = if (isM3E) (if (isDarkSearch) 0.82f else 0.94f) else 0.92f
+                                    ),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 2.dp,
                                     border = BorderStroke(
-                                        1.dp,
+                                        0.75.dp,
                                         androidx.compose.ui.graphics.Brush.verticalGradient(
                                             listOf(
-                                                Color.White.copy(alpha = if (isDarkSearch) 0.16f else 0.78f),
-                                                if (isM3E) cs.primary.copy(alpha = 0.14f) else cs.outlineVariant.copy(alpha = 0.18f)
+                                                Color.White.copy(alpha = if (isDarkSearch) 0.14f else 0.82f),
+                                                cs.outlineVariant.copy(alpha = if (isDarkSearch) 0.20f else 0.24f)
                                             )
                                         )
                                     )
@@ -674,18 +723,24 @@ fun ChatListScreen(
                                 }
                             }
                         }
-                        if (isLed && !uiExperiment) {
+                        if (isLed) {
                             item(key = "forge_chat_board") {
                                 ChatBoard(
                                     unread = totalUnread,
                                     online = isOnline,
                                     sync = syncState,
                                     compact = true,
+                                    pill = uiExperiment,
                                     gift = ionGiftAvailable,
                                     onGift = { showIonReveal = true },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)
+                                        .padding(
+                                            start = 12.dp,
+                                            end = 12.dp,
+                                            top = if (uiExperiment) 0.dp else 6.dp,
+                                            bottom = if (uiExperiment) 6.dp else 4.dp
+                                        )
                                 )
                             }
                         } else {
@@ -851,9 +906,9 @@ fun ChatListScreen(
                                 val rowMod = if (uiExperiment) {
                                     Modifier
                                         .animateItem(
-                                            fadeInSpec = null,
-                                            placementSpec = tween(180),
-                                            fadeOutSpec = null,
+                                            fadeInSpec = if (listTokens.reduceMotion) null else tween(220, easing = FastOutSlowInEasing),
+                                            placementSpec = if (listTokens.reduceMotion) null else spring(dampingRatio = 0.78f, stiffness = 380f),
+                                            fadeOutSpec = if (listTokens.reduceMotion) null else tween(160),
                                         )
                                         .fillMaxWidth()
                                 } else {

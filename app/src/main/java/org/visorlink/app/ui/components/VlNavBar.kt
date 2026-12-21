@@ -224,20 +224,19 @@ private fun CleanExperimentNavBar(
     val accentColor = tokens.led?.color ?: cs.primary
     val dockShape = CircleShape
 
-    // ── Вариация 2613: Google Material 3 Expressive + фирменный блюр и световой контур VisorLink ──
+    // ── Вариация 2613: Google Material 3 Expressive + единые поверхности с топбаром и карточками ──
     if (isM3E) {
-        val m3eDockBg = cs.surfaceContainerHigh.copy(
-            alpha = if (matte) (if (isDark) 0.78f else 0.86f) else 0.95f
+        val m3eDockBg = (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+            alpha = if (matte) (if (isDark) 0.80f else 0.90f) else 0.96f
         )
         val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
             BorderStroke(
-                1.dp,
+                0.75.dp,
                 Brush.verticalGradient(
                     listOf(
-                        if (tokens.isForge) accentColor.copy(alpha = 0.34f)
-                        else Color.White.copy(alpha = if (isDark) 0.20f else 0.86f),
-                        cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.22f),
-                        accentColor.copy(alpha = 0.20f)
+                        if (tokens.isForge) accentColor.copy(alpha = 0.30f)
+                        else Color.White.copy(alpha = if (isDark) 0.16f else 0.82f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
                     )
                 )
             )
@@ -252,23 +251,14 @@ private fun CleanExperimentNavBar(
             Row(
                 modifier = Modifier
                     .shadow(
-                        elevation = 10.dp,
+                        elevation = 8.dp,
                         shape = dockShape,
-                        ambientColor = accentColor.copy(alpha = 0.24f),
-                        spotColor = Color.Black.copy(alpha = if (isDark) 0.38f else 0.20f)
+                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
+                        spotColor = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
                     )
                     .clip(dockShape)
                     .vlBackdropBlur()
                     .background(m3eDockBg, dockShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDark) 0.07f else 0.38f),
-                                Color.Transparent
-                            )
-                        ),
-                        dockShape
-                    )
                     .border(m3eDockBorder, dockShape)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -279,43 +269,43 @@ private fun CleanExperimentNavBar(
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
 
-                    // Фирменный M3 Expressive shape-morph при нажатии (капсула -> сквиркл 14dp)
+                    // Фирменный M3 Expressive shape-morph при нажатии (капсула -> сквиркл 14dp) + упругое сжатие
                     val cornerRadius by androidx.compose.animation.core.animateDpAsState(
                         targetValue = if (isPressed) 14.dp else 26.dp,
                         animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
                         label = "m3e_tab_radius_${tab.tabId}"
                     )
+                    val tabPressScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.91f else 1f,
+                        animationSpec = if (tokens.reduceMotion) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.58f, stiffness = 460f),
+                        label = "m3e_tab_press_${tab.tabId}"
+                    )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 1f,
-                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+                        targetValue = if (isSelected) 1.12f else 1f,
+                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 460f),
                         label = "m3e_tab_icon_scale_${tab.tabId}"
                     )
                     val pillBg by animateColorAsState(
                         targetValue = if (isSelected) cs.secondaryContainer.copy(alpha = if (isDark) 0.92f else 0.96f) else Color.Transparent,
-                        animationSpec = tween(180),
+                        animationSpec = tween(200),
                         label = "m3e_tab_bg_${tab.tabId}"
                     )
                     val itemTint by animateColorAsState(
                         targetValue = if (isSelected) cs.onSecondaryContainer else cs.onSurfaceVariant,
-                        animationSpec = tween(180),
+                        animationSpec = tween(200),
                         label = "m3e_tab_fg_${tab.tabId}"
                     )
                     val itemShape = RoundedCornerShape(cornerRadius)
 
                     Row(
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = tabPressScale
+                                scaleY = tabPressScale
+                            }
                             .clip(itemShape)
                             .background(pillBg, itemShape)
-                            .then(
-                                if (isSelected) {
-                                    Modifier.border(
-                                        0.75.dp,
-                                        accentColor.copy(alpha = if (isDark) 0.28f else 0.20f),
-                                        itemShape
-                                    )
-                                } else Modifier
-                            )
-                            .animateContentSize(spring(dampingRatio = 0.74f, stiffness = 460f))
+                            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 440f))
                             .semantics { selected = isSelected }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -338,17 +328,23 @@ private fun CleanExperimentNavBar(
                                 .size(22.dp)
                                 .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                         )
-                        if (isSelected) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = tab.label,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = itemTint,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = if (tokens.reduceMotion) EnterTransition.None else (expandHorizontally(spring(dampingRatio = 0.74f, stiffness = 440f)) + fadeIn(tween(160))),
+                            exit = if (tokens.reduceMotion) ExitTransition.None else (shrinkHorizontally(tween(140)) + fadeOut(tween(100))),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = itemTint,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
