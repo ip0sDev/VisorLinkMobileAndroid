@@ -1,13 +1,40 @@
 package org.visorlink.app.ui.screens.settings
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +46,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +54,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,6 +86,7 @@ import org.visorlink.app.ui.components.VlSettingsSection
 import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.idcard.LocalIdCardHdrEnabled
 import org.visorlink.app.ui.components.idcard.VlIdCard
+import org.visorlink.app.ui.idcard.EditionChip
 import org.visorlink.app.ui.idcard.IdSkinInventory
 import org.visorlink.app.ui.idcard.IdSkinThumb
 import org.visorlink.app.ui.idcard.MaskSection
@@ -70,8 +100,12 @@ import org.visorlink.app.ui.idcard.idCardPerson
 import org.visorlink.app.ui.idcard.rememberCountdown
 import org.visorlink.app.ui.idcard.skinErrorText
 import org.visorlink.app.ui.idcard.wearer
+import org.visorlink.app.ui.theme.IdCardMaterials
 import org.visorlink.app.ui.theme.LocalUiExperiment2612
 import org.visorlink.app.ui.theme.LocalUiExperiment2613
+import org.visorlink.app.ui.theme.VlTheme
+import org.visorlink.app.utils.HapticType
+import org.visorlink.app.utils.rememberHaptic
 import kotlin.math.absoluteValue
 import kotlin.math.max
 
@@ -152,11 +186,14 @@ fun IdCardSettingsScreen(
         val modeLeft = rememberCountdown(max(IdCardRules.modeAvailableAt(card), ui.serverWaitUntil))
 
         if (uiExperiment) {
+            val tokens = VlTheme.tokens
+            val reduceMotion = tokens.reduceMotion
             val isDark = cs.surface.luminance() < 0.5f
             val cardBg = if (isM3E) cs.surfaceContainerLow else cs.surfaceContainer.copy(alpha = if (isDark) 0.78f else 0.90f)
             val cardShape = RoundedCornerShape(if (isM3E) 26.dp else 22.dp)
             val cardBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f))
             val pillShape = RoundedCornerShape(50)
+            val haptic = rememberHaptic()
 
             val repo: IdCardRepository = koinInject()
             val skinsState by remember(me.uid) { repo.skinsFlow(me.uid) }.collectAsStateWithLifecycle(initialValue = IdSkinsState.Loading)
@@ -169,17 +206,9 @@ fun IdCardSettingsScreen(
             val context = androidx.compose.ui.platform.LocalContext.current
             val hdrPrefs = remember { context.getSharedPreferences("idcard_prefs", android.content.Context.MODE_PRIVATE) }
             var hdrEnabled by remember { mutableStateOf(hdrPrefs.getBoolean("hdr_enabled", true)) }
+            var inspectSkinId by remember { mutableStateOf<String?>(null) }
 
-            // Короткий пререндер-переход, чтобы при открытии не было рывков при загрузке скинов
-            var readyToShow by remember { mutableStateOf(skinsState is IdSkinsState.Ready) }
-            LaunchedEffect(skinsState) {
-                if (skinsState is IdSkinsState.Ready && !readyToShow) {
-                    delay(80L)
-                    readyToShow = true
-                }
-            }
-
-            if (skinsState is IdSkinsState.Loading && !readyToShow) {
+            if (skinsState is IdSkinsState.Loading) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     IdCardLoadingSkeleton()
                 }
@@ -187,13 +216,36 @@ fun IdCardSettingsScreen(
             }
 
             val totalPages = if (inventoryItems.isNotEmpty()) inventoryItems.size else 1
-            val initialPage = remember(inventoryItems, equippedId) {
+            val initialPage = remember(inventoryItems.isNotEmpty(), equippedId) {
                 inventoryItems.indexOfFirst { it.id == equippedId }.coerceAtLeast(0)
             }
             val pagerState = rememberPagerState(initialPage = initialPage) { totalPages }
+            val railState = rememberLazyListState()
             var equippingId by remember { mutableStateOf<String?>(null) }
             var equipError by remember { mutableStateOf<String?>(null) }
             var activeTab by rememberSaveable { mutableStateOf(IdSettingsTab.MODE) }
+
+            // Тактильный щелчок барабана + авто-подкрутка нижней ленты-индекса
+            var lastSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
+            LaunchedEffect(pagerState.settledPage) {
+                if (pagerState.settledPage != lastSettledPage) {
+                    lastSettledPage = pagerState.settledPage
+                    haptic.perform(HapticType.SELECTION)
+                }
+                if (inventoryItems.size > 1 && pagerState.settledPage in inventoryItems.indices) {
+                    railState.animateScrollToItem((pagerState.settledPage - 1).coerceAtLeast(0))
+                }
+            }
+
+            val activeSkin = inventoryItems.getOrNull(pagerState.settledPage)
+            val glowTargetColor = activeSkin?.let { IdCardMaterials.edition(it.edition) } ?: cs.primary
+            val drumGlowColor by animateColorAsState(
+                targetValue = glowTargetColor,
+                animationSpec = if (reduceMotion) snap() else tween(420, easing = FastOutSlowInEasing),
+                label = "drum_ambient_glow"
+            )
+            val settledPage by remember(pagerState) { derivedStateOf { pagerState.settledPage } }
+            val isDrumScrolling by remember(pagerState) { derivedStateOf { pagerState.isScrollInProgress } }
 
             Column(
                 modifier = Modifier
@@ -202,33 +254,55 @@ fun IdCardSettingsScreen(
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // ── Карусель ID-карт (пререндер соседних страниц без лагов) ──
+                // ── 3D-барабан ID-карт (в памяти только текущая + 2 соседние карты) ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .drawBehind {
+                            drawRect(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        drumGlowColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(size.width / 2f, size.height * 0.36f),
+                                    radius = size.width * 0.72f,
+                                )
+                            )
+                        }
+                        .padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     HorizontalPager(
                         state = pagerState,
                         contentPadding = PaddingValues(horizontal = 36.dp),
-                        pageSpacing = 12.dp,
+                        pageSpacing = 10.dp,
                         beyondViewportPageCount = 1,
+                        key = { page -> inventoryItems.getOrNull(page)?.id ?: "default_card" },
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
-                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                        val isCenter = page == pagerState.currentPage && pageOffset < 0.2f
+                        // Карты остаются с постоянным interactive = (page == settledPage),
+                        // а гироскоп автоматически засыпает на время скролла — без пересоздания слоёв
+                        val isSettledCenter = page == settledPage
 
                         CompositionLocalProvider(LocalIdCardHdrEnabled provides hdrEnabled) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .graphicsLayer {
-                                        val s = lerp(1f, 0.88f, pageOffset)
-                                        scaleX = s
-                                        scaleY = s
-                                        alpha = lerp(1f, 0.62f, pageOffset)
+                                        // Чтение offset СТРОГО в фазе отрисовки — ноль рекомпозиций при вращении барабана
+                                        val signedOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1.5f, 1.5f)
+                                        val absOffset = signedOffset.absoluteValue.coerceIn(0f, 1f)
+                                        val scale = lerp(1f, 0.84f, absOffset)
+                                        scaleX = scale
+                                        scaleY = scale
+                                        alpha = lerp(1f, 0.50f, absOffset)
+                                        if (!reduceMotion) {
+                                            rotationY = signedOffset * 22f
+                                            translationY = absOffset * 16.dp.toPx()
+                                            cameraDistance = 14f * density
+                                        }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -239,7 +313,8 @@ fun IdCardSettingsScreen(
                                         wearer = wearer,
                                         person = person,
                                         mintedAt = skin.mintedAt,
-                                        interactive = isCenter,
+                                        interactive = isSettledCenter,
+                                        gyroEnabled = isSettledCenter && !isDrumScrolling,
                                         width = 304.dp,
                                     )
                                 } else {
@@ -249,41 +324,140 @@ fun IdCardSettingsScreen(
                                         width = 304.dp,
                                         accent = me.idCardAccent(),
                                         emojis = me.idCardEmojis(),
-                                        interactive = isCenter,
+                                        interactive = isSettledCenter,
+                                        gyroEnabled = isSettledCenter && !isDrumScrolling,
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Индикаторы страниц карусели
+                    // ── Лёгкая лента-индекс барабана (БЕЗ рендера мини-карт, мгновенный прыжок) ──
                     if (totalPages > 1) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            repeat(totalPages.coerceAtMost(12)) { idx ->
-                                val selected = idx == pagerState.currentPage
-                                Box(
-                                    modifier = Modifier
-                                        .height(6.dp)
-                                        .width(if (selected) 22.dp else 6.dp)
-                                        .clip(pillShape)
-                                        .background(if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.6f))
-                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val dotCount = totalPages.coerceAtMost(9)
+                                val activeDot = if (totalPages <= 9) {
+                                    settledPage
+                                } else {
+                                    ((settledPage.toFloat() / (totalPages - 1).coerceAtLeast(1)) * (dotCount - 1)).toInt()
+                                }
+                                repeat(dotCount) { idx ->
+                                    val selected = idx == activeDot
+                                    val dotW by animateDpAsState(
+                                        targetValue = if (selected) 22.dp else 6.dp,
+                                        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.68f, stiffness = 460f),
+                                        label = "drum_dot_w_$idx"
+                                    )
+                                    val dotColor by animateColorAsState(
+                                        targetValue = if (selected) drumGlowColor else cs.outlineVariant.copy(alpha = 0.55f),
+                                        animationSpec = if (reduceMotion) snap() else tween(200),
+                                        label = "drum_dot_c_$idx"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .height(6.dp)
+                                            .width(dotW)
+                                            .clip(pillShape)
+                                            .background(dotColor)
+                                    )
+                                }
+                            }
+
+                            LazyRow(
+                                state = railState,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                itemsIndexed(
+                                    items = inventoryItems,
+                                    key = { _, s -> "rail_${s.id}" }
+                                ) { idx, skin ->
+                                    val selected = idx == settledPage
+                                    val equipped = skin.id == equippedId
+                                    val ed = IdCardMaterials.edition(skin.edition)
+                                    val chipInteraction = remember { MutableInteractionSource() }
+                                    val chipPressed by chipInteraction.collectIsPressedAsState()
+                                    val chipScale by animateFloatAsState(
+                                        targetValue = if (chipPressed) 0.92f else 1f,
+                                        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 480f),
+                                        label = "rail_chip_scale_$idx"
+                                    )
+                                    val chipBg by animateColorAsState(
+                                        targetValue = if (selected) ed.copy(alpha = if (isDark) 0.28f else 0.18f) else cardBg,
+                                        animationSpec = if (reduceMotion) snap() else tween(180),
+                                        label = "rail_chip_bg_$idx"
+                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                scaleX = chipScale
+                                                scaleY = chipScale
+                                            }
+                                            .clickable(
+                                                interactionSource = chipInteraction,
+                                                indication = null,
+                                            ) {
+                                                haptic.perform(HapticType.CLICK)
+                                                scope.launch { pagerState.animateScrollToPage(idx) }
+                                            },
+                                        shape = pillShape,
+                                        color = chipBg,
+                                        border = BorderStroke(
+                                            if (selected) 1.25.dp else 0.75.dp,
+                                            if (selected) ed else cs.outlineVariant.copy(alpha = 0.40f)
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(ed)
+                                            )
+                                            Text(
+                                                text = skin.serial.takeLast(4),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                fontWeight = if (selected || equipped) FontWeight.Bold else FontWeight.Medium,
+                                                color = cs.onSurface,
+                                                maxLines = 1
+                                            )
+                                            if (equipped) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = tokens.status.success,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Компактная плашка выбранной карты + быстрое «Надеть»
-                    val activeSkin = inventoryItems.getOrNull(pagerState.currentPage)
+                    // ── Плашка выбранной карты с AnimatedContent и действиями ──
                     if (activeSkin != null) {
                         val isEquipped = activeSkin.id == equippedId
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = cardBg,
                             border = cardBorder
                         ) {
@@ -292,83 +466,129 @@ fun IdCardSettingsScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    Text(
-                                        text = activeSkin.serial,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        color = cs.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (isEquipped) "Активная карта профиля" else "Скин из инвентаря",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = cs.onSurfaceVariant
-                                    )
-                                }
-                                if (isEquipped) {
-                                    Surface(
-                                        shape = pillShape,
-                                        color = Color(0xFF10B981).copy(alpha = 0.14f)
-                                    ) {
+                                AnimatedContent(
+                                    targetState = activeSkin,
+                                    transitionSpec = {
+                                        if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                                        else (slideInVertically(tween(180)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                                            (slideOutVertically(tween(130)) { -it / 3 } + fadeOut(tween(120)))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = "active_skin_meta"
+                                ) { skin ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = Color(0xFF10B981),
-                                                modifier = Modifier.size(15.dp)
-                                            )
+                                            EditionChip(skin.edition)
                                             Text(
-                                                text = "Надета",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF10B981)
+                                                text = "${settledPage + 1} / $totalPages",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = cs.onSurfaceVariant,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                                             )
                                         }
+                                        Text(
+                                            text = skin.serial,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            color = cs.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-                                } else {
-                                    val busyEquip = equippingId != null
-                                    Button(
-                                        onClick = {
-                                            equipError = null
-                                            equippingId = activeSkin.id
-                                            scope.launch {
-                                                try {
-                                                    repo.equipSkin(activeSkin.id)
-                                                } catch (e: Exception) {
-                                                    equipError = e.message ?: "Не удалось надеть скин"
-                                                } finally {
-                                                    equippingId = null
-                                                }
+                                }
+
+                                // Кнопка подробностей/продажи (открывает IdSkinSheet во вкладке Скины)
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptic.perform(HapticType.CLICK)
+                                        activeTab = IdSettingsTab.SKINS
+                                        inspectSkinId = activeSkin.id
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreHoriz,
+                                        contentDescription = "Подробнее о карте",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                AnimatedContent(
+                                    targetState = isEquipped,
+                                    transitionSpec = {
+                                        if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                                        else (scaleIn(spring(dampingRatio = 0.65f, stiffness = 460f), initialScale = 0.8f) + fadeIn(tween(150))) togetherWith
+                                            (scaleOut(tween(100), targetScale = 0.85f) + fadeOut(tween(100)))
+                                    },
+                                    label = "active_skin_equip_btn"
+                                ) { eq ->
+                                    if (eq) {
+                                        Surface(
+                                            shape = pillShape,
+                                            color = tokens.status.success.copy(alpha = 0.14f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = tokens.status.success,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    text = "Надета",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = tokens.status.success
+                                                )
                                             }
-                                        },
-                                        enabled = !busyEquip,
-                                        shape = pillShape,
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(36.dp)
-                                    ) {
-                                        if (equippingId == activeSkin.id) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(14.dp),
-                                                strokeWidth = 2.dp,
-                                                color = cs.onPrimary
-                                            )
-                                        } else {
-                                            Text(
-                                                text = "Надеть",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
+                                        }
+                                    } else {
+                                        val busyEquip = equippingId != null
+                                        Button(
+                                            onClick = {
+                                                haptic.perform(HapticType.SELECTION)
+                                                equipError = null
+                                                equippingId = activeSkin.id
+                                                scope.launch {
+                                                    try {
+                                                        repo.equipSkin(activeSkin.id)
+                                                    } catch (e: Exception) {
+                                                        equipError = e.message ?: "Не удалось надеть скин"
+                                                    } finally {
+                                                        equippingId = null
+                                                    }
+                                                }
+                                            },
+                                            enabled = !busyEquip,
+                                            shape = pillShape,
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(36.dp)
+                                        ) {
+                                            if (equippingId == activeSkin.id) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(14.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = cs.onPrimary
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = "Надеть",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -398,12 +618,39 @@ fun IdCardSettingsScreen(
                 ) {
                     IdSettingsTab.entries.forEach { tab ->
                         val isSelected = activeTab == tab
+                        val tabInteraction = remember { MutableInteractionSource() }
+                        val tabPressed by tabInteraction.collectIsPressedAsState()
+                        val tabScale by animateFloatAsState(
+                            targetValue = if (tabPressed) 0.94f else 1f,
+                            animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.65f, stiffness = 480f),
+                            label = "id_tab_scale_${tab.name}"
+                        )
+                        val tabBg by animateColorAsState(
+                            targetValue = if (isSelected) cs.primary else Color.Transparent,
+                            animationSpec = if (reduceMotion) snap() else tween(200),
+                            label = "id_tab_bg_${tab.name}"
+                        )
+                        val tabFg by animateColorAsState(
+                            targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                            animationSpec = if (reduceMotion) snap() else tween(200),
+                            label = "id_tab_fg_${tab.name}"
+                        )
                         Row(
                             modifier = Modifier
                                 .weight(1f)
+                                .graphicsLayer {
+                                    scaleX = tabScale
+                                    scaleY = tabScale
+                                }
                                 .clip(pillShape)
-                                .background(if (isSelected) cs.primary else Color.Transparent)
-                                .clickable { activeTab = tab }
+                                .background(tabBg)
+                                .clickable(
+                                    interactionSource = tabInteraction,
+                                    indication = null,
+                                ) {
+                                    if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
+                                    activeTab = tab
+                                }
                                 .padding(vertical = 10.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -411,7 +658,7 @@ fun IdCardSettingsScreen(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = null,
-                                tint = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                tint = tabFg,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
@@ -419,7 +666,7 @@ fun IdCardSettingsScreen(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                                color = tabFg,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -427,8 +674,21 @@ fun IdCardSettingsScreen(
                     }
                 }
 
-                // ── Содержимое выбранной вкладки ──────────────────────────────
-                when (activeTab) {
+                // ── Плавное переключение содержимого вкладок ──────────────────
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else {
+                            val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                            (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { dir * (it / 10) } + fadeIn(tween(180))) togetherWith
+                                (slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -dir * (it / 12) } + fadeOut(tween(130)))
+                        }
+                    },
+                    label = "id_settings_tab_content"
+                ) { tab ->
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (tab) {
                     IdSettingsTab.MODE -> {
                         Surface(
                             modifier = Modifier
@@ -633,7 +893,18 @@ fun IdCardSettingsScreen(
                             border = cardBorder
                         ) {
                             Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                                IdSkinInventory(card = card, profile = me)
+                                IdSkinInventory(
+                                    card = card,
+                                    profile = me,
+                                    skinsStateOverride = skinsState,
+                                    showGrid = false,
+                                    externalOpenSkinId = inspectSkinId,
+                                    onExternalOpenDismiss = { inspectSkinId = null },
+                                    activeSkinIndex = settledPage,
+                                    onJumpToSkin = { idx ->
+                                        scope.launch { pagerState.animateScrollToPage(idx) }
+                                    }
+                                )
                             }
                         }
                     }
@@ -650,6 +921,8 @@ fun IdCardSettingsScreen(
                             PublicCardSection(card = card, viewModel = viewModel)
                         }
                     }
+                }
+                }
                 }
 
                 ui.error?.let {
@@ -765,6 +1038,19 @@ fun IdCardSettingsScreen(
 @Composable
 private fun IdCardLoadingSkeleton() {
     val cs = MaterialTheme.colorScheme
+    val reduceMotion = VlTheme.tokens.reduceMotion
+    val pulse = if (reduceMotion) 0.5f else {
+        rememberInfiniteTransition(label = "idcard_skeleton")
+            .animateFloat(
+                initialValue = 0.25f,
+                targetValue = 0.72f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(950, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "idcard_skeleton_pulse",
+            ).value
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -775,15 +1061,16 @@ private fun IdCardLoadingSkeleton() {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.586f),
+                .aspectRatio(1.586f)
+                .graphicsLayer { alpha = 0.65f + 0.35f * pulse },
             shape = RoundedCornerShape(22.dp),
             color = cs.surfaceContainerLow,
             border = BorderStroke(
                 1.dp,
                 Brush.linearGradient(
                     listOf(
-                        cs.primary.copy(alpha = 0.25f),
-                        cs.outlineVariant.copy(alpha = 0.25f)
+                        cs.primary.copy(alpha = 0.20f + 0.28f * pulse),
+                        cs.outlineVariant.copy(alpha = 0.22f)
                     )
                 )
             )

@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -801,6 +802,8 @@ internal fun TextBubble(
             )
 
         val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+        val isDarkBubble = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val cs = MaterialTheme.colorScheme
         val bubbleTokens = VlTheme.tokens.bubbles
         val bubbleShape = if (isM3EExp) {
@@ -813,13 +816,23 @@ internal fun TextBubble(
         } else {
             VlTheme.tokens.shapes.card
         }
-        val bubbleBorder = if (isM3EExp) {
-            androidx.compose.foundation.BorderStroke(
+        val bubbleBorder = when {
+            winterActive -> androidx.compose.foundation.BorderStroke(
+                0.75.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        if (isMine) Color(0xFFEAF6FF).copy(alpha = if (isDarkBubble) 0.30f else 0.72f)
+                        else Color(0xFFEAF6FF).copy(alpha = if (isDarkBubble) 0.20f else 0.80f),
+                        if (isMine) cs.primary.copy(alpha = if (isDarkBubble) 0.22f else 0.16f)
+                        else cs.outlineVariant.copy(alpha = if (isDarkBubble) 0.14f else 0.18f),
+                    )
+                )
+            )
+            isM3EExp -> androidx.compose.foundation.BorderStroke(
                 0.75.dp,
                 if (isMine) cs.primary.copy(alpha = 0.24f) else cs.outlineVariant.copy(alpha = 0.22f)
             )
-        } else {
-            (if (isMine) bubbleTokens.mineBorder else bubbleTokens.otherBorder)
+            else -> (if (isMine) bubbleTokens.mineBorder else bubbleTokens.otherBorder)
                 ?.let { androidx.compose.foundation.BorderStroke(1.5.dp, it) }
         }
         Surface(

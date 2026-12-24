@@ -196,6 +196,13 @@ fun DiaryScreen(
         // Источник backdrop-блюра нижней панели навигации
         Box(Modifier.fillMaxSize().padding(padding).vlHazeSource()) {
             VlAmbientGlow()
+            org.visorlink.app.ui.components.WinterHolographicBackdrop(
+                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+            )
+            org.visorlink.app.ui.components.WinterFrostEdge(
+                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
 
             val filteredEntries = remember(uiState.entries, uiState.selectedDate) {
                 uiState.entries.filter { 

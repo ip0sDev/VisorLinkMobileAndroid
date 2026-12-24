@@ -104,9 +104,24 @@ private val TILE_MIN = 140.dp
  * «карманы», «+ Ещё слот». Скин → лист с «Надеть» / «Продать». Надетый тоже занимает слот.
  */
 @Composable
-fun IdSkinInventory(card: IdCard, profile: UserProfile, modifier: Modifier = Modifier) {
+fun IdSkinInventory(
+    card: IdCard,
+    profile: UserProfile,
+    modifier: Modifier = Modifier,
+    skinsStateOverride: IdSkinsState? = null,
+    showGrid: Boolean = true,
+    externalOpenSkinId: String? = null,
+    onExternalOpenDismiss: () -> Unit = {},
+    activeSkinIndex: Int = -1,
+    onJumpToSkin: ((Int) -> Unit)? = null,
+) {
     val repo: IdCardRepository = koinInject()
-    val skinsState by remember(profile.uid) { repo.skinsFlow(profile.uid) }.collectAsStateWithLifecycle(initialValue = IdSkinsState.Loading)
+    val ownSkinsState by if (skinsStateOverride == null) {
+        remember(profile.uid) { repo.skinsFlow(profile.uid) }.collectAsStateWithLifecycle(initialValue = IdSkinsState.Loading)
+    } else {
+        remember { mutableStateOf<IdSkinsState>(IdSkinsState.Loading) }
+    }
+    val skinsState = skinsStateOverride ?: ownSkinsState
     val raw = (skinsState as? IdSkinsState.Ready)?.skins.orEmpty()
     val loading = skinsState is IdSkinsState.Loading
     val scope = rememberCoroutineScope()
@@ -149,7 +164,8 @@ fun IdSkinInventory(card: IdCard, profile: UserProfile, modifier: Modifier = Mod
     val rollState = if (rollLeft > 0) RollState.COOLDOWN else IdSkinRules.rollState(card, bits, occupied, System.currentTimeMillis(), isPro)
     val wearer = card.wearer(profile)
     val person = profile.idCardPerson()
-    val open = items.firstOrNull { it.id == openId }
+    val effectiveOpenId = externalOpenSkinId ?: openId
+    val open = items.firstOrNull { it.id == effectiveOpenId }
     val proCardsMissing = isPro && (raw.none { it.id == "vl-pro-aurum" } || raw.none { it.id == "vl-pro-noir" } || items.count { it.pro } < 2)
 
     fun claimPro() {
@@ -216,7 +232,7 @@ fun IdSkinInventory(card: IdCard, profile: UserProfile, modifier: Modifier = Mod
 
         if (loading && items.isEmpty()) {
             MutedText(stringResource(R.string.idcard_tab_loading))
-        } else {
+        } else if (showGrid) {
             SlotGrid(
                 items = items,
                 equippedId = equippedId,
@@ -234,6 +250,25 @@ fun IdSkinInventory(card: IdCard, profile: UserProfile, modifier: Modifier = Mod
                 onCancelSlot = { confirmSlot = false },
                 onBuySlot = ::buySlot,
             )
+        } else {
+            CompactSlotStrip(
+                items = items,
+                equippedId = equippedId,
+                activeSkinIndex = activeSkinIndex,
+                free = free,
+                slots = slots,
+                bits = bits,
+                confirmSlot = confirmSlot,
+                busy = busy,
+                onJump = { idx ->
+                    if (onJumpToSkin != null) onJumpToSkin(idx)
+                    else items.getOrNull(idx)?.let { openId = it.id }
+                },
+                onInspect = { openId = it },
+                onAskSlot = { confirmSlot = true },
+                onCancelSlot = { confirmSlot = false },
+                onBuySlot = ::buySlot,
+            )
         }
         error?.let { SkinError(skinErrorText(it, IdSkinRules.SLOT_PRICE_BITS)) }
         MutedText(stringResource(R.string.idskin_footer))
@@ -246,7 +281,16 @@ fun IdSkinInventory(card: IdCard, profile: UserProfile, modifier: Modifier = Mod
         IdSkinRoll(wearer = wearer, person = person, premium = true, onClose = { rollingPremium = false })
     }
     open?.let { skin ->
-        IdSkinSheet(skin = skin, isEquipped = skin.id == equippedId, wearer = wearer, person = person, onClose = { openId = null })
+        IdSkinSheet(
+            skin = skin,
+            isEquipped = skin.id == equippedId,
+            wearer = wearer,
+            person = person,
+            onClose = {
+                if (externalOpenSkinId != null) onExternalOpenDismiss()
+                openId = null
+            }
+        )
     }
 }
 
@@ -742,6 +786,174 @@ private fun PremiumRollPanel(
                         onAsk,
                         enabled = !full && canPay,
                         icon = Icons.Default.Casino
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Лёгкая карта слотов без пререндера всех VlIdCard: показывает занятые слоты
+ * в цвет тиража (тап — переход в барабане), пустые слоты и кнопку покупки слота.
+ */
+@Composable
+private fun CompactSlotStrip(
+    items: List<IdSkin>,
+    equippedId: String?,
+    activeSkinIndex: Int,
+    free: Int,
+    slots: Int,
+    bits: Int,
+    confirmSlot: Boolean,
+    busy: Boolean,
+    onJump: (Int) -> Unit,
+    onInspect: (String) -> Unit,
+    onAskSlot: () -> Unit,
+    onCancelSlot: () -> Unit,
+    onBuySlot: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val tokens = VlTheme.tokens
+    val shape = tokens.shapes.card
+
+    VlSurface(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Слоты коллекции",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                )
+                Text(
+                    text = "${items.size} / $slots",
+                    style = tokens.data.dataMedium,
+                    color = cs.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            // Полоска мини-индикаторов слотов (вместо 20+ тяжёлых карт в памяти)
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items.forEachIndexed { idx, skin ->
+                    val ed = IdCardMaterials.edition(skin.edition)
+                    val isEquipped = skin.id == equippedId
+                    val isActive = idx == activeSkinIndex
+                    val chipShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(chipShape)
+                            .background(ed.copy(alpha = if (isActive) 0.28f else 0.14f), chipShape)
+                            .drawWithContent {
+                                drawContent()
+                                val outline = chipShape.createOutline(size, layoutDirection, this)
+                                drawOutline(
+                                    outline,
+                                    color = if (isActive) ed else ed.copy(alpha = 0.40f),
+                                    style = Stroke(if (isActive) 1.5.dp.toPx() else 0.75.dp.toPx()),
+                                )
+                            }
+                            .clickable {
+                                if (isActive) onInspect(skin.id) else onJump(idx)
+                            }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(ed)
+                            )
+                            Text(
+                                text = skin.serial.takeLast(4),
+                                style = tokens.data.dataMedium,
+                                fontSize = 11.sp,
+                                fontWeight = if (isActive || isEquipped) FontWeight.Bold else FontWeight.Medium,
+                                color = cs.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                repeat(free) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 44.dp, height = 30.dp)
+                            .drawBehind {
+                                dashedOutline(
+                                    androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                                    cs.outlineVariant.copy(alpha = 0.65f),
+                                    1.25.dp.toPx(),
+                                )
+                            }
+                    )
+                }
+            }
+
+            // Покупка дополнительного слота
+            if (slots < IdSkinRules.MAX_SLOTS) {
+                if (confirmSlot) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.idskin_slot_confirm, IdSkinRules.SLOT_PRICE_BITS),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SkinActionButton(stringResource(R.string.idskin_no), onCancelSlot, primary = false, enabled = !busy, modifier = Modifier.height(34.dp))
+                        SkinActionButton(stringResource(R.string.idskin_yes), onBuySlot, enabled = !busy && bits >= IdSkinRules.SLOT_PRICE_BITS, modifier = Modifier.height(34.dp))
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .clickable(onClick = onAskSlot)
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = stringResource(R.string.idskin_slot_buy),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = cs.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PricePill(IdSkinRules.SLOT_PRICE_BITS, cs.onSurface, cs.surfaceContainerHigh, Modifier.height(24.dp))
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Default.Lock, null, tint = cs.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
+                    Text(
+                        text = stringResource(R.string.idskin_slot_max, IdSkinRules.MAX_SLOTS),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
             }

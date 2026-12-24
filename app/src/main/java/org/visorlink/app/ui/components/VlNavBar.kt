@@ -226,18 +226,29 @@ private fun CleanExperimentNavBar(
 
     // ── Вариация 2613: Google Material 3 Expressive + единые поверхности с топбаром и карточками ──
     if (isM3E) {
+        val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
         val m3eDockBg = (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
             alpha = if (matte) (if (isDark) 0.80f else 0.90f) else 0.96f
         )
-        val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+        val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor, winterActive) {
             BorderStroke(
                 0.75.dp,
                 Brush.verticalGradient(
-                    listOf(
-                        if (tokens.isForge) accentColor.copy(alpha = 0.30f)
-                        else Color.White.copy(alpha = if (isDark) 0.16f else 0.82f),
-                        cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
-                    )
+                    when {
+                        winterActive -> listOf(
+                            Color(0xFFEAF6FF).copy(alpha = if (isDark) 0.30f else 0.92f),
+                            Color(0xFFF6E2B3).copy(alpha = if (isDark) 0.16f else 0.28f),
+                            cs.outlineVariant.copy(alpha = if (isDark) 0.18f else 0.22f),
+                        )
+                        tokens.isForge -> listOf(
+                            accentColor.copy(alpha = 0.30f),
+                            cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
+                        )
+                        else -> listOf(
+                            Color.White.copy(alpha = if (isDark) 0.16f else 0.82f),
+                            cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
+                        )
+                    }
                 )
             )
         }

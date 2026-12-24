@@ -137,6 +137,9 @@ fun ProfileScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             ProfileBackdrop(bgUrl)
+            org.visorlink.app.ui.components.WinterHolographicBackdrop(
+                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+            )
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),

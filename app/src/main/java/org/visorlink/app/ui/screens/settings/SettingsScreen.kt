@@ -224,6 +224,10 @@ fun SettingsScreen(
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Источник backdrop-блюра шапки: свечение за баром
         VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
+        org.visorlink.app.ui.components.WinterHolographicBackdrop(
+            enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current,
+            modifier = Modifier.fillMaxSize().vlHazeSource()
+        )
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

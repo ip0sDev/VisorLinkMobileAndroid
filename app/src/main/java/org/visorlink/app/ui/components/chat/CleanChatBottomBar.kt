@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -66,12 +68,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.visorlink.app.R
 import org.visorlink.app.data.model.ChatType
 import org.visorlink.app.data.model.StickerItem
+import org.visorlink.app.ui.components.WinterFxBus
 import org.visorlink.app.ui.components.isVlMatte
 import org.visorlink.app.ui.components.stickers.StickerPickerContent
 import org.visorlink.app.ui.components.vlBackdropBlur
 import org.visorlink.app.ui.screens.chat.ChatUiState
 import org.visorlink.app.ui.screens.stickers.StickerPackViewModel
 import org.visorlink.app.ui.theme.LocalUiExperiment2613
+import org.visorlink.app.ui.theme.LocalWinterThemeActive
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -121,6 +125,8 @@ fun CleanChatBottomBar(
     val matte = isVlMatte()
     val isDark = cs.surface.luminance() < 0.5f
     val isM3E = LocalUiExperiment2613.current
+    val winterActive = LocalWinterThemeActive.current
+    val sendBtnPos = remember { floatArrayOf(0f, 0f) }
 
     // ── 1. Канал: неподписанный гость ─────────────────────────────────────────
     if (uiState.chatType == ChatType.CHANNEL && !uiState.isChannelMember) {
@@ -334,16 +340,27 @@ fun CleanChatBottomBar(
             spotColor = accentColor.copy(alpha = 0.30f)
         )
     }
-    val capsuleBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+    val capsuleBorder = remember(isDark, cs, tokens.isForge, accentColor, winterActive) {
         BorderStroke(
-            1.dp,
+            if (winterActive) 0.9.dp else 1.dp,
             Brush.verticalGradient(
-                listOf(
-                    if (tokens.isForge) accentColor.copy(alpha = 0.30f)
-                    else Color.White.copy(alpha = if (isDark) 0.22f else 0.90f),
-                    cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
-                    accentColor.copy(alpha = 0.16f)
-                )
+                when {
+                    winterActive -> listOf(
+                        Color(0xFFEAF6FF).copy(alpha = if (isDark) 0.34f else 0.95f),
+                        Color(0xFFF6E2B3).copy(alpha = if (isDark) 0.16f else 0.34f),
+                        Color(0xFF9ED8FF).copy(alpha = if (isDark) 0.18f else 0.28f),
+                    )
+                    tokens.isForge -> listOf(
+                        accentColor.copy(alpha = 0.30f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
+                        accentColor.copy(alpha = 0.16f),
+                    )
+                    else -> listOf(
+                        Color.White.copy(alpha = if (isDark) 0.22f else 0.90f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
+                        accentColor.copy(alpha = 0.16f),
+                    )
+                }
             )
         )
     }
@@ -850,6 +867,11 @@ fun CleanChatBottomBar(
                     Box(
                         modifier = Modifier
                             .size(actionBtnSize)
+                            .onGloballyPositioned { coords ->
+                                val pos = coords.positionInRoot()
+                                sendBtnPos[0] = pos.x + coords.size.width * 0.5f
+                                sendBtnPos[1] = pos.y + coords.size.height * 0.5f
+                            }
                             .then(actionShadowMod)
                             .clip(actionBtnShape)
                             .background(btnBg, actionBtnShape)
@@ -859,6 +881,14 @@ fun CleanChatBottomBar(
                                 indication = null,
                                 onClick = {
                                     haptic.perform(HapticType.CLICK, hapticEnabled)
+                                    if (winterActive && !isSendingLockedVoice && uiState.editingMessage == null) {
+                                        // Нежный хрустальный залп искр при отправке сообщения в новогодней теме
+                                        WinterFxBus.triggerFireworks(
+                                            x = sendBtnPos[0],
+                                            y = sendBtnPos[1],
+                                            count = 8,
+                                        )
+                                    }
                                     if (isSendingLockedVoice) onSendRecord() else onSend()
                                 },
                                 onLongClick = if (!isSendingLockedVoice && onSchedule != null && uiState.editingMessage == null) {

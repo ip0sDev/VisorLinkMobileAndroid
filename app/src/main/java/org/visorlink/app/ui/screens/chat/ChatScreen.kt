@@ -726,6 +726,12 @@ fun ChatScreen(
                         }
                     }
 
+                    org.visorlink.app.ui.components.WinterFrostEdge(
+                        enabled = LocalWinterThemeActive.current,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = innerPadding.calculateTopPadding())
+                    )
                     org.visorlink.app.ui.components.WinterGarland(
                         enabled = LocalWinterThemeActive.current,
                         modifier = Modifier

@@ -94,6 +94,9 @@ fun MusicLibraryScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         VlAmbientGlow()
+        org.visorlink.app.ui.components.WinterHolographicBackdrop(
+            enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+        )
 
         Scaffold(
             containerColor = Color.Transparent,

@@ -194,6 +194,7 @@ internal fun IdSkinThumb(
     modifier: Modifier = Modifier,
     mintedAt: Long = 0,
     interactive: Boolean = false,
+    gyroEnabled: Boolean = true,
     width: Dp? = null,
 ) {
     val clock = LocalIdCardClock.current
@@ -205,9 +206,9 @@ internal fun IdSkinThumb(
         )
     }
     if (width != null) {
-        VlIdCard(card, person, modifier, width = width, interactive = interactive)
+        VlIdCard(card, person, modifier, width = width, interactive = interactive, gyroEnabled = gyroEnabled)
     } else {
-        BoxWithConstraints(modifier) { VlIdCard(card, person, width = maxWidth, interactive = interactive) }
+        BoxWithConstraints(modifier) { VlIdCard(card, person, width = maxWidth, interactive = interactive, gyroEnabled = gyroEnabled) }
     }
 }
 

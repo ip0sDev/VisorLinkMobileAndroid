@@ -202,6 +202,11 @@ fun VlIdCard(
      * горизонтали (градусы). Блики, фольга и «скрытое изображение» рисуются как под этим углом.
      */
     previewTilt: Offset? = null,
+    /**
+     * Включает реакцию на гироскоп для интерактивной карты. В карусели/барабане можно
+     * временно выключать гироскоп у соседних или листаемых страниц без пересоздания слоя.
+     */
+    gyroEnabled: Boolean = true,
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
     val tilt = remember {
@@ -217,7 +222,7 @@ fun VlIdCard(
     val aria = stringResource(R.string.idcard_aria, name, person.username ?: "user", modeLabel, registered, card.serial)
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IdCardScene(card, person, name, width, accent, emojis, issueTime, tilt, active, reduceMotion, signature, Modifier.semantics { contentDescription = aria })
+        IdCardScene(card, person, name, width, accent, emojis, issueTime, tilt, active, gyroEnabled, reduceMotion, signature, Modifier.semantics { contentDescription = aria })
         if (active) {
             val label = stringResource(if (tilt.face == 1) R.string.idcard_show_front else R.string.idcard_show_back)
             Row(
@@ -360,6 +365,7 @@ private fun IdCardScene(
     issueTime: Float?,
     tilt: CardTiltState,
     active: Boolean,
+    gyroEnabled: Boolean,
     reduceMotion: Boolean,
     signature: String?,
     modifier: Modifier,
@@ -385,42 +391,45 @@ private fun IdCardScene(
     tilt.interactive = active || tilt.preview
     val p = IssueProgress(issueTime)
 
-    val haptics = rememberCardHaptics()
-    tilt.haptics = if (active) haptics else null
+    val haptics = if (active) rememberCardHaptics() else null
+    tilt.haptics = haptics
 
-    // Цикл анимации: один на всё время жизни карты. Спит, пока карта успокоена; «пинок»
-    // (палец, гироскоп, переворот) будит его. Шаг фиксированный 1/60 с — на 120 Гц так же.
-    LaunchedEffect(tilt) {
-        var seen = -1
-        while (true) {
-            seen = snapshotFlow { tilt.kicks }.first { it != seen }
-            var acc = 0L
-            var last = withFrameNanos { it }
+    // Цикл анимации: запускаем только для интерактивной карты (статичные миниатюры не тратят корутины).
+    // Спит, пока карта успокоена; «пинок» (палец, гироскоп, переворот) будит его. Шаг фиксированный 1/60 с.
+    if (active) {
+        LaunchedEffect(tilt) {
+            var seen = -1
             while (true) {
-                val now = withFrameNanos { it }
-                acc += now - last
-                last = now
-                var settled = false
-                while (acc >= 16_666_667L) { settled = tilt.step(); acc -= 16_666_667L }
-                seen = tilt.kicks
-                if (settled) break
+                seen = snapshotFlow { tilt.kicks }.first { it != seen }
+                var acc = 0L
+                var last = withFrameNanos { it }
+                while (true) {
+                    val now = withFrameNanos { it }
+                    acc += now - last
+                    last = now
+                    var settled = false
+                    while (acc >= 16_666_667L) { settled = tilt.step(); acc -= 16_666_667L }
+                    seen = tilt.kicks
+                    if (settled) break
+                }
             }
         }
     }
 
-    // Гироскоп: наклон относительно того, как держат телефон; база медленно подстраивается
-    if (active && !reduceMotion) GyroTilt(tilt)
+    // Гироскоп: наклон относительно того, как держат телефон; в барабане включается только на выбранной карте
+    if (active && gyroEnabled && !reduceMotion) GyroTilt(tilt)
 
-    // Нажатие: карта чуть «утопает» под пальцем, при отпускании пружинит обратно с перелётом
-    val press = remember { androidx.compose.animation.core.Animatable(1f) }
-    val pressScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Нажатие: Animatable и scope создаём только для интерактивных карт
+    val press = if (active) remember { androidx.compose.animation.core.Animatable(1f) } else null
+    val pressScope = if (active) androidx.compose.runtime.rememberCoroutineScope() else null
     val onPress: (Boolean) -> Unit = { down ->
-        pressScope.launch {
-            if (reduceMotion) return@launch
-            if (down) {
-                press.animateTo(0.955f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f))
-            } else {
-                press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.32f, stiffness = 420f))
+        if (press != null && pressScope != null && !reduceMotion) {
+            pressScope.launch {
+                if (down) {
+                    press.animateTo(0.955f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f))
+                } else {
+                    press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.32f, stiffness = 420f))
+                }
             }
         }
     }
@@ -481,10 +490,11 @@ private fun IdCardScene(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val pressScale = press?.value ?: 1f
                         rotationX = tilt.rx + 2.5f * thunk
                         rotationY = tilt.ry
-                        scaleX = (1f - 0.04f * thunk) * press.value
-                        scaleY = (1f - 0.04f * thunk) * press.value
+                        scaleX = (1f - 0.04f * thunk) * pressScale
+                        scaleY = (1f - 0.04f * thunk) * pressScale
                         cameraDistance = 11f * density.density * (width.value / 36f)
                     },
             ) {
