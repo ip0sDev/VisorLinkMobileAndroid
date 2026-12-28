@@ -437,6 +437,36 @@
     <string name="media_picker_select_desc">Выберите фото (до 10) или 1 видео через системный диалог</string>
     <string name="media_picker_photos_desc">Выберите до 10 фотографий через системный диалог</string>
     <string name="media_picker_videos_desc">Выберите 1 видеофайл через системный диалог</string>
+    <string name="media_picker_tab_all">Все</string>
+    <string name="media_picker_tab_videos">Видео</string>
+    <string name="media_picker_tab_visorlink">VisorLink</string>
+    <string name="media_picker_visorlink_subtitle">Особые вложения и аудио</string>
+    <string name="media_picker_music_desc">Отправить трек с устройства</string>
+    <string name="media_picker_id_trade_desc">Предложить скин ID-карты на обмен</string>
+    <string name="media_picker_gift_desc">Отправить PRO, открытку или ID-карту</string>
+    <string name="media_picker_embedded_fallback_hint">Встроенная галерея недоступна на этом устройстве. Откройте системный выбор медиафайлов ниже.</string>
+    <string name="media_picker_loading">Загрузка галереи…</string>
+    <string name="media_picker_selected_count">Выбрано: %1$d/%2$d</string>
+    <string name="media_picker_reset">Сбросить</string>
+    <string name="media_picker_send">Отправить</string>
+    <string name="media_picker_send_count">Отправить (%1$d)</string>
+    <string name="media_picker_expand">Развернуть</string>
+    <string name="media_picker_collapse">Свернуть</string>
+
+    <!-- Новогодний подарок 2000 Bits (31 декабря) -->
+    <string name="ny_bits_date_badge">31 декабря</string>
+    <string name="ny_bits_banner_title">Новогодний подарок: +2 000 Bits</string>
+    <string name="ny_bits_banner_subtitle">Нажмите, чтобы открыть праздничный бонус</string>
+    <string name="ny_bits_sealed_desc">31 декабря VisorLink дарит каждому пользователю 2 000 Bits. Нажмите ниже, чтобы открыть подарок!</string>
+    <string name="ny_bits_open_cta">Открыть подарок</string>
+    <string name="ny_bits_opening_cta">Открываем…</string>
+    <string name="ny_bits_revealed_title">С наступающим Новым годом!</string>
+    <string name="ny_bits_claimed_desc">Новогодний подарок от VisorLink успешно зачислен на ваш баланс!</string>
+    <string name="ny_bits_already_desc">Этот новогодний подарок уже был зачислен на ваш баланс.</string>
+    <string name="ny_bits_demo_desc">Тестовый предпросмотр новогоднего начисления 2 000 Bits. Реальный баланс не изменён.</string>
+    <string name="ny_bits_done_cta">Отлично!</string>
+    <string name="settings_dev_ny_bits_title">Подарок 2000 Bits (31 декабря, тест)</string>
+    <string name="settings_dev_ny_bits_subtitle">Предпросмотр новогодней анимации и салюта</string>
     <string name="error_cannot_mix_photo_video">Нельзя одновременно выбирать фото и видео</string>
     <string name="error_max_photos_exceeded">Можно выбрать не более %1$d фото</string>
     <string name="error_max_video_exceeded">Можно выбрать не более одного видео</string>

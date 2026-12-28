@@ -774,7 +774,7 @@ fun VlSettingsSection(
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
         val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
         val isDark = cs.surface.luminance() < 0.5f
-        val sectionShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)
+        val sectionShape = remember(isM3E) { RoundedCornerShape(if (isM3E) 28.dp else 22.dp) }
         val sectionBg = if (isM3E) {
             cs.surfaceContainerLow
         } else {
@@ -782,15 +782,17 @@ fun VlSettingsSection(
                 alpha = if (isDark) 0.78f else 0.88f
             )
         }
-        val sectionBorder = BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDark) 0.16f else 0.88f),
-                    cs.outlineVariant.copy(alpha = 0.14f)
+        val sectionBorder = remember(isDark, cs.outlineVariant) {
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDark) 0.16f else 0.88f),
+                        cs.outlineVariant.copy(alpha = 0.14f)
+                    )
                 )
             )
-        )
+        }
         Column(modifier = modifier) {
             Row(
                 Modifier
@@ -1004,7 +1006,11 @@ fun VlSettingsItem(
             animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
             label = "m3e_settings_icon_morph",
         )
-        val cleanIconShape = if (isM3E) RoundedCornerShape(m3eIconCorner) else RoundedCornerShape(13.dp)
+        val cleanIconShape = when {
+            isM3E && m3eIconCorner >= 18.5.dp -> CircleShape
+            isM3E -> RoundedCornerShape(m3eIconCorner)
+            else -> remember { RoundedCornerShape(13.dp) }
+        }
         val itemScale by animateFloatAsState(
             targetValue = if (isPressed && canInteract) (if (isM3E) 0.975f else 0.985f) else 1f,
             animationSpec = spring(dampingRatio = if (isM3E) 0.70f else 0.85f, stiffness = 500f),
@@ -1013,10 +1019,12 @@ fun VlSettingsItem(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = itemScale
-                    scaleY = itemScale
-                }
+                .then(
+                    if (itemScale != 1f) Modifier.graphicsLayer {
+                        scaleX = itemScale
+                        scaleY = itemScale
+                    } else Modifier
+                )
                 .background(if (isPressed || isFocused) cs.onSurface.copy(alpha = 0.045f) else Color.Transparent)
                 .combinedClickable(
                     interactionSource = interactionSource,

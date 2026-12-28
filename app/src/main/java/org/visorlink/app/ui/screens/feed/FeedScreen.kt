@@ -135,16 +135,17 @@ fun FeedScreen(
             )
         },
     ) { padding ->
-        // Источник backdrop-блюра нижней панели навигации
-        Box(Modifier.fillMaxSize().padding(padding).vlHazeSource()) {
-            VlAmbientGlow()
-            org.visorlink.app.ui.components.WinterHolographicBackdrop(
-                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
-            )
-            org.visorlink.app.ui.components.WinterFrostEdge(
-                enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+        // Источник backdrop-блюра: только фоновое свечение (не весь LazyColumn с медиа и карточками, иначе лагает)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
+            val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+            if (winterActive) {
+                org.visorlink.app.ui.components.WinterHolographicBackdrop(enabled = true)
+                org.visorlink.app.ui.components.WinterFrostEdge(
+                    enabled = true,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
 
             Column(Modifier.fillMaxSize()) {
                 VlSegmentedControl(

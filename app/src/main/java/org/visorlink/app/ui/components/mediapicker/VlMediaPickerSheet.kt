@@ -102,9 +102,12 @@ fun VlMediaPickerSheet(
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val compactHeight = remember(screenHeight) { minOf(480.dp, screenHeight * 0.65f) }
+    val expandedHeight = (screenHeight - statusBarTop - navBarBottom - 20.dp).coerceAtLeast(compactHeight)
 
-    val targetHeight = if (isExpanded) screenHeight else compactHeight
+    val targetHeight = if (isExpanded) expandedHeight else compactHeight
     val animatedHeight by animateDpAsState(
         targetValue = targetHeight,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -165,11 +168,15 @@ fun VlMediaPickerSheet(
             }
         },
         contentWindowInsets = { WindowInsets(0) },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
     ) {
         VlMediaPickerViewContent(
             viewModel = viewModel,
             maxSelection = maxSelection,
+            isExpanded = isExpanded,
+            onToggleExpand = { isExpanded = !isExpanded },
             onClose = onDismiss,
             onOpenAudioPicker = onOpenAudioPicker,
             onOpenEditor = onOpenEditor,
@@ -194,6 +201,8 @@ fun VlMediaPickerSheet(
 fun VlMediaPickerViewContent(
     viewModel: MediaPickerViewModel = koinViewModel(),
     maxSelection: Int = 10,
+    isExpanded: Boolean = false,
+    onToggleExpand: (() -> Unit)? = null,
     onClose: () -> Unit,
     onOpenAudioPicker: () -> Unit,
     onOpenEditor: (Uri) -> Unit,
@@ -204,8 +213,34 @@ fun VlMediaPickerViewContent(
     onOpenGiftPicker: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    // Под флагом design_m3e_refresh показываем новый M3E-пикер со встроенным Embedded Photo Picker
+    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
+        var localExpanded by remember { mutableStateOf(isExpanded) }
+        val effectiveExpanded = if (onToggleExpand != null) isExpanded else localExpanded
+        val handleToggleExpand = {
+            if (onToggleExpand != null) onToggleExpand() else localExpanded = !localExpanded
+        }
+        M3eMediaPickerContent(
+            maxSelection = maxSelection,
+            isExpanded = effectiveExpanded,
+            onToggleExpand = handleToggleExpand,
+            onClose = onClose,
+            onOpenAudioPicker = onOpenAudioPicker,
+            onOpenEditor = onOpenEditor,
+            onMediaSelected = onMediaSelected,
+            onOpenIdTrade = onOpenIdTrade,
+            onOpenGiftPicker = onOpenGiftPicker,
+            modifier = modifier,
+        )
+        return
+    }
+
     var currentTab by remember { mutableStateOf(MediaPickerTab.ALL) }
-    var isExpanded by remember { mutableStateOf(false) }
+    var localExpanded by remember { mutableStateOf(isExpanded) }
+    val effectiveExpanded = if (onToggleExpand != null) isExpanded else localExpanded
+    val handleToggleExpand: () -> Unit = {
+        if (onToggleExpand != null) onToggleExpand() else localExpanded = !localExpanded
+    }
 
     val mediaItems by viewModel.mediaItems.collectAsStateWithLifecycle()
     val selectedItems by viewModel.selectedItems.collectAsStateWithLifecycle()
@@ -287,8 +322,8 @@ fun VlMediaPickerViewContent(
 
     // Автоматическое разворачивание при переходе на камеру
     LaunchedEffect(currentTab) {
-        if (currentTab == MediaPickerTab.CAMERA) {
-            isExpanded = true
+        if (currentTab == MediaPickerTab.CAMERA && !effectiveExpanded) {
+            handleToggleExpand()
         }
     }
 
@@ -298,8 +333,8 @@ fun VlMediaPickerViewContent(
             currentTab = currentTab,
             selectedCount = selectedItems.size,
             maxSelection = maxSelection,
-            isExpanded = isExpanded,
-            onToggleExpand = { isExpanded = !isExpanded },
+            isExpanded = effectiveExpanded,
+            onToggleExpand = handleToggleExpand,
             onClose = onClose,
             onOpenAudio = onOpenAudioPicker,
             onClearSelection = { viewModel.clearSelection() }

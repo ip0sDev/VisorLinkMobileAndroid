@@ -160,7 +160,6 @@ internal fun ExperimentSettingsContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .vlHazeSource()
             .verticalScroll(rememberScrollState())
     ) {
         Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 8.dp))
@@ -178,7 +177,11 @@ internal fun ExperimentSettingsContent(
                     animationSpec = spring(dampingRatio = 0.70f, stiffness = 460f),
                     label = "profile_hero_m3e_corner"
                 )
-                val heroShape = RoundedCornerShape(if (isM3E) m3eHeroCorner else 26.dp)
+                val heroShape = if (isM3E && !heroPressed && m3eHeroCorner == 32.dp) {
+                    RoundedCornerShape(32.dp)
+                } else {
+                    RoundedCornerShape(if (isM3E) m3eHeroCorner else 26.dp)
+                }
                 val heroScale by animateFloatAsState(
                     targetValue = if (heroPressed) (if (isM3E) 0.975f else 0.985f) else 1f,
                     animationSpec = spring(dampingRatio = if (isM3E) 0.72f else 0.85f, stiffness = 520f),
@@ -197,10 +200,12 @@ internal fun ExperimentSettingsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .graphicsLayer {
-                            scaleX = heroScale
-                            scaleY = heroScale
-                        }
+                        .then(
+                            if (heroScale != 1f) Modifier.graphicsLayer {
+                                scaleX = heroScale
+                                scaleY = heroScale
+                            } else Modifier
+                        )
                         .shadow(
                             elevation = if (isM3E) 6.dp else 10.dp,
                             shape = heroShape,
@@ -1159,19 +1164,23 @@ private fun BentoQuickTile(
         else -> (if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest).copy(alpha = if (isDark) 0.78f else 0.88f)
     }
     val m3eFg = m3eContentColor ?: cs.onSecondaryContainer
-    val border = Brush.verticalGradient(
-        listOf(
-            if (highlighted) accent.copy(alpha = 0.42f) else Color.White.copy(alpha = if (isDark) 0.16f else 0.88f),
-            if (highlighted) accent.copy(alpha = 0.16f) else cs.outlineVariant.copy(alpha = 0.14f)
+    val border = remember(highlighted, accent, isDark, cs.outlineVariant) {
+        Brush.verticalGradient(
+            listOf(
+                if (highlighted) accent.copy(alpha = 0.42f) else Color.White.copy(alpha = if (isDark) 0.16f else 0.88f),
+                if (highlighted) accent.copy(alpha = 0.16f) else cs.outlineVariant.copy(alpha = 0.14f)
+            )
         )
-    )
+    }
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .then(
+                if (scale != 1f) Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                } else Modifier
+            )
             .shadow(
                 elevation = if (isPressed) 1.dp else if (isM3E) 4.dp else 6.dp,
                 shape = shape,

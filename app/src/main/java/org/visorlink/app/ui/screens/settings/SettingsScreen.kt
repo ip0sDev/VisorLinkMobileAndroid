@@ -222,12 +222,15 @@ fun SettingsScreen(
     val wrappedAvailable = flags.wrapped && wrappedData != null
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Источник backdrop-блюра шапки: свечение за баром
+        // Источник backdrop-блюра шапки: только фоновое свечение (не весь огромный скролл-список, иначе лагает)
         VlAmbientGlow(modifier = Modifier.fillMaxSize().vlHazeSource())
-        org.visorlink.app.ui.components.WinterHolographicBackdrop(
-            enabled = org.visorlink.app.ui.theme.LocalWinterThemeActive.current,
-            modifier = Modifier.fillMaxSize().vlHazeSource()
-        )
+        val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+        if (winterActive) {
+            org.visorlink.app.ui.components.WinterHolographicBackdrop(
+                enabled = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -1536,6 +1539,14 @@ internal fun DevSettingsSection(
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
+    var showNyBitsDemo by remember { mutableStateOf(false) }
+
+    if (showNyBitsDemo) {
+        org.visorlink.app.ui.gift.NewYearBitsReveal(
+            demoPreview = true,
+            onDismiss = { showNyBitsDemo = false },
+        )
+    }
 
     VlSettingsSection(title = "Настройки разработчика", modifier = modifier) {
 
@@ -1556,6 +1567,17 @@ internal fun DevSettingsSection(
                 subtitle = stringResource(R.string.settings_animation_test_subtitle),
                 onClick = {
                     onOpenAnimationTest()
+                }
+            )
+
+            VlSettingsItem(
+                icon = Icons.Rounded.CardGiftcard,
+                iconColor = VlCategoryTint.Amber,
+                title = stringResource(R.string.settings_dev_ny_bits_title),
+                subtitle = stringResource(R.string.settings_dev_ny_bits_subtitle),
+                onClick = {
+                    haptic.perform(HapticType.CLICK, hapticEnabled)
+                    showNyBitsDemo = true
                 }
             )
 

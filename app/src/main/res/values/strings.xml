@@ -435,6 +435,36 @@
     <string name="media_picker_select_desc">Select photos (up to 10) or 1 video using Android dialog</string>
     <string name="media_picker_photos_desc">Select up to 10 photos using Android dialog</string>
     <string name="media_picker_videos_desc">Select 1 video using Android dialog</string>
+    <string name="media_picker_tab_all">All</string>
+    <string name="media_picker_tab_videos">Videos</string>
+    <string name="media_picker_tab_visorlink">VisorLink</string>
+    <string name="media_picker_visorlink_subtitle">Special attachments and media</string>
+    <string name="media_picker_music_desc">Send a track from your device</string>
+    <string name="media_picker_id_trade_desc">Offer an ID card skin to trade</string>
+    <string name="media_picker_gift_desc">Send PRO, a card or an ID skin</string>
+    <string name="media_picker_embedded_fallback_hint">Embedded gallery is unavailable on this device. Open the system Photo Picker below.</string>
+    <string name="media_picker_loading">Loading gallery…</string>
+    <string name="media_picker_selected_count">Selected: %1$d/%2$d</string>
+    <string name="media_picker_reset">Reset</string>
+    <string name="media_picker_send">Send</string>
+    <string name="media_picker_send_count">Send (%1$d)</string>
+    <string name="media_picker_expand">Expand</string>
+    <string name="media_picker_collapse">Collapse</string>
+
+    <!-- New Year 2000 Bits Gift (Dec 31) -->
+    <string name="ny_bits_date_badge">December 31</string>
+    <string name="ny_bits_banner_title">New Year Gift: +2 000 Bits</string>
+    <string name="ny_bits_banner_subtitle">Tap to open your holiday bonus</string>
+    <string name="ny_bits_sealed_desc">On December 31, VisorLink gifts every user 2,000 Bits. Tap below to open!</string>
+    <string name="ny_bits_open_cta">Open gift</string>
+    <string name="ny_bits_opening_cta">Opening…</string>
+    <string name="ny_bits_revealed_title">Happy New Year!</string>
+    <string name="ny_bits_claimed_desc">2,000 Bits have been added to your balance!</string>
+    <string name="ny_bits_already_desc">This New Year gift has already been claimed on your account.</string>
+    <string name="ny_bits_demo_desc">Demo preview of the New Year 2,000 Bits celebration. Balance was not changed.</string>
+    <string name="ny_bits_done_cta">Awesome!</string>
+    <string name="settings_dev_ny_bits_title">New Year 2000 Bits Gift (Test)</string>
+    <string name="settings_dev_ny_bits_subtitle">Preview December 31 animation and fireworks</string>
     <string name="error_cannot_mix_photo_video">Cannot select photos and videos at the same time</string>
     <string name="error_max_photos_exceeded">Cannot select more than %1$d photos</string>
     <string name="error_max_video_exceeded">Cannot select more than 1 video</string>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="1.05"
+        android:scaleY="1.05"
+        android:pivotX="54"
+        android:pivotY="59">
+
+        <!-- Внешний контур головы VisorLink -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="6.5"
+            android:strokeLineJoin="round"
+            android:strokeLineCap="round"
+            android:pathData="
+                M 39,94
+                L 69,94
+                C 84,94 89,89 92,79
+                C 94,72 92,69 89,66
+                L 69,49
+                C 54,36 34,24 19,24
+                C 14,39 19,59 26,69
+                C 29,79 29,89 39,94
+                Z" />
+
+        <!-- Внутренняя линия визора -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="5.0"
+            android:strokeLineCap="round"
+            android:pathData="M 57,68 L 74,54" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="5.0"
+            android:strokeLineCap="round"
+            android:pathData="M 57,83.5 L 68,93" />
+
+        <!-- Шарнир щеки -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M 58,76 A 9,9 0 1,1 40,76 A 9,9 0 1,1 58,76" />
+
+        <!-- Глаз LED-дисплея -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M 67,65 C 70,60 76,60 80,63 L 73,69 C 70,68 68,67 67,65 Z" />
+
+        <!-- Улыбка-волна -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="4.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="
+                M 66,76
+                C 69,78 71,79 73,77
+                C 74,74 76,74 77,78
+                C 78,81 80,79 82,76
+                C 83,74 85,74 87,76" />
+
+    </group>
+</vector>

@@ -15,6 +15,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -42,9 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -56,8 +60,11 @@ import org.visorlink.app.R
 import org.visorlink.app.ui.components.LaunchedEffectAfterFirst
 import org.visorlink.app.ui.components.VlFab
 import org.visorlink.app.ui.components.VlMorphShape
+import org.visorlink.app.ui.components.isVlMatte
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.rememberLiquidJellyState
+import org.visorlink.app.ui.components.vlBackdropBlur
+import org.visorlink.app.ui.theme.LocalChatListPillRefresh
 import org.visorlink.app.ui.theme.VlCurves
 import org.visorlink.app.ui.theme.VlDepth
 import org.visorlink.app.ui.theme.VlDurations
@@ -222,23 +229,62 @@ fun ChatListFab(
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
         val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-        // M3 Expressive (2613): крупный сквиркл FAB 58dp в primaryContainer (единая палитра с экраном), морфирующийся в круг при нажатии/раскрытии
+        val pillRefresh = LocalChatListPillRefresh.current
+        val isDarkBar = cs.surface.luminance() < 0.5f
+        val matte = isVlMatte()
+        val m3ePillMode = isM3E && pillRefresh
+
+        // При включённых pill и m3e рефрешах кнопка карандашика повторяет язык парящих пилюль и нижнего дока
         val m3eFabRadius by androidx.compose.animation.core.animateDpAsState(
-            targetValue = if (isPressed || showMenu) 29.dp else 20.dp,
+            targetValue = if (m3ePillMode || isPressed || showMenu) 29.dp else 20.dp,
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
             label = "m3e_fab_radius"
         )
         val fabShape = when {
             !uiExperiment -> VlMorphShape(baseClosedShape, openShape, openProgress.coerceIn(0f, 1f))
-            isM3E -> RoundedCornerShape(m3eFabRadius)
+            isM3E -> tokens.shapes.adapt(RoundedCornerShape(m3eFabRadius))
             else -> CircleShape
         }
-        val resolvedFabBg = if (isM3E && !showMenu) cs.primaryContainer else fabContainerColor
+        val resolvedFabBg = when {
+            m3ePillMode && showMenu -> (if (isDarkBar) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+                alpha = if (matte) (if (isDarkBar) 0.84f else 0.92f) else 0.96f
+            )
+            isM3E && !showMenu -> cs.primaryContainer
+            else -> fabContainerColor
+        }
         val resolvedFabFg = if (isM3E && !showMenu) cs.onPrimaryContainer else fabContentColor
+        val pillFabBorder = if (m3ePillMode) {
+            BorderStroke(
+                0.75.dp,
+                Brush.verticalGradient(
+                    if (showMenu) {
+                        listOf(
+                            Color.White.copy(alpha = if (isDarkBar) 0.16f else 0.82f),
+                            cs.outlineVariant.copy(alpha = if (isDarkBar) 0.22f else 0.26f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = if (isDarkBar) 0.22f else 0.65f),
+                            cs.primary.copy(alpha = if (isDarkBar) 0.24f else 0.18f),
+                        )
+                    }
+                )
+            )
+        } else null
 
         val fabLabel = stringResource(if (showMenu) R.string.action_close else R.string.chatlist_fab_new_chat)
 
         val fabShadowMod = when {
+            m3ePillMode -> Modifier
+                .shadow(
+                    elevation = 6.dp,
+                    shape = fabShape,
+                    ambientColor = cs.primary.copy(alpha = if (showMenu) 0.12f else 0.24f),
+                    spotColor = Color.Black.copy(alpha = 0.18f)
+                )
+                .clip(fabShape)
+                .vlBackdropBlur()
+                .then(if (pillFabBorder != null) Modifier.border(pillFabBorder, fabShape) else Modifier)
             uiExperiment && isM3E && !showMenu -> Modifier.shadow(
                 elevation = 8.dp,
                 shape = fabShape,
@@ -332,11 +378,38 @@ private fun FabMenuItem(
 
     if (uiExperiment) {
         val cs = MaterialTheme.colorScheme
+        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val pillRefresh = LocalChatListPillRefresh.current
+        val m3ePillMode = isM3E && pillRefresh
+        val isDarkBar = cs.surface.luminance() < 0.5f
+        val matte = isVlMatte()
+
         val itemScale by animateFloatAsState(
             targetValue = if (isPressed && !tokens.reduceMotion) 0.93f else 1f,
             animationSpec = if (tokens.reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 480f),
             label = "fab_exp_item_scale"
         )
+        val chipShape = if (m3ePillMode) tokens.shapes.adapt(CircleShape) else RoundedCornerShape(14.dp)
+        val miniShape = if (m3ePillMode) tokens.shapes.adapt(CircleShape) else RoundedCornerShape(12.dp)
+        val resolvedChipBg = if (m3ePillMode) {
+            (if (isDarkBar) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+                alpha = if (matte) (if (isDarkBar) 0.82f else 0.90f) else 0.96f
+            )
+        } else cs.surfaceContainerHigh
+        val resolvedChipBorder = if (m3ePillMode) {
+            BorderStroke(
+                0.75.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDarkBar) 0.16f else 0.82f),
+                        cs.outlineVariant.copy(alpha = if (isDarkBar) 0.22f else 0.26f),
+                    )
+                )
+            )
+        } else BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f))
+        val resolvedMiniBg = if (m3ePillMode) cs.primaryContainer else iconBg
+        val resolvedMiniTint = if (m3ePillMode) cs.onPrimaryContainer else iconTint
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -352,30 +425,33 @@ private fun FabMenuItem(
                 )
         ) {
             androidx.compose.material3.Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = cs.surfaceContainerHigh,
-                tonalElevation = 2.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f))
+                modifier = if (m3ePillMode) Modifier.clip(chipShape).vlBackdropBlur() else Modifier,
+                shape = chipShape,
+                color = resolvedChipBg,
+                shadowElevation = if (m3ePillMode) 5.dp else 0.dp,
+                tonalElevation = if (m3ePillMode) 0.dp else 2.dp,
+                border = resolvedChipBorder,
             ) {
                 Text(
                     text = label,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (m3ePillMode) FontWeight.SemiBold else FontWeight.Medium,
                     color = chipText
                 )
             }
             androidx.compose.material3.Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = iconBg,
-                tonalElevation = 2.dp
+                modifier = Modifier.size(if (m3ePillMode) 42.dp else 40.dp),
+                shape = miniShape,
+                color = resolvedMiniBg,
+                shadowElevation = if (m3ePillMode) 5.dp else 0.dp,
+                tonalElevation = if (m3ePillMode) 0.dp else 2.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
-                        tint = iconTint,
+                        tint = resolvedMiniTint,
                         modifier = Modifier.size(19.dp)
                     )
                 }

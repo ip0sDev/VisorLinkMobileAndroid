@@ -114,7 +114,28 @@ fun LiquidMorphingChatBottomBar(
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
-    val mediaTargetHeight = remember(screenHeight) { minOf(480.dp, screenHeight * 0.65f) }
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val compactMediaHeight = remember(screenHeight) { minOf(480.dp, screenHeight * 0.65f) }
+    var isMediaExpanded by remember { mutableStateOf(false) }
+
+    // При закрытии медиа-панели сбрасываем полноэкранное состояние
+    LaunchedEffect(showMediaPicker) {
+        if (!showMediaPicker) isMediaExpanded = false
+    }
+
+    val mediaTargetHeight by animateDpAsState(
+        targetValue = if (isMediaExpanded) {
+            (screenHeight - statusBarTop - navBarBottom - 8.dp).coerceAtLeast(compactMediaHeight)
+        } else {
+            compactMediaHeight
+        },
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "liquid_media_height"
+    )
 
     val cornerRadius by animateDpAsState(
         targetValue = if (isExpanded) 28.dp else 0.dp,
@@ -264,23 +285,47 @@ fun LiquidMorphingChatBottomBar(
                     ) {
                         VlMediaPickerViewContent(
                             maxSelection = 10,
-                            onClose = onCloseMediaPicker,
-                            onOpenAudioPicker = onOpenAudioPicker,
-                            onOpenEditor = onOpenEditor,
+                            isExpanded = isMediaExpanded,
+                            onToggleExpand = { isMediaExpanded = !isMediaExpanded },
+                            onClose = {
+                                isMediaExpanded = false
+                                onCloseMediaPicker()
+                            },
+                            onOpenAudioPicker = {
+                                isMediaExpanded = false
+                                onOpenAudioPicker()
+                            },
+                            onOpenEditor = { uri ->
+                                isMediaExpanded = false
+                                onOpenEditor(uri)
+                            },
                             onMediaSelected = { items ->
+                                isMediaExpanded = false
                                 onMediaSelected(items)
                                 onCloseMediaPicker()
                             },
                             onPhotoTaken = { uri ->
+                                isMediaExpanded = false
                                 onPhotoTaken(uri)
                                 onCloseMediaPicker()
                             },
                             onVideoRecorded = { uri ->
+                                isMediaExpanded = false
                                 onVideoRecorded(uri)
                                 onCloseMediaPicker()
                             },
-                            onOpenIdTrade = onOpenIdTrade,
-                            onOpenGiftPicker = onOpenGiftPicker,
+                            onOpenIdTrade = onOpenIdTrade?.let { callback ->
+                                {
+                                    isMediaExpanded = false
+                                    callback()
+                                }
+                            },
+                            onOpenGiftPicker = onOpenGiftPicker?.let { callback ->
+                                {
+                                    isMediaExpanded = false
+                                    callback()
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
