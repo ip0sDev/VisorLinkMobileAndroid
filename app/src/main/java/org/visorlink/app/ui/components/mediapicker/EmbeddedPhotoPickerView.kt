@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.view.Display
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.widget.photopicker.EmbeddedPhotoPickerClient
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
@@ -78,6 +80,7 @@ fun EmbeddedPhotoPickerHost(
     onSelectionComplete: () -> Unit,
     onFallbackNeeded: (Throwable?) -> Unit,
     modifier: Modifier = Modifier,
+    onRequestExpand: () -> Unit = {},
 ) {
     if (!isEmbeddedPhotoPickerSupported()) {
         LaunchedEffect(Unit) { onFallbackNeeded(null) }
@@ -93,6 +96,7 @@ fun EmbeddedPhotoPickerHost(
     val currentOnRevoked by rememberUpdatedState(onUrisRevoked)
     val currentOnComplete by rememberUpdatedState(onSelectionComplete)
     val currentOnFallback by rememberUpdatedState(onFallbackNeeded)
+    val currentOnRequestExpand by rememberUpdatedState(onRequestExpand)
 
     EmbeddedPhotoPickerHostInternal(
         mimeTypes = mimeTypes,
@@ -105,6 +109,7 @@ fun EmbeddedPhotoPickerHost(
         onUrisRevoked = { uris -> currentOnRevoked(uris) },
         onSelectionComplete = { currentOnComplete() },
         onFallbackNeeded = { err -> currentOnFallback(err) },
+        onRequestExpand = { currentOnRequestExpand() },
         modifier = modifier,
     )
 }
@@ -122,6 +127,7 @@ private fun EmbeddedPhotoPickerHostInternal(
     onUrisRevoked: (List<Uri>) -> Unit,
     onSelectionComplete: () -> Unit,
     onFallbackNeeded: (Throwable?) -> Unit,
+    onRequestExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -131,6 +137,8 @@ private fun EmbeddedPhotoPickerHostInternal(
     var activeSession by remember { mutableStateOf<EmbeddedPhotoPickerSession?>(null) }
     var isSessionReady by remember { mutableStateOf(false) }
     var isDisposed by remember { mutableStateOf(false) }
+    val currentIsExpanded by rememberUpdatedState(isExpanded)
+    val currentOnRequestExpand by rememberUpdatedState(onRequestExpand)
 
     // Уведомляем встроенный пикер об изменении состояния разворачивания
     LaunchedEffect(isExpanded, activeSession) {
@@ -175,7 +183,34 @@ private fun EmbeddedPhotoPickerHostInternal(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val cornerPx = 22f * ctx.resources.displayMetrics.density
-                SurfaceView(ctx).apply {
+                val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop
+                object : SurfaceView(ctx) {
+                    private var downY = 0f
+                    private var expandTriggered = false
+
+                    override fun onTouchEvent(event: MotionEvent): Boolean {
+                        if (currentIsExpanded) return super.onTouchEvent(event)
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downY = event.y
+                                expandTriggered = false
+                                return true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                if (!expandTriggered && (downY - event.y) > touchSlop) {
+                                    expandTriggered = true
+                                    currentOnRequestExpand()
+                                }
+                                return true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                expandTriggered = false
+                                return true
+                            }
+                        }
+                        return super.onTouchEvent(event)
+                    }
+                }.apply {
                     // Внутри ModalBottomSheet (Dialog) SurfacePackage обязан быть поверх окна,
                     // иначе шторка перехватывает все касания и скролл.
                     // PixelFormat.TRANSLUCENT убирает чёрную подложку под прозрачным фоном системного пикера.

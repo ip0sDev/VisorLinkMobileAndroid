@@ -227,6 +227,9 @@ fun M3eMediaPickerContent(
                                         orderedSelection = isOrdered,
                                         isDarkTheme = isDark,
                                         isExpanded = isExpanded,
+                                        onRequestExpand = {
+                                            if (!isExpanded) onToggleExpand()
+                                        },
                                         onUrisGranted = { uris, revoke ->
                                             pendingRevoke = revoke
                                             val rejected = mutableListOf<Uri>()

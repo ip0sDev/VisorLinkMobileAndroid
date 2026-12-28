@@ -964,6 +964,26 @@ private fun NewYearIntroTreeCurtain(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        // Золотой HDR-ореол рисуем на полноэкранном Canvas, чтобы его не обрезала
+        // прямоугольная граница слоя Column (190×210 dp) при alpha/scale анимации.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val glowRadius = 150.dp.toPx() * treeScale
+            val glowCenter = Offset(size.width / 2f, size.height / 2f - 16.dp.toPx())
+            drawCircle(
+                brush = wrappedRadialGradient(
+                    listOf(
+                        NY_CHAMPAGNE.hdrBoost(hdr, 1.85f).copy(alpha = 0.58f * treeAlpha),
+                        NY_GOLD.hdrBoost(hdr, 1.65f).copy(alpha = 0.28f * treeAlpha),
+                        Color.Transparent,
+                    ),
+                    center = glowCenter,
+                    radius = glowRadius,
+                ),
+                radius = glowRadius,
+                center = glowCenter,
+            )
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -975,22 +995,6 @@ private fun NewYearIntroTreeCurtain(
         ) {
             Canvas(modifier = Modifier.size(width = 190.dp, height = 210.dp)) {
                 val cx = size.width / 2f
-                val cy = size.height / 2f
-
-                // Золотой HDR-ореол за ёлкой
-                drawCircle(
-                    brush = wrappedRadialGradient(
-                        listOf(
-                            NY_CHAMPAGNE.hdrBoost(hdr, 1.85f).copy(alpha = 0.65f),
-                            NY_GOLD.hdrBoost(hdr, 1.65f).copy(alpha = 0.32f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(cx, cy),
-                        radius = size.maxDimension * 0.65f,
-                    ),
-                    radius = size.maxDimension * 0.65f,
-                    center = Offset(cx, cy),
-                )
 
                 val treeBrush = wrappedVerticalGradient(
                     listOf(
