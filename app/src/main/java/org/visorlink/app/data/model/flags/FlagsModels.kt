@@ -154,6 +154,14 @@ data class AppFlags(
     val flippableKeys: List<String>
         get() = flippableKeys(isDebug)
 
+    /** Числовые и текстовые claims с сервера (для отображения в Flag Flipper). */
+    val valueClaims: List<Pair<String, Any>>
+        get() = serverClaims.entries
+            .mapNotNull { (key, value) ->
+                if (value is Number || value is String) key to value else null
+            }
+            .sortedBy { it.first }
+
     fun flippableKeys(debug: Boolean = isDebug): List<String> {
         return if (debug) {
             (KNOWN_FLAGS + serverClaims.filterValues { it is Boolean }.keys)

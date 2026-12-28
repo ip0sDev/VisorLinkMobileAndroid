@@ -11,7 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.ToggleOff
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material3.*
@@ -50,6 +52,7 @@ fun FlagFlipperScreen(
     }
 
     val keys = flagsState.flippableKeys
+    val valueClaims = flagsState.valueClaims
 
     Scaffold(
         topBar = {
@@ -68,7 +71,7 @@ fun FlagFlipperScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (keys.isEmpty()) {
+            if (keys.isEmpty() && valueClaims.isEmpty()) {
                 item {
                     Box(Modifier.fillParentMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -79,7 +82,7 @@ fun FlagFlipperScreen(
                     }
                 }
             } else {
-                item {
+                if (keys.isNotEmpty()) item {
                     val sectionTitle = if (org.visorlink.app.BuildConfig.DEBUG) {
                         stringResource(R.string.flag_flipper_section_debug)
                     } else {
@@ -123,7 +126,29 @@ fun FlagFlipperScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp)
                     )
+                }
 
+                if (valueClaims.isNotEmpty()) item {
+                    VlSettingsSection(title = stringResource(R.string.flag_flipper_values_section)) {
+                        valueClaims.forEachIndexed { index, (key, value) ->
+                            val isNumber = value is Number
+                            val subtitle = stringResource(
+                                if (isNumber) R.string.flag_flipper_value_number else R.string.flag_flipper_value_text,
+                                value.toString()
+                            )
+                            VlSettingsItem(
+                                icon = if (isNumber) Icons.Default.Numbers else Icons.Default.TextFields,
+                                title = key,
+                                subtitle = subtitle,
+                                index = index,
+                                total = valueClaims.size,
+                                onClick = {},
+                            )
+                        }
+                    }
+                }
+
+                if (keys.isNotEmpty()) item {
                     VlSettingsSection(title = "VisorLink Wrapped 2026") {
                         VlSettingsItem(
                             icon = Icons.Default.AutoAwesome,

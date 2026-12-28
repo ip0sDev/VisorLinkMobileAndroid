@@ -233,20 +233,25 @@ class FlagsRepository(
 
     private fun parseAndApplyFlags(token: String): Boolean {
         return try {
-            val jwt = JWT(token)
+            // Проверяем структуру токена через auth0 JWT, а сами claims читаем из payload JSON:
+            // Claim.asBoolean() в jwtdecode 2.1.0 вызывает Gson JsonPrimitive.getAsBoolean(),
+            // который для чисел и строк возвращает false вместо null и затирает тип значения.
+            JWT(token)
+
+            val parts = token.split('.')
+            require(parts.size == 3) { "Invalid JWT format" }
+            val payloadBytes = java.util.Base64.getUrlDecoder().decode(parts[1])
+            val payloadJson = JSONObject(String(payloadBytes, Charsets.UTF_8))
 
             val allClaimsMap = mutableMapOf<String, Any?>()
             val claimsJson = JSONObject()
-            jwt.claims.forEach { (key, claim) ->
-                if (key !in listOf("iss", "sub", "iat", "exp")) {
-                    val value = when {
-                        claim.asBoolean() != null -> claim.asBoolean()
-                        claim.asInt() != null -> claim.asInt()
-                        claim.asDouble() != null -> claim.asDouble()
-                        else -> claim.asString()
+            payloadJson.keys().forEach { key ->
+                if (key !in RESERVED_JWT_CLAIMS) {
+                    val value = payloadJson.get(key)
+                    if (value !== JSONObject.NULL) {
+                        allClaimsMap[key] = value
+                        claimsJson.put(key, value)
                     }
-                    allClaimsMap[key] = value
-                    claimsJson.put(key, value)
                     // Значения claims не логируем: среди них бывают секреты (токены)
                     if (BuildConfig.DEBUG) Log.d("FlagsRepo", "Claim present: $key")
                 }
@@ -309,5 +314,6 @@ class FlagsRepository(
         /** Как часто перечитывать конфиг флагов, пока приложение на экране. */
         const val AUTO_REFRESH_MS = 10 * 60_000L
         private const val KEY_VISUAL_REFRESH_FINAL_ACCEPTED = "visual_refresh_final_accepted"
+        private val RESERVED_JWT_CLAIMS = setOf("iss", "sub", "iat", "exp")
     }
 }

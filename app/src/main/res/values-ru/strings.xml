@@ -1351,6 +1351,9 @@
     <string name="flag_flipper_off_server">Как на сервере: выключен</string>
     <string name="flag_flipper_footer">Здесь флаг можно только выключить на этом устройстве. Включает флаги сервер.</string>
     <string name="flag_flipper_footer_debug">В debug-режиме доступны все флаги приложения. Локальные переключения имеют приоритет над сервером.</string>
+    <string name="flag_flipper_values_section">Числовые и текстовые флаги</string>
+    <string name="flag_flipper_value_number">Число: %1$s</string>
+    <string name="flag_flipper_value_text">Текст: %1$s</string>
     <string name="service_mode_title">Технические работы</string>
     <string name="service_mode_body">Сервера VisorLink проходят плановое обслуживание. Приложение откроется само, как только работы закончатся.</string>
     <string name="service_mode_retry">Проверить снова</string>

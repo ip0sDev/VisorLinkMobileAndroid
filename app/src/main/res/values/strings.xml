@@ -1349,6 +1349,9 @@
     <string name="flag_flipper_off_server">As on the server: off</string>
     <string name="flag_flipper_footer">You can only turn a flag off on this device. Flags are turned on by the server.</string>
     <string name="flag_flipper_footer_debug">All application flags are available in debug mode. Local toggles take precedence over the server.</string>
+    <string name="flag_flipper_values_section">Numeric and text flags</string>
+    <string name="flag_flipper_value_number">Number: %1$s</string>
+    <string name="flag_flipper_value_text">Text: %1$s</string>
     <string name="service_mode_title">Under maintenance</string>
     <string name="service_mode_body">VisorLink servers are undergoing scheduled maintenance. The app will open by itself as soon as the work is done.</string>
     <string name="service_mode_retry">Check again</string>
