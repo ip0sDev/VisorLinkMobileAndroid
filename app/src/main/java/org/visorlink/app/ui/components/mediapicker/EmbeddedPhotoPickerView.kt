@@ -1,12 +1,16 @@
 package org.visorlink.app.ui.components.mediapicker
 
 import android.content.res.Configuration
+import android.graphics.Outline
+import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.view.Display
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.photopicker.EmbeddedPhotoPickerClient
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.EmbeddedPhotoPickerProviderFactory
@@ -170,9 +174,20 @@ private fun EmbeddedPhotoPickerHostInternal(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
+                val cornerPx = 22f * ctx.resources.displayMetrics.density
                 SurfaceView(ctx).apply {
-                    // Позволяет корректно отрисовывать SurfacePackage поверх прозрачных/скруглённых контейнеров
-                    setZOrderOnTop(false)
+                    // Внутри ModalBottomSheet (Dialog) SurfacePackage обязан быть поверх окна,
+                    // иначе шторка перехватывает все касания и скролл.
+                    // PixelFormat.TRANSLUCENT убирает чёрную подложку под прозрачным фоном системного пикера.
+                    setZOrderOnTop(true)
+                    holder.setFormat(PixelFormat.TRANSLUCENT)
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, cornerPx)
+                        }
+                    }
+                    clipToOutline = true
 
                     var opened = false
                     var latestWidth = 0

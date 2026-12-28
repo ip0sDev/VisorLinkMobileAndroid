@@ -29,7 +29,7 @@ android {
         minSdk = 30
         targetSdk = 37
         versionCode = 254
-        versionName = "5.1.39"
+        versionName = "5.1.39.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("long", "BUILD_TIMESTAMP", "${System.currentTimeMillis()}L")
         buildConfigField("String", "CHANNEL", "\"NIGHTLY\"")

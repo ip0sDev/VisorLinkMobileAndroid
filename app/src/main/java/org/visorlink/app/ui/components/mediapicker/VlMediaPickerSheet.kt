@@ -145,9 +145,14 @@ fun VlMediaPickerSheet(
         }
     }
 
+    val isM3eRefresh = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        // В новом M3E-пикере отключаем перехват вертикальных жестов всей шторкой, чтобы не мешать
+        // скроллу встроенного Embedded Photo Picker (ручка сверху продолжает свайпаться через dragModifier).
+        sheetGesturesEnabled = !isM3eRefresh,
         shape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
         containerColor = cs.surface,
         dragHandle = {
