@@ -102,6 +102,19 @@ fun ChatListScreen(
     var showIonReveal by remember { mutableStateOf(false) }
     var showFrostReveal by remember { mutableStateOf(false) }
     var showNyBitsReveal by remember { mutableStateOf(false) }
+    var showVisualRefreshFinal by remember { mutableStateOf(false) }
+
+    // Автозапуск новогоднего показа 31 декабря при входе в приложение (один раз за сессию)
+    val nyBitsRepo: org.visorlink.app.data.repository.NewYearBitsRepository = org.koin.compose.koinInject()
+    LaunchedEffect(viewModel.currentUid) {
+        val uid = viewModel.currentUid
+        if (uid.isNotBlank() && !org.visorlink.app.ui.gift.NewYearBitsAutoLaunch.wasShown(uid)) {
+            if (nyBitsRepo.status().available) {
+                org.visorlink.app.ui.gift.NewYearBitsAutoLaunch.markShown(uid)
+                showNyBitsReveal = true
+            }
+        }
+    }
     val listState = rememberLazyListState()
 
     val isScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -120,6 +133,19 @@ fun ChatListScreen(
     val flagsRepo: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
     val wrappedRepo: org.visorlink.app.data.repository.WrappedRepository = org.koin.compose.koinInject()
     val appFlags by flagsRepo.flags.collectAsStateWithLifecycle()
+
+    // После выставленного числа в Hermes `2026_visual_refresh_final` попап улучшения интерфейса
+    // выскакивает сам вне подарочного показа, пока пользователь не нажмёт «Поехали!».
+    LaunchedEffect(appFlags.visualRefreshFinalDay, appFlags.visualRefreshFinalAccepted) {
+        if (
+            appFlags.isVisualRefreshFinalAfterDay() &&
+            !appFlags.visualRefreshFinalAccepted &&
+            !org.visorlink.app.ui.gift.VisualRefreshFinalAutoLaunch.wasShown()
+        ) {
+            org.visorlink.app.ui.gift.VisualRefreshFinalAutoLaunch.markShown()
+            showVisualRefreshFinal = true
+        }
+    }
 
     var wrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
     var wrappedDismissed by remember(viewModel.currentUid) {
@@ -1002,6 +1028,11 @@ fun ChatListScreen(
     if (showNyBitsReveal) {
         org.visorlink.app.ui.gift.NewYearBitsReveal(
             onDismiss = { showNyBitsReveal = false }
+        )
+    }
+    if (showVisualRefreshFinal) {
+        org.visorlink.app.ui.gift.VisualRefreshFinalDialog(
+            onDismiss = { showVisualRefreshFinal = false }
         )
     }
     if (showWrappedOverlay && wrappedData != null) {

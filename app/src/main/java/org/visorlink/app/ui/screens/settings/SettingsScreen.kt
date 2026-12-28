@@ -1581,6 +1581,31 @@ internal fun DevSettingsSection(
                 }
             )
 
+            val devFlagsRepo: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
+            val devFlags by devFlagsRepo.flags.collectAsStateWithLifecycle()
+            VlSettingsItem(
+                icon = Icons.Rounded.RestartAlt,
+                iconColor = VlCategoryTint.Indigo,
+                title = stringResource(R.string.settings_dev_reset_visual_refresh_title),
+                subtitle = buildString {
+                    append(stringResource(R.string.settings_dev_reset_visual_refresh_subtitle))
+                    append(" (")
+                    append(if (devFlags.visualRefreshFinalAccepted) "принят" else "не принят")
+                    devFlags.visualRefreshFinalDay?.let { append(", день: $it") }
+                    append(")")
+                },
+                onClick = {
+                    devFlagsRepo.resetVisualRefreshFinal()
+                    org.visorlink.app.ui.gift.VisualRefreshFinalAutoLaunch.reset()
+                    haptic.perform(HapticType.CLICK, hapticEnabled)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.settings_dev_reset_visual_refresh_done),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+
             VlSettingsItem(
                 icon = Icons.Rounded.Code,
                 iconColor = MaterialTheme.colorScheme.tertiary,

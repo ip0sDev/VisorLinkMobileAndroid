@@ -40,11 +40,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Toll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,9 +63,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -87,16 +92,21 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.visorlink.app.R
+import org.visorlink.app.data.repository.FlagsRepository
+import org.visorlink.app.data.repository.NewYearBitsClaimResult
 import org.visorlink.app.data.repository.NewYearBitsRepository
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.wrapped.WrappedActionButton
 import org.visorlink.app.ui.wrapped.WrappedCircleControl
 import org.visorlink.app.ui.wrapped.WrappedGlassCard
 import org.visorlink.app.ui.wrapped.WrappedHdrState
+import org.visorlink.app.ui.wrapped.WrappedSoundEngine
 import org.visorlink.app.ui.wrapped.hdrBoost
 import org.visorlink.app.ui.wrapped.rememberWrappedBlurReady
 import org.visorlink.app.ui.wrapped.rememberWrappedDeviceTilt
@@ -109,6 +119,7 @@ import org.visorlink.app.utils.rememberHaptic
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -120,6 +131,41 @@ private val NY_ICE = Color(0xFF7DD3FC)
 private val NY_PINK = Color(0xFFF472B6)
 private val NY_AMETHYST = Color(0xFFA78BFA)
 private val NY_INK_DARK = Color(0xFF1A1204)
+
+private const val HOLD_DURATION_SEC = 5.2f
+
+/**
+ * Хранит флаг автозапуска новогоднего показа в текущей сессии приложения,
+ * чтобы 31 декабря показ открывался автоматически ровно один раз при входе.
+ */
+object NewYearBitsAutoLaunch {
+    @Volatile
+    private var shownForUid: String? = null
+
+    fun markShown(uid: String) {
+        shownForUid = uid
+    }
+
+    fun wasShown(uid: String): Boolean = shownForUid == uid
+}
+
+/**
+ * Хранит флаг автопоказа отдельного попапа `2026_visual_refresh_final` в текущей сессии.
+ */
+object VisualRefreshFinalAutoLaunch {
+    @Volatile
+    private var shown: Boolean = false
+
+    fun markShown() {
+        shown = true
+    }
+
+    fun wasShown(): Boolean = shown
+
+    fun reset() {
+        shown = false
+    }
+}
 
 /**
  * AGSL GPU-шейдер новогодней авроры (Android 13+):
@@ -149,13 +195,13 @@ half4 main(float2 fragCoord) {
     float c2 = cos(q.y * 7.2 - t * 0.65 + w1 * 1.4);
     float caustic = pow(clamp(0.5 + 0.5 * (c1 * c2), 0.0, 1.0), 4.5) * 0.14;
 
-    float3 baseBg = mix(float3(0.016, 0.025, 0.068), float3(0.042, 0.032, 0.018), clamp(uEnergy * 0.4, 0.0, 0.4));
+    float3 baseBg = mix(float3(0.016, 0.025, 0.068), float3(0.048, 0.034, 0.018), clamp(uEnergy * 0.42, 0.0, 0.42));
     float3 colGold = float3(1.00, 0.80, 0.34);
     float3 colIce  = float3(0.38, 0.78, 1.00);
     float3 colWarm = float3(1.00, 0.93, 0.74);
 
     float3 col = baseBg;
-    col += colGold * ribbonGold * (0.28 + uEnergy * 0.24);
+    col += colGold * ribbonGold * (0.28 + uEnergy * 0.26);
     col += colIce  * ribbonIce  * (0.20 + uEnergy * 0.10);
     col += colWarm * caustic    * (0.40 + ribbonGold * 0.55);
 
@@ -325,7 +371,8 @@ fun NewYearBitsBanner(
 
 /**
  * Полноэкранный кинематографичный 4-главный новогодний показ 31 декабря (+2 000 Bits)
- * на движке VisorLink Wrapped: аппаратный HDR, AGSL-аврора, гироскоп, Haze-стекло и ракетные салюты.
+ * на движке VisorLink Wrapped: плавный интро-занавес с золотой HDR-ёлкой, минимальный звук,
+ * личное поздравление от IposDev, 5-секундное удержание с фоновым начислением и ракетные салюты.
  */
 @Composable
 fun NewYearBitsReveal(
@@ -356,6 +403,7 @@ private fun NewYearBitsStoryHost(
     onClaimed: () -> Unit,
     demoPreview: Boolean,
     repo: NewYearBitsRepository,
+    flagsRepository: FlagsRepository = koinInject(),
 ) {
     val hdr = rememberWrappedHdrState()
     val blurReady = rememberWrappedBlurReady()
@@ -363,49 +411,100 @@ private fun NewYearBitsStoryHost(
     val tilt by rememberWrappedDeviceTilt()
     val haptic = rememberHaptic()
     val scope = rememberCoroutineScope()
+    val appFlags by flagsRepository.flags.collectAsStateWithLifecycle()
 
-    var chapter by remember { mutableIntStateOf(0) } // 0: Вступление, 1: Пожелание, 2: Зажги полночь, 3: Гранд-финал
+    // Если сегодня выставленное число в Hermes `2026_visual_refresh_final` и обновление ещё не принято —
+    // добавляем 5-ю страницу (chapter == 4) сразу после вручения подарка.
+    val showVisualRefreshPage = remember(appFlags.visualRefreshFinalDay, appFlags.visualRefreshFinalAccepted) {
+        appFlags.isVisualRefreshFinalToday() && !appFlags.visualRefreshFinalAccepted
+    }
+    val totalChapters = if (showVisualRefreshPage) 5 else 4
+
+    val introProgress = remember { Animatable(0f) }
+    var introDone by remember { mutableStateOf(false) }
+
+    var chapter by remember { mutableIntStateOf(0) } // 0: Путь VisorLink, 1: Пожелание IposDev, 2: Удержание 5с, 3: Гранд-финал, 4: Новый VisorLink
     var chapterProgress by remember { mutableFloatStateOf(0f) }
     var charge by remember { mutableFloatStateOf(0f) }
     var isHolding by remember { mutableStateOf(false) }
-    var isClaiming by remember { mutableStateOf(false) }
+    var isFinalizing by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
     var alreadyClaimed by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var targetAmount by remember { mutableIntStateOf(NewYearBitsRepository.DEFAULT_AMOUNT) }
 
+    var bgClaimDeferred by remember { mutableStateOf<Deferred<NewYearBitsClaimResult>?>(null) }
+    var bgClaimCompleted by remember { mutableStateOf<NewYearBitsClaimResult?>(null) }
+
     val flashAnim = remember { Animatable(0f) }
     val countAnim = remember { Animatable(0f) }
 
-    fun triggerReveal() {
-        if (isClaiming || chapter == 3) return
-        isClaiming = true
+    DisposableEffect(Unit) {
+        onDispose { WrappedSoundEngine.stopAll() }
+    }
+
+    // Интро-занавес: плавное затемнение -> разгорается золотая HDR-ёлка -> переход к Главе 0
+    LaunchedEffect(Unit) {
+        WrappedSoundEngine.playSlidePad(0, muted = muted)
+        introProgress.animateTo(1f, tween(2850, easing = LinearEasing))
+        introDone = true
+    }
+
+    // Мягкий звук на переходах глав
+    LaunchedEffect(chapter, introDone, muted) {
+        if (!introDone || muted) return@LaunchedEffect
+        when (chapter) {
+            0 -> WrappedSoundEngine.playActChime(high = false, muted = false)
+            1 -> WrappedSoundEngine.playSlidePad(2, muted = false)
+            2 -> WrappedSoundEngine.playSlidePad(4, muted = false)
+        }
+    }
+
+    fun ensureBackgroundClaim() {
+        if (demoPreview || bgClaimDeferred != null || bgClaimCompleted != null) return
+        bgClaimDeferred = scope.async {
+            val res = repo.claim()
+            bgClaimCompleted = res
+            res
+        }
+    }
+
+    fun finishReveal() {
+        if (isFinalizing || chapter == 3) return
+        isFinalizing = true
         errorMessage = null
         charge = 1f
         haptic.perform(HapticType.SUCCESS, true)
         scope.launch {
-            val started = System.currentTimeMillis()
             try {
                 var already = false
                 if (!demoPreview) {
-                    val res = repo.claim()
+                    val res = bgClaimCompleted ?: run {
+                        ensureBackgroundClaim()
+                        bgClaimDeferred!!.await()
+                    }
                     already = res.already
                     targetAmount = res.amount
                 }
-                val elapsed = System.currentTimeMillis() - started
-                if (elapsed < 420L) delay(420L - elapsed)
                 alreadyClaimed = already
                 chapter = 3
                 if (!demoPreview) onClaimed()
+                WrappedSoundEngine.playImpact(muted)
+                launch {
+                    delay(240L)
+                    WrappedSoundEngine.playFinaleArpeggio(muted)
+                }
                 launch {
                     flashAnim.snapTo(1f)
-                    flashAnim.animateTo(0f, tween(820, easing = EaseOutCubic))
+                    flashAnim.animateTo(0f, tween(850, easing = EaseOutCubic))
                 }
                 launch {
                     countAnim.snapTo(0f)
-                    countAnim.animateTo(1f, tween(1550, easing = EaseOutCubic))
+                    countAnim.animateTo(1f, tween(1650, easing = EaseOutCubic))
                 }
             } catch (e: Exception) {
-                isClaiming = false
+                bgClaimDeferred = null
+                isFinalizing = false
                 isHolding = false
                 charge = 0f
                 errorMessage = e.message ?: "Не удалось получить подарок"
@@ -413,13 +512,14 @@ private fun NewYearBitsStoryHost(
         }
     }
 
-    // Авто-прогресс глав 0 и 1 (как в Wrapped)
-    LaunchedEffect(chapter) {
+    // Авто-прогресс глав 0 и 1 после интро-ёлки
+    LaunchedEffect(chapter, introDone) {
+        if (!introDone) return@LaunchedEffect
         if (chapter > 1) {
             chapterProgress = if (chapter == 3) 1f else charge
             return@LaunchedEffect
         }
-        val durationMs = if (chapter == 0) 4600L else 5000L
+        val durationMs = if (chapter == 0) 5800L else 5600L
         val startNanos = withFrameNanos { it }
         while (true) {
             val elapsedMs = (withFrameNanos { it } - startNanos) / 1_000_000f
@@ -432,24 +532,34 @@ private fun NewYearBitsStoryHost(
         }
     }
 
-    // Интерактивная зарядка капсулы при удержании в главе 2 с нарастающим хаптиком
-    LaunchedEffect(chapter, isHolding, isClaiming) {
-        if (chapter != 2 || isClaiming) return@LaunchedEffect
+    // 5.2-секундное удержание в главе 2 с нарастающим хаптиком, звуком и фоновым вызовом функции
+    LaunchedEffect(chapter, isHolding, isFinalizing) {
+        if (chapter != 2 || isFinalizing) return@LaunchedEffect
+        if (isHolding) {
+            WrappedSoundEngine.playRiser(muted)
+        }
         var lastNanos = withFrameNanos { it }
-        var lastTickBucket = -1
+        var lastHapticBucket = (charge * 14f).toInt()
         while (true) {
             val now = withFrameNanos { it }
             val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastNanos = now
-            val next = if (isHolding) (charge + dt * 0.90f).coerceAtMost(1f) else (charge - dt * 1.45f).coerceAtLeast(0f)
+            val next = if (isHolding) {
+                (charge + dt / HOLD_DURATION_SEC).coerceAtMost(1f)
+            } else {
+                (charge - dt * 0.65f).coerceAtLeast(0f)
+            }
             charge = next
-            val bucket = (next * 6f).toInt()
-            if (isHolding && bucket > lastTickBucket && bucket in 1..5) {
-                lastTickBucket = bucket
-                haptic.perform(HapticType.CLICK, true)
+            if (isHolding && next >= 0.12f) {
+                ensureBackgroundClaim()
+            }
+            val bucket = (next * 14f).toInt()
+            if (isHolding && bucket > lastHapticBucket && bucket in 1..13) {
+                lastHapticBucket = bucket
+                haptic.perform(if (next > 0.72f) HapticType.SELECTION else HapticType.CLICK, true)
             }
             if (next >= 1f && isHolding) {
-                triggerReveal()
+                finishReveal()
                 break
             }
             if (!isHolding && next <= 0f) break
@@ -461,7 +571,16 @@ private fun NewYearBitsStoryHost(
         NumberFormat.getIntegerInstance(Locale.getDefault()).format(current)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF040711))) {
+    val curtainAlpha = if (!introDone) {
+        (introProgress.value / 0.18f).coerceIn(0f, 1f)
+    } else 1f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = curtainAlpha }
+            .background(Color(0xFF040711))
+    ) {
         // 1. Полноэкранный HDR-фон: AGSL аврора + снег + тёплое боке + ракетные салюты со шлейфами
         NewYearHdrBackdrop(
             chapter = chapter,
@@ -473,7 +592,16 @@ private fun NewYearBitsStoryHost(
                 .hazeSource(hazeState),
         )
 
-        // 2. HDR-вспышка при вскрытии подарка
+        // 2. Интро-занавес: плавно разгорающаяся ёлка на золотом HDR-фоне
+        if (!introDone) {
+            NewYearIntroTreeCurtain(
+                progress = introProgress.value,
+                hdr = hdr,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // 3. HDR-вспышка при вскрытии подарка
         if (flashAnim.value > 0.01f) {
             val flashAlpha = flashAnim.value
             Box(
@@ -491,279 +619,451 @@ private fun NewYearBitsStoryHost(
             )
         }
 
-        // 3. Основной интерфейс 4-главного показа
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Верхняя панель: 4 сегмента прогресса + бейдж + кнопка закрытия
+        // 4. Основной интерфейс 4-главного показа
+        if (introDone) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // Верхняя панель: 4 сегмента прогресса + бейдж + звук + закрытие
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    repeat(4) { idx ->
-                        val frac = when {
-                            idx < chapter -> 1f
-                            idx == chapter -> if (idx == 2) charge else chapterProgress
-                            else -> 0f
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(3.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f)),
-                        ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        repeat(totalChapters) { idx ->
+                            val frac = when {
+                                idx < chapter -> 1f
+                                idx == chapter -> if (idx == 2) charge else if (idx >= 3) 1f else chapterProgress
+                                else -> 0f
+                            }
                             Box(
                                 modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(frac.coerceIn(0f, 1f))
-                                    .background(
-                                        wrappedLinearGradient(
-                                            listOf(
-                                                NY_CHAMPAGNE.hdrBoost(hdr, 1.35f),
-                                                NY_GOLD.hdrBoost(hdr, 1.45f),
-                                                NY_ICE.hdrBoost(hdr, 1.3f),
+                                    .weight(1f)
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.16f)),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(frac.coerceIn(0f, 1f))
+                                        .background(
+                                            wrappedLinearGradient(
+                                                listOf(
+                                                    NY_CHAMPAGNE.hdrBoost(hdr, 1.35f),
+                                                    NY_GOLD.hdrBoost(hdr, 1.45f),
+                                                    NY_ICE.hdrBoost(hdr, 1.3f),
+                                                )
                                             )
-                                        )
-                                    ),
+                                        ),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WrappedGlassCard(
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                                accent = NY_GOLD,
+                                cornerRadius = 999.dp,
+                                blurRadius = 16.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = NY_GOLD.hdrBoost(hdr, 1.4f),
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ny_bits_date_badge),
+                                        color = NY_CHAMPAGNE,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp,
+                                    )
+                                }
+                            }
+
+                            if (demoPreview) {
+                                WrappedGlassCard(
+                                    hazeState = hazeState,
+                                    blurReady = blurReady,
+                                    hdr = hdr,
+                                    accent = NY_ICE,
+                                    cornerRadius = 999.dp,
+                                    blurRadius = 16.dp,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "DEMO",
+                                        color = NY_ICE,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.6.sp,
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WrappedCircleControl(
+                                icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = null,
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                                accent = NY_GOLD,
+                                onClick = {
+                                    muted = !muted
+                                    if (muted) WrappedSoundEngine.stopAll()
+                                },
+                            )
+                            WrappedCircleControl(
+                                icon = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.action_close),
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                                accent = NY_GOLD,
+                                onClick = onDismiss,
                             )
                         }
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                // Центральная сцена
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WrappedGlassCard(
-                            hazeState = hazeState,
-                            blurReady = blurReady,
-                            hdr = hdr,
-                            accent = NY_GOLD,
-                            cornerRadius = 999.dp,
-                            blurRadius = 16.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = NY_GOLD.hdrBoost(hdr, 1.4f),
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.ny_bits_date_badge),
-                                    color = NY_CHAMPAGNE,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.5.sp,
-                                )
-                            }
-                        }
-
-                        if (demoPreview) {
-                            WrappedGlassCard(
+                    AnimatedContent(
+                        targetState = chapter,
+                        transitionSpec = {
+                            (fadeIn(tween(420)) + slideInVertically(tween(460, easing = EaseOutCubic)) { it / 10 })
+                                .togetherWith(fadeOut(tween(260)) + slideOutVertically(tween(260)) { -it / 16 })
+                        },
+                        label = "ny_bits_chapter",
+                    ) { step ->
+                        when (step) {
+                            0 -> StoryChapterView(
+                                eyebrow = stringResource(R.string.ny_bits_ch0_eyebrow),
+                                headline = stringResource(R.string.ny_bits_ch0_title),
+                                lines = listOf(
+                                    stringResource(R.string.ny_bits_ch0_line1) to Color.White.copy(alpha = 0.92f),
+                                ),
                                 hazeState = hazeState,
                                 blurReady = blurReady,
                                 hdr = hdr,
-                                accent = NY_ICE,
-                                cornerRadius = 999.dp,
-                                blurRadius = 16.dp,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "DEMO",
-                                    color = NY_ICE,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                )
-                            }
+                            )
+
+                            1 -> StoryChapterView(
+                                eyebrow = stringResource(R.string.ny_bits_ch1_eyebrow),
+                                headline = stringResource(R.string.ny_bits_ch1_title),
+                                lines = listOf(
+                                    stringResource(R.string.ny_bits_ch1_line1) to Color.White.copy(alpha = 0.92f),
+                                    stringResource(R.string.ny_bits_ch1_line2) to Color.White.copy(alpha = 0.80f),
+                                    stringResource(R.string.ny_bits_ch1_line3) to NY_CHAMPAGNE.hdrBoost(hdr, 1.35f),
+                                ),
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                            )
+
+                            2 -> IgniteMidnightChapter(
+                                charge = charge,
+                                isHolding = isHolding,
+                                isFinalizing = isFinalizing,
+                                errorMessage = errorMessage,
+                                hdr = hdr,
+                                onHoldingChanged = { holding -> isHolding = holding },
+                            )
+
+                            3 -> GrandFinaleChapter(
+                                formattedCount = formattedCount,
+                                tilt = tilt,
+                                demoPreview = demoPreview,
+                                alreadyClaimed = alreadyClaimed,
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                            )
+
+                            else -> VisualRefreshFinalChapter(
+                                hazeState = hazeState,
+                                blurReady = blurReady,
+                                hdr = hdr,
+                            )
                         }
                     }
+                }
 
-                    WrappedCircleControl(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.action_close),
-                        hazeState = hazeState,
-                        blurReady = blurReady,
-                        hdr = hdr,
-                        accent = NY_GOLD,
-                        onClick = onDismiss,
+                // Нижняя панель действий: на странице подарка (глава 2) кнопки снизу НЕТ!
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                ) {
+                    when (chapter) {
+                        0, 1 -> WrappedActionButton(
+                            hazeState = hazeState,
+                            blurReady = blurReady,
+                            hdr = hdr,
+                            primary = false,
+                            accent = NY_GOLD,
+                            onClick = {
+                                haptic.perform(HapticType.CLICK, true)
+                                chapter += 1
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ny_bits_next_cta),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = NY_CHAMPAGNE,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        3 -> WrappedActionButton(
+                            hazeState = hazeState,
+                            blurReady = blurReady,
+                            hdr = hdr,
+                            primary = true,
+                            accent = NY_GOLD,
+                            gradient = listOf(NY_CHAMPAGNE.hdrBoost(hdr, 1.3f), NY_GOLD.hdrBoost(hdr, 1.4f), NY_AMBER),
+                            onClick = {
+                                if (showVisualRefreshPage) {
+                                    haptic.perform(HapticType.CLICK, true)
+                                    WrappedSoundEngine.playActChime(high = true, muted = muted)
+                                    chapter = 4
+                                } else {
+                                    onDismiss()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = NY_INK_DARK,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.ny_bits_done_cta),
+                                color = NY_INK_DARK,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                            )
+                        }
+
+                        4 -> WrappedActionButton(
+                            hazeState = hazeState,
+                            blurReady = blurReady,
+                            hdr = hdr,
+                            primary = true,
+                            accent = NY_ICE,
+                            gradient = listOf(NY_CHAMPAGNE.hdrBoost(hdr, 1.35f), NY_GOLD.hdrBoost(hdr, 1.45f), NY_ICE.hdrBoost(hdr, 1.35f)),
+                            onClick = {
+                                haptic.perform(HapticType.SUCCESS, true)
+                                flagsRepository.acceptVisualRefreshFinal()
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RocketLaunch,
+                                contentDescription = null,
+                                tint = NY_INK_DARK,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.visual_refresh_final_cta),
+                                color = NY_INK_DARK,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                            )
+                        }
+
+                        else -> Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Плавная интро-сцена запуска: сначала мягкое затемнение, затем в центре разгорается
+ * стилизованная ёлка на золотом HDR-фоне и растворяется в основной сцене.
+ */
+@Composable
+private fun NewYearIntroTreeCurtain(
+    progress: Float,
+    hdr: WrappedHdrState,
+    modifier: Modifier = Modifier,
+) {
+    // Появление 0.14..0.38, удержание 0.38..0.74, растворение 0.74..1.0
+    val treeAlpha = when {
+        progress < 0.14f -> 0f
+        progress < 0.38f -> (progress - 0.14f) / 0.24f
+        progress < 0.74f -> 1f
+        else -> (1f - (progress - 0.74f) / 0.26f).coerceIn(0f, 1f)
+    }
+    val treeScale = when {
+        progress < 0.38f -> 0.78f + 0.22f * ((progress - 0.14f).coerceAtLeast(0f) / 0.24f)
+        progress < 0.74f -> 1f + 0.05f * ((progress - 0.38f) / 0.36f)
+        else -> 1.05f + 0.30f * ((progress - 0.74f) / 0.26f)
+    }
+
+    Box(
+        modifier = modifier
+            .background(
+                wrappedRadialGradient(
+                    listOf(
+                        NY_GOLD.hdrBoost(hdr, 1.65f).copy(alpha = 0.28f * treeAlpha),
+                        Color(0xE80A0E1C).copy(alpha = 0.92f * treeAlpha),
+                        Color(0xFA03060E).copy(alpha = treeAlpha),
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.graphicsLayer {
+                alpha = treeAlpha
+                scaleX = treeScale
+                scaleY = treeScale
+            },
+        ) {
+            Canvas(modifier = Modifier.size(width = 190.dp, height = 210.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+
+                // Золотой HDR-ореол за ёлкой
+                drawCircle(
+                    brush = wrappedRadialGradient(
+                        listOf(
+                            NY_CHAMPAGNE.hdrBoost(hdr, 1.85f).copy(alpha = 0.65f),
+                            NY_GOLD.hdrBoost(hdr, 1.65f).copy(alpha = 0.32f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(cx, cy),
+                        radius = size.maxDimension * 0.65f,
+                    ),
+                    radius = size.maxDimension * 0.65f,
+                    center = Offset(cx, cy),
+                )
+
+                val treeBrush = wrappedVerticalGradient(
+                    listOf(
+                        NY_CHAMPAGNE.hdrBoost(hdr, 1.55f),
+                        NY_GOLD.hdrBoost(hdr, 1.45f),
+                        NY_AMBER,
+                    )
+                )
+
+                // Звезда на макушке
+                val starY = size.height * 0.12f
+                val starR = 14.dp.toPx()
+                val starPath = Path().apply {
+                    for (i in 0 until 10) {
+                        val r = if (i % 2 == 0) starR else starR * 0.45f
+                        val a = (-PI / 2.0 + i * PI / 5.0).toFloat()
+                        val px = cx + cos(a) * r
+                        val py = starY + sin(a) * r
+                        if (i == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+                drawPath(starPath, color = Color.White.hdrBoost(hdr, 1.95f))
+
+                // 3 яруса стилизованной золотой ёлки
+                fun drawTier(topY: Float, botY: Float, halfW: Float, alpha: Float) {
+                    val p = Path().apply {
+                        moveTo(cx, size.height * topY)
+                        lineTo(cx + size.width * halfW, size.height * botY)
+                        lineTo(cx - size.width * halfW, size.height * botY)
+                        close()
+                    }
+                    drawPath(p, brush = treeBrush, alpha = alpha)
+                }
+                drawTier(0.19f, 0.42f, 0.20f, 0.96f)
+                drawTier(0.34f, 0.63f, 0.30f, 0.92f)
+                drawTier(0.51f, 0.84f, 0.40f, 0.88f)
+
+                // Ствол
+                val trunkW = 20.dp.toPx()
+                val trunkH = 18.dp.toPx()
+                drawRoundRect(
+                    color = Color(0xFFB45309),
+                    topLeft = Offset(cx - trunkW / 2f, size.height * 0.84f),
+                    size = Size(trunkW, trunkH),
+                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                )
+
+                // HDR-огоньки на ёлке
+                val ornaments = listOf(
+                    Triple(0.50f, 0.32f, Color.White.hdrBoost(hdr, 1.9f)),
+                    Triple(0.41f, 0.51f, NY_ICE.hdrBoost(hdr, 1.8f)),
+                    Triple(0.60f, 0.54f, NY_CHAMPAGNE.hdrBoost(hdr, 1.9f)),
+                    Triple(0.35f, 0.73f, NY_CHAMPAGNE.hdrBoost(hdr, 1.9f)),
+                    Triple(0.53f, 0.71f, NY_PINK.hdrBoost(hdr, 1.8f)),
+                    Triple(0.67f, 0.76f, NY_ICE.hdrBoost(hdr, 1.8f)),
+                )
+                for ((ox, oy, col) in ornaments) {
+                    drawCircle(
+                        color = col,
+                        radius = 4.dp.toPx(),
+                        center = Offset(size.width * ox, size.height * oy),
                     )
                 }
             }
 
-            // Центральная сцена
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                AnimatedContent(
-                    targetState = chapter,
-                    transitionSpec = {
-                        (fadeIn(tween(420)) + slideInVertically(tween(460, easing = EaseOutCubic)) { it / 10 })
-                            .togetherWith(fadeOut(tween(260)) + slideOutVertically(tween(260)) { -it / 16 })
-                    },
-                    label = "ny_bits_chapter",
-                ) { step ->
-                    when (step) {
-                        0 -> StoryChapterView(
-                            eyebrow = stringResource(R.string.ny_bits_ch0_eyebrow),
-                            headline = stringResource(R.string.ny_bits_ch0_title),
-                            lines = listOf(
-                                stringResource(R.string.ny_bits_ch0_line1) to Color.White.copy(alpha = 0.92f),
-                                stringResource(R.string.ny_bits_ch0_line2) to Color.White.copy(alpha = 0.74f),
-                            ),
-                            hazeState = hazeState,
-                            blurReady = blurReady,
-                            hdr = hdr,
-                        )
-
-                        1 -> StoryChapterView(
-                            eyebrow = stringResource(R.string.ny_bits_ch1_eyebrow),
-                            headline = stringResource(R.string.ny_bits_ch1_title),
-                            lines = listOf(
-                                stringResource(R.string.ny_bits_ch1_line1) to Color.White.copy(alpha = 0.92f),
-                                stringResource(R.string.ny_bits_ch1_line2) to Color.White.copy(alpha = 0.76f),
-                                stringResource(R.string.ny_bits_ch1_line3) to NY_CHAMPAGNE.hdrBoost(hdr, 1.35f),
-                            ),
-                            hazeState = hazeState,
-                            blurReady = blurReady,
-                            hdr = hdr,
-                        )
-
-                        2 -> IgniteMidnightChapter(
-                            charge = charge,
-                            isHolding = isHolding,
-                            isClaiming = isClaiming,
-                            errorMessage = errorMessage,
-                            hdr = hdr,
-                            onHoldingChanged = { holding -> isHolding = holding },
-                        )
-
-                        else -> GrandFinaleChapter(
-                            formattedCount = formattedCount,
-                            tilt = tilt,
-                            demoPreview = demoPreview,
-                            alreadyClaimed = alreadyClaimed,
-                            hazeState = hazeState,
-                            blurReady = blurReady,
-                            hdr = hdr,
-                        )
-                    }
-                }
-            }
-
-            // Нижняя панель действий WrappedActionButton
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 18.dp),
-            ) {
-                when (chapter) {
-                    0, 1 -> WrappedActionButton(
-                        hazeState = hazeState,
-                        blurReady = blurReady,
-                        hdr = hdr,
-                        primary = false,
-                        accent = NY_GOLD,
-                        onClick = {
-                            haptic.perform(HapticType.CLICK, true)
-                            chapter += 1
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ny_bits_next_cta),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = NY_CHAMPAGNE,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    2 -> WrappedActionButton(
-                        hazeState = hazeState,
-                        blurReady = blurReady,
-                        hdr = hdr,
-                        primary = true,
-                        enabled = !isClaiming,
-                        accent = NY_GOLD,
-                        gradient = listOf(NY_CHAMPAGNE.hdrBoost(hdr, 1.3f), NY_GOLD.hdrBoost(hdr, 1.4f), NY_AMBER),
-                        onClick = { triggerReveal() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CardGiftcard,
-                            contentDescription = null,
-                            tint = NY_INK_DARK,
-                            modifier = Modifier.size(19.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(
-                                if (isClaiming) R.string.ny_bits_opening_cta else R.string.ny_bits_open_cta
-                            ),
-                            color = NY_INK_DARK,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                        )
-                    }
-
-                    else -> WrappedActionButton(
-                        hazeState = hazeState,
-                        blurReady = blurReady,
-                        hdr = hdr,
-                        primary = true,
-                        accent = NY_GOLD,
-                        gradient = listOf(NY_CHAMPAGNE.hdrBoost(hdr, 1.3f), NY_GOLD.hdrBoost(hdr, 1.4f), NY_AMBER),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = NY_INK_DARK,
-                            modifier = Modifier.size(19.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.ny_bits_done_cta),
-                            color = NY_INK_DARK,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                        )
-                    }
-                }
-            }
+            Text(
+                text = "VISORLINK • 31 ДЕКАБРЯ",
+                color = NY_CHAMPAGNE.hdrBoost(hdr, 1.45f),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 2.4.sp,
+            )
         }
     }
 }
@@ -833,7 +1133,7 @@ private fun StoryChapterView(
 private fun IgniteMidnightChapter(
     charge: Float,
     isHolding: Boolean,
-    isClaiming: Boolean,
+    isFinalizing: Boolean,
     errorMessage: String?,
     hdr: WrappedHdrState,
     onHoldingChanged: (Boolean) -> Unit,
@@ -842,9 +1142,10 @@ private fun IgniteMidnightChapter(
     val shake by infinite.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(110, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(95, easing = LinearEasing), RepeatMode.Reverse),
         label = "shake",
     )
+    val remainingSec = ceil((1f - charge) * HOLD_DURATION_SEC).toInt().coerceAtLeast(1)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -866,15 +1167,15 @@ private fun IgniteMidnightChapter(
             letterSpacing = (-0.8).sp,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(26.dp))
 
         Box(
             modifier = Modifier
-                .size(210.dp)
-                .pointerInput(isClaiming) {
+                .size(226.dp)
+                .pointerInput(isFinalizing) {
                     detectTapGestures(
                         onPress = {
-                            if (!isClaiming) {
+                            if (!isFinalizing) {
                                 onHoldingChanged(true)
                                 tryAwaitRelease()
                                 onHoldingChanged(false)
@@ -886,12 +1187,12 @@ private fun IgniteMidnightChapter(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val glowRadius = size.minDimension * (0.52f + charge * 0.20f)
+                val glowRadius = size.minDimension * (0.50f + charge * 0.34f)
                 drawCircle(
                     brush = wrappedRadialGradient(
                         listOf(
-                            NY_GOLD.hdrBoost(hdr, 1.65f).copy(alpha = 0.35f + charge * 0.35f),
-                            NY_ICE.hdrBoost(hdr, 1.3f).copy(alpha = 0.14f + charge * 0.12f),
+                            NY_GOLD.hdrBoost(hdr, 1.75f).copy(alpha = 0.35f + charge * 0.45f),
+                            NY_ICE.hdrBoost(hdr, 1.35f).copy(alpha = 0.14f + charge * 0.16f),
                             Color.Transparent,
                         ),
                         center = center,
@@ -901,7 +1202,7 @@ private fun IgniteMidnightChapter(
                     center = center,
                 )
 
-                val strokePx = 4.5.dp.toPx()
+                val strokePx = (4.5f + charge * 2.5f).dp.toPx()
                 val ringDiameter = size.minDimension - 22.dp.toPx()
                 val topLeft = Offset((size.width - ringDiameter) / 2f, (size.height - ringDiameter) / 2f)
                 drawArc(
@@ -911,15 +1212,15 @@ private fun IgniteMidnightChapter(
                     useCenter = false,
                     topLeft = topLeft,
                     size = Size(ringDiameter, ringDiameter),
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round),
                 )
                 if (charge > 0.005f) {
                     drawArc(
                         brush = wrappedLinearGradient(
                             listOf(
-                                NY_CHAMPAGNE.hdrBoost(hdr, 1.6f),
-                                NY_GOLD.hdrBoost(hdr, 1.7f),
-                                NY_ICE.hdrBoost(hdr, 1.5f),
+                                NY_CHAMPAGNE.hdrBoost(hdr, 1.65f),
+                                NY_GOLD.hdrBoost(hdr, 1.75f),
+                                NY_ICE.hdrBoost(hdr, 1.55f),
                             )
                         ),
                         startAngle = -90f,
@@ -927,27 +1228,27 @@ private fun IgniteMidnightChapter(
                         useCenter = false,
                         topLeft = topLeft,
                         size = Size(ringDiameter, ringDiameter),
-                        style = Stroke(width = strokePx + 1.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
                 }
             }
 
-            val coreShape = RoundedCornerShape(34.dp)
+            val coreShape = RoundedCornerShape(36.dp)
             Box(
                 modifier = Modifier
-                    .size(124.dp)
+                    .size(132.dp)
                     .graphicsLayer {
-                        val s = 1f + charge * 0.11f
+                        val s = 1f + charge * 0.16f
                         scaleX = s
                         scaleY = s
-                        rotationZ = if (isHolding || isClaiming) shake * 4f else 0f
+                        rotationZ = if (isHolding || isFinalizing) shake * (2.5f + charge * 5.5f) else 0f
                     }
                     .clip(coreShape)
                     .background(
                         wrappedLinearGradient(
                             listOf(
-                                NY_CHAMPAGNE.hdrBoost(hdr, 1.4f),
-                                NY_GOLD.hdrBoost(hdr, 1.45f),
+                                NY_CHAMPAGNE.hdrBoost(hdr, 1.45f),
+                                NY_GOLD.hdrBoost(hdr, 1.5f),
                                 NY_AMBER,
                             )
                         ),
@@ -963,16 +1264,16 @@ private fun IgniteMidnightChapter(
                         imageVector = Icons.Rounded.CardGiftcard,
                         contentDescription = null,
                         tint = NY_INK_DARK,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(46.dp),
                     )
                     Text(
                         text = when {
-                            isClaiming -> "…"
+                            isFinalizing -> "…"
                             isHolding -> "${(charge * 100).toInt()}%"
                             else -> stringResource(R.string.ny_bits_hold_label).uppercase()
                         },
                         color = NY_INK_DARK,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.8.sp,
                     )
@@ -980,11 +1281,15 @@ private fun IgniteMidnightChapter(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
-            text = stringResource(R.string.ny_bits_hold_hint),
-            color = Color.White.copy(alpha = 0.78f),
-            fontSize = 13.5.sp,
+            text = if (isHolding) {
+                stringResource(R.string.ny_bits_hold_remaining, remainingSec)
+            } else {
+                stringResource(R.string.ny_bits_hold_hint)
+            },
+            color = Color.White.copy(alpha = 0.80f),
+            fontSize = 14.sp,
             lineHeight = 20.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -1053,7 +1358,7 @@ private fun GrandFinaleChapter(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "VISORLINK NEW YEAR",
+                        text = "VISORLINK • IPOSDEV",
                         color = NY_CHAMPAGNE.copy(alpha = 0.80f),
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -1148,6 +1453,196 @@ private fun GrandFinaleChapter(
  * тёплое боке + непрерывные ракетные салюты со шлейфами в финальной главе.
  */
 @Composable
+private fun VisualRefreshFinalChapter(
+    hazeState: HazeState,
+    blurReady: Boolean,
+    hdr: WrappedHdrState,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.visual_refresh_final_eyebrow).uppercase(),
+            color = NY_ICE.hdrBoost(hdr, 1.4f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.8.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.visual_refresh_final_title),
+            color = NY_CHAMPAGNE.hdrBoost(hdr, 1.4f),
+            fontSize = 32.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.8).sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+
+        WrappedGlassCard(
+            hazeState = hazeState,
+            blurReady = blurReady,
+            hdr = hdr,
+            accent = NY_ICE.hdrBoost(hdr, 1.4f),
+            cornerRadius = 28.dp,
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 24.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(
+                            wrappedLinearGradient(
+                                listOf(
+                                    NY_CHAMPAGNE.hdrBoost(hdr, 1.45f),
+                                    NY_GOLD.hdrBoost(hdr, 1.5f),
+                                    NY_ICE.hdrBoost(hdr, 1.45f),
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = NY_INK_DARK,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.visual_refresh_final_desc),
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 15.5.sp,
+                    lineHeight = 23.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Отдельный полноэкранный попап `2026_visual_refresh_final`, который всплывает сам
+ * после выставленного в Hermes числа (вне подарочного показа), пока пользователь не нажмёт «Поехали!».
+ */
+@Composable
+fun VisualRefreshFinalDialog(
+    onDismiss: () -> Unit,
+    flagsRepository: FlagsRepository = koinInject(),
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val hdr = rememberWrappedHdrState()
+        val blurReady = rememberWrappedBlurReady()
+        val hazeState = remember { HazeState() }
+        val tilt by rememberWrappedDeviceTilt()
+        val haptic = rememberHaptic()
+
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF040711))) {
+            NewYearHdrBackdrop(
+                chapter = 1,
+                charge = 0.25f,
+                tilt = tilt,
+                hdr = hdr,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    WrappedCircleControl(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.action_close),
+                        hazeState = hazeState,
+                        blurReady = blurReady,
+                        hdr = hdr,
+                        accent = NY_ICE,
+                        onClick = onDismiss,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VisualRefreshFinalChapter(
+                        hazeState = hazeState,
+                        blurReady = blurReady,
+                        hdr = hdr,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                ) {
+                    WrappedActionButton(
+                        hazeState = hazeState,
+                        blurReady = blurReady,
+                        hdr = hdr,
+                        primary = true,
+                        accent = NY_ICE,
+                        gradient = listOf(NY_CHAMPAGNE.hdrBoost(hdr, 1.35f), NY_GOLD.hdrBoost(hdr, 1.45f), NY_ICE.hdrBoost(hdr, 1.35f)),
+                        onClick = {
+                            haptic.perform(HapticType.SUCCESS, true)
+                            flagsRepository.acceptVisualRefreshFinal()
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RocketLaunch,
+                            contentDescription = null,
+                            tint = NY_INK_DARK,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.visual_refresh_final_cta),
+                            color = NY_INK_DARK,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NewYearHdrBackdrop(
     chapter: Int,
     charge: Float,
@@ -1221,8 +1716,7 @@ private fun NewYearHdrBackdrop(
             prev = now
             elapsedSec = (now - start) / 1_000_000_000f
 
-            // Обновляем снег и боке в нормализованных координатах [0..1]
-            val speedMult = 1f + charge * 1.5f
+            val speedMult = 1f + charge * 2.5f
             for (f in flakes) {
                 f.y += f.vy * dt * speedMult
                 f.x += (f.vx + sin(elapsedSec * 0.9f + f.phase) * 0.012f) * dt
@@ -1233,14 +1727,13 @@ private fun NewYearHdrBackdrop(
                 if (f.x < -0.03f) f.x = 1.03f else if (f.x > 1.03f) f.x = -0.03f
             }
             for (b in bokehs) {
-                b.y -= b.vy * dt
+                b.y -= b.vy * dt * (1f + charge * 1.4f)
                 if (b.y < -0.12f) {
                     b.y = 1.12f
                     b.x = rnd.nextFloat()
                 }
             }
 
-            // В финальной главе запускаем и обновляем ракетные салюты
             if (chapter == 3) {
                 fun explode(nx: Float, ny: Float, col: Color, count: Int) {
                     repeat(count) { i ->
@@ -1318,9 +1811,10 @@ private fun NewYearHdrBackdrop(
         }
     }
 
+    val chargeCurve = charge * charge
     val energy = when (chapter) {
-        2 -> 0.35f + charge * 0.90f
-        3 -> 1.0f
+        2 -> 0.35f + charge * 0.65f + chargeCurve * 0.65f
+        3 -> 1.05f
         else -> 0.45f
     }
 
@@ -1342,7 +1836,7 @@ private fun NewYearHdrBackdrop(
             )
             drawCircle(
                 brush = wrappedRadialGradient(
-                    listOf(NY_GOLD.hdrBoost(hdr, 1.4f).copy(alpha = 0.22f * energy), Color.Transparent),
+                    listOf(NY_GOLD.hdrBoost(hdr, 1.4f).copy(alpha = (0.22f * energy).coerceAtMost(0.45f)), Color.Transparent),
                     center = Offset(size.width * 0.3f, size.height * 0.25f),
                     radius = size.maxDimension * 0.55f,
                 ),
@@ -1351,7 +1845,7 @@ private fun NewYearHdrBackdrop(
             )
             drawCircle(
                 brush = wrappedRadialGradient(
-                    listOf(NY_ICE.hdrBoost(hdr, 1.3f).copy(alpha = 0.18f * energy), Color.Transparent),
+                    listOf(NY_ICE.hdrBoost(hdr, 1.3f).copy(alpha = (0.18f * energy).coerceAtMost(0.38f)), Color.Transparent),
                     center = Offset(size.width * 0.78f, size.height * 0.34f),
                     radius = size.maxDimension * 0.50f,
                 ),
@@ -1360,16 +1854,15 @@ private fun NewYearHdrBackdrop(
             )
         }
 
-        // Тёплое парящее боке
         for (b in bokehs) {
             val bx = (b.x * size.width) + sin(elapsedSec * 0.6f + b.phase) * 14.dp.toPx()
             val by = b.y * size.height
             val rPx = b.r.dp.toPx()
-            val a = (0.045f + 0.04f * (0.5f + 0.5f * sin(elapsedSec * 1.1f + b.phase))) * (if (chapter == 3) 1.35f else 1f)
+            val a = (0.045f + 0.04f * (0.5f + 0.5f * sin(elapsedSec * 1.1f + b.phase))) * (if (chapter == 3) 1.35f else 1f + charge * 0.7f)
             val baseCol = if (b.warm) NY_CHAMPAGNE.hdrBoost(hdr, 1.4f) else NY_ICE.hdrBoost(hdr, 1.3f)
             drawCircle(
                 brush = wrappedRadialGradient(
-                    listOf(baseCol.copy(alpha = a), Color.Transparent),
+                    listOf(baseCol.copy(alpha = a.coerceAtMost(0.22f)), Color.Transparent),
                     center = Offset(bx, by),
                     radius = rPx,
                 ),
@@ -1378,7 +1871,6 @@ private fun NewYearHdrBackdrop(
             )
         }
 
-        // Падающий снег и золотые искры
         for (f in flakes) {
             val twinkle = 0.45f + 0.55f * sin(elapsedSec * 2.4f + f.phase)
             val col = if (f.warm) NY_CHAMPAGNE.hdrBoost(hdr, 1.45f) else Color.White.hdrBoost(hdr, 1.25f)
@@ -1389,7 +1881,6 @@ private fun NewYearHdrBackdrop(
             )
         }
 
-        // Ракеты салюта со шлейфами
         for (r in rockets) {
             val pts = r.trail
             for (i in 1 until pts.size) {
@@ -1404,7 +1895,6 @@ private fun NewYearHdrBackdrop(
             }
         }
 
-        // Искры салюта со шлейфами и золотые ромбы Bits
         for (p in sparks) {
             val a = p.alpha.coerceIn(0f, 1f)
             val cx = p.x * size.width

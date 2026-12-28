@@ -34,7 +34,9 @@ data class ConfigResponse(
 data class AppFlags(
     val serverClaims: Map<String, Any?> = emptyMap(),
     val localOverrides: Map<String, Boolean> = emptyMap(),
-    val isDebug: Boolean = BuildConfig.DEBUG
+    val isDebug: Boolean = BuildConfig.DEBUG,
+    /** Принято ли финальное обновление интерфейса (`2026_visual_refresh_final`). Сбрасывается только в меню разработчика. */
+    val visualRefreshFinalAccepted: Boolean = false,
 ) {
     /** `test_flag` с сервера: открывает Flag Flipper. Переопределение не учитывается в релизе — иначе им можно запереть себя снаружи. */
     val testFlag: Boolean get() = if (isDebug) (overrideOf(TEST_FLAG) ?: serverValue(TEST_FLAG)) else serverValue(TEST_FLAG)
@@ -78,6 +80,7 @@ data class AppFlags(
     /** Объединённый редизайн мобильного UI (`2612` + `2613` — M3 Expressive × VisorLink). */
     val designM3eRefresh: Boolean
         get() {
+            if (visualRefreshFinalAccepted) return true
             val override = overrideOf(DESIGN_M3E_REFRESH)
             val serverOn = when (val v = serverClaims[DESIGN_M3E_REFRESH]) {
                 is Boolean -> v
@@ -91,7 +94,37 @@ data class AppFlags(
         }
 
     /** Парящие пилюли в шапке главного экрана (лого/заголовок и все кнопки действий). */
-    val chatListPillRefresh: Boolean get() = isEnabled(CHAT_LIST_PILL_REFRESH)
+    val chatListPillRefresh: Boolean
+        get() = if (visualRefreshFinalAccepted) true else isEnabled(CHAT_LIST_PILL_REFRESH)
+
+    /**
+     * Число декабря 2026 года, заданное флагом Hermes `2026_visual_refresh_final` (например, 31 — или раньше для тестов).
+     * В этот день экран включения нового дизайна добавляется после новогоднего подарка;
+     * после этого числа — всплывает отдельным попапом.
+     */
+    val visualRefreshFinalDay: Int?
+        get() = when (val v = serverClaims[VISUAL_REFRESH_FINAL]) {
+            is Number -> v.toInt().takeIf { it in 1..31 }
+            is String -> v.trim().toIntOrNull()?.takeIf { it in 1..31 }
+            else -> null
+        }
+
+    /** Сегодня ровно число декабря 2026 из `2026_visual_refresh_final`. */
+    fun isVisualRefreshFinalToday(cal: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
+        val day = visualRefreshFinalDay ?: return false
+        return cal.get(java.util.Calendar.YEAR) == 2026 &&
+            cal.get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER &&
+            cal.get(java.util.Calendar.DAY_OF_MONTH) == day
+    }
+
+    /** Текущая дата строго позже числа декабря 2026 из `2026_visual_refresh_final`. */
+    fun isVisualRefreshFinalAfterDay(cal: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
+        val day = visualRefreshFinalDay ?: return false
+        val year = cal.get(java.util.Calendar.YEAR)
+        val month = cal.get(java.util.Calendar.MONTH)
+        val dom = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        return year > 2026 || (year == 2026 && month == java.util.Calendar.DECEMBER && dom > day)
+    }
 
     /** Алиас для существующих экранов — теперь управляется единым флагом `design_m3e_refresh`. */
     val uiExperimentAny: Boolean get() = designM3eRefresh
@@ -147,6 +180,7 @@ data class AppFlags(
         const val WRAPPED = "wrapped_enabled"
         const val DESIGN_M3E_REFRESH = "design_m3e_refresh"
         const val CHAT_LIST_PILL_REFRESH = "chat_list_pill_refresh"
+        const val VISUAL_REFRESH_FINAL = "2026_visual_refresh_final"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
