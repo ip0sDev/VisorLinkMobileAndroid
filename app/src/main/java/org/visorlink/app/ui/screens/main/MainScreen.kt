@@ -406,6 +406,8 @@ fun MainScreen(
                             onNext = { musicPlayerManager.playNext() }
                         )
 
+                        // На вкладках без backdrop-блюра контента (лента Discover, профиль) делаем фон навбара сплошным
+                        val solidNavBar = selectedTab == 1 || selectedTab == NAV_TAB_PROFILE
                         VlNavigationBar(
                             selectedTab = selectedTab,
                             onTabSelected = onSelectTab,
@@ -416,7 +418,8 @@ fun MainScreen(
                             onOpenMusic = onOpenMusicTab,
                             profileEnabled = profileTabEnabled,
                             signalEnabled = signalTabEnabled,
-                            settingsEnabled = settingsTabEnabled
+                            settingsEnabled = settingsTabEnabled,
+                            solidBackground = solidNavBar
                         )
                     }
                 }

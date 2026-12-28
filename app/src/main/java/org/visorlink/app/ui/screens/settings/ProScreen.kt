@@ -1,5 +1,7 @@
 package org.visorlink.app.ui.screens.settings
 
+// Напоминание: вернуться к MeshGradientPainter (Compose 1.13+) для живых фонов PRO-карточек.
+
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background

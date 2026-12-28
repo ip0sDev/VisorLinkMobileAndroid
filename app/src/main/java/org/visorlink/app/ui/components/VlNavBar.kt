@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -89,6 +90,8 @@ fun VlNavigationBar(
     signalEnabled: Boolean = false,
     /** Постоянная вкладка «Настройки» (объединяет Профиль и Настройки под флагом `vl_ui_expirement_2612`). */
     settingsEnabled: Boolean = false,
+    /** Принудительно сплошной непрозрачный фон (для вкладок без backdrop-блюра контента). */
+    solidBackground: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
@@ -102,6 +105,7 @@ fun VlNavigationBar(
             onOpenMusic = onOpenMusic,
             signalEnabled = signalEnabled,
             settingsEnabled = settingsEnabled,
+            solidBackground = solidBackground,
             modifier = modifier,
         )
         return
@@ -150,6 +154,7 @@ fun VlNavigationBar(
             onOpenMusic = onOpenMusic,
             profileEnabled = profileEnabled,
             signalEnabled = signalEnabled,
+            solidBackground = solidBackground,
             barShape = barShape
         )
     }
@@ -180,12 +185,13 @@ private fun CleanExperimentNavBar(
     onOpenMusic: () -> Unit,
     signalEnabled: Boolean,
     settingsEnabled: Boolean,
+    solidBackground: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
     val haptic = rememberHaptic()
-    val matte = isVlMatte()
+    val useBlur = isVlMatte() && !solidBackground
     val isDark = cs.surface.luminance() < 0.5f
 
     val chatsLabel = stringResource(R.string.nav_tab_chats)
@@ -227,9 +233,13 @@ private fun CleanExperimentNavBar(
     // ── Вариация 2613: Google Material 3 Expressive + единые поверхности с топбаром и карточками ──
     if (isM3E) {
         val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
-        val m3eDockBg = (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-            alpha = if (matte) (if (isDark) 0.80f else 0.90f) else 0.96f
-        )
+        val m3eDockBg = if (useBlur) {
+            (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+                alpha = if (isDark) 0.80f else 0.90f
+            )
+        } else {
+            if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
+        }
         val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor, winterActive) {
             BorderStroke(
                 0.75.dp,
@@ -268,7 +278,7 @@ private fun CleanExperimentNavBar(
                         spotColor = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
                     )
                     .clip(dockShape)
-                    .vlBackdropBlur()
+                    .then(if (useBlur) Modifier.vlBackdropBlur() else Modifier)
                     .background(m3eDockBg, dockShape)
                     .border(m3eDockBorder, dockShape)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -364,9 +374,13 @@ private fun CleanExperimentNavBar(
         return
     }
 
-    val dockBg = (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-        alpha = if (matte) (if (isDark) 0.78f else 0.86f) else 0.96f
-    )
+    val dockBg = if (useBlur) {
+        (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
+            alpha = if (isDark) 0.78f else 0.86f
+        )
+    } else {
+        if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
+    }
     val dockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
         BorderStroke(
             1.dp,
@@ -397,16 +411,20 @@ private fun CleanExperimentNavBar(
                     spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
                 )
                 .clip(dockShape)
-                .vlBackdropBlur()
+                .then(if (useBlur) Modifier.vlBackdropBlur() else Modifier)
                 .background(dockBg, dockShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (isDark) 0.08f else 0.38f),
-                            Color.Transparent
+                .then(
+                    if (useBlur) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.08f else 0.38f),
+                                    Color.Transparent
+                                )
+                            ),
+                            dockShape
                         )
-                    ),
-                    dockShape
+                    } else Modifier
                 )
                 .border(dockBorder, dockShape)
                 .padding(horizontal = 7.dp, vertical = 6.dp),
@@ -567,6 +585,7 @@ private fun NeumorphicLiquidNavBarContent(
     onOpenMusic: () -> Unit,
     profileEnabled: Boolean,
     signalEnabled: Boolean,
+    solidBackground: Boolean,
     barShape: Shape
 ) {
     val cs = MaterialTheme.colorScheme
@@ -716,17 +735,17 @@ private fun NeumorphicLiquidNavBarContent(
         }
     }
 
-    // Матовый навбар: backdrop-блюр контента под панелью + полупрозрачный тон
-    val matte = isVlMatte()
+    // Матовый навбар: backdrop-блюр контента под панелью + полупрозрачный тон; без блюра — сплошной фон
+    val useBlur = isVlMatte() && !solidBackground
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
             .vlInset(tokens.structure, barShape)
             .clip(barShape)
-            .vlBackdropBlur()
+            .then(if (useBlur) Modifier.vlBackdropBlur() else Modifier)
             .background(
-                if (matte) cs.surfaceContainerLow.copy(alpha = if (tokens.isDark) 0.75f else 0.85f)
+                if (useBlur) cs.surfaceContainerLow.copy(alpha = if (tokens.isDark) 0.75f else 0.85f)
                 else cs.surfaceContainerLow
             )
             .vlHairline(cs.outlineVariant.copy(alpha = 0.5f), barShape)
@@ -754,6 +773,8 @@ private fun NeumorphicLiquidNavBarContent(
                         this.scaleX = 1f + stretch * 0.18f
                         this.scaleY = 1f - stretch * 0.12f
                         this.clip = false
+                        // Расширяем offscreen-буфер слоя, чтобы рельефные тени vlRaised не резались при растяжении
+                        this.outsets = LayerOutsets(12.dp, 12.dp, 12.dp, 12.dp)
                     }
                     .then(if (invertedPill) Modifier else Modifier.vlRaised(tokens.structure, pillShape))
                     .clip(pillShape)
