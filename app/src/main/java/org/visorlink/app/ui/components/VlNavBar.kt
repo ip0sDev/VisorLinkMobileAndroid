@@ -94,70 +94,19 @@ fun VlNavigationBar(
     solidBackground: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        CleanExperimentNavBar(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            diaryEnabled = diaryEnabled,
-            discoverEnabled = discoverEnabled,
-            musicEnabled = musicEnabled,
-            onOpenDiary = onOpenDiary,
-            onOpenMusic = onOpenMusic,
-            signalEnabled = signalEnabled,
-            settingsEnabled = settingsEnabled,
-            solidBackground = solidBackground,
-            modifier = modifier,
-        )
-        return
-    }
-
-    val tokens = VlTheme.tokens
-    if (tokens.isForge) {
-        ForgeKeyDock(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            diaryEnabled = diaryEnabled,
-            discoverEnabled = discoverEnabled,
-            musicEnabled = musicEnabled,
-            onOpenDiary = onOpenDiary,
-            onOpenMusic = onOpenMusic,
-            profileEnabled = profileEnabled,
-            signalEnabled = signalEnabled,
-            modifier = modifier,
-        )
-        return
-    }
-
-    val cs = MaterialTheme.colorScheme
-    val isDark = cs.surface.luminance() < 0.5f
-    val barShape: Shape = tokens.shapes.bar
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(
-                start = 24.dp,
-                end = 24.dp,
-                top = 8.dp,
-                bottom = 16.dp
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        NeumorphicLiquidNavBarContent(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            diaryEnabled = diaryEnabled,
-            discoverEnabled = discoverEnabled,
-            musicEnabled = musicEnabled,
-            onOpenDiary = onOpenDiary,
-            onOpenMusic = onOpenMusic,
-            profileEnabled = profileEnabled,
-            signalEnabled = signalEnabled,
-            solidBackground = solidBackground,
-            barShape = barShape
-        )
-    }
+    CleanExperimentNavBar(
+        selectedTab = selectedTab,
+        onTabSelected = onTabSelected,
+        diaryEnabled = diaryEnabled,
+        discoverEnabled = discoverEnabled,
+        musicEnabled = musicEnabled,
+        onOpenDiary = onOpenDiary,
+        onOpenMusic = onOpenMusic,
+        signalEnabled = signalEnabled,
+        settingsEnabled = settingsEnabled,
+        solidBackground = solidBackground,
+        modifier = modifier,
+    )
 }
 
 /** Номер вкладки «Профиль» в MainScreen (0 — чаты, 1 — каналы, 2 — дневник, 3 — музыка). */
@@ -226,175 +175,36 @@ private fun CleanExperimentNavBar(
         }
     }
 
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
     val accentColor = tokens.led?.color ?: cs.primary
     val dockShape = CircleShape
 
-    // ── Вариация 2613: Google Material 3 Expressive + единые поверхности с топбаром и карточками ──
-    if (isM3E) {
-        val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
-        val m3eDockBg = if (useBlur) {
-            (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-                alpha = if (isDark) 0.80f else 0.90f
-            )
-        } else {
-            if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
-        }
-        val m3eDockBorder = remember(isDark, cs, tokens.isForge, accentColor, winterActive) {
-            BorderStroke(
-                0.75.dp,
-                Brush.verticalGradient(
-                    when {
-                        winterActive -> listOf(
-                            Color(0xFFEAF6FF).copy(alpha = if (isDark) 0.30f else 0.92f),
-                            Color(0xFFF6E2B3).copy(alpha = if (isDark) 0.16f else 0.28f),
-                            cs.outlineVariant.copy(alpha = if (isDark) 0.18f else 0.22f),
-                        )
-                        tokens.isForge -> listOf(
-                            accentColor.copy(alpha = 0.30f),
-                            cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
-                        )
-                        else -> listOf(
-                            Color.White.copy(alpha = if (isDark) 0.16f else 0.82f),
-                            cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
-                        )
-                    }
-                )
-            )
-        }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                modifier = Modifier
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = dockShape,
-                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
-                        spotColor = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
-                    )
-                    .clip(dockShape)
-                    .then(if (useBlur) Modifier.vlBackdropBlur() else Modifier)
-                    .background(m3eDockBg, dockShape)
-                    .border(m3eDockBorder, dockShape)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                navTabs.forEach { tab ->
-                    val isSelected = tab.tabId == selectedTab
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-
-                    // Фирменный M3 Expressive shape-morph при нажатии (капсула -> сквиркл 14dp) + упругое сжатие
-                    val cornerRadius by androidx.compose.animation.core.animateDpAsState(
-                        targetValue = if (isPressed) 14.dp else 26.dp,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
-                        label = "m3e_tab_radius_${tab.tabId}"
-                    )
-                    val tabPressScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.91f else 1f,
-                        animationSpec = if (tokens.reduceMotion) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.58f, stiffness = 460f),
-                        label = "m3e_tab_press_${tab.tabId}"
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.12f else 1f,
-                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 460f),
-                        label = "m3e_tab_icon_scale_${tab.tabId}"
-                    )
-                    val pillBg by animateColorAsState(
-                        targetValue = if (isSelected) cs.secondaryContainer.copy(alpha = if (isDark) 0.92f else 0.96f) else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "m3e_tab_bg_${tab.tabId}"
-                    )
-                    val itemTint by animateColorAsState(
-                        targetValue = if (isSelected) cs.onSecondaryContainer else cs.onSurfaceVariant,
-                        animationSpec = tween(200),
-                        label = "m3e_tab_fg_${tab.tabId}"
-                    )
-                    val itemShape = RoundedCornerShape(cornerRadius)
-
-                    Row(
-                        modifier = Modifier
-                            .graphicsLayer {
-                                scaleX = tabPressScale
-                                scaleY = tabPressScale
-                            }
-                            .clip(itemShape)
-                            .background(pillBg, itemShape)
-                            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 440f))
-                            .semantics { selected = isSelected }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (!isSelected) haptic.perform(HapticType.TAB_SWITCH)
-                                    tab.onClick()
-                                }
-                            )
-                            .padding(horizontal = if (isSelected) 18.dp else 13.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = itemTint,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
-                        )
-                        AnimatedVisibility(
-                            visible = isSelected,
-                            enter = if (tokens.reduceMotion) EnterTransition.None else (expandHorizontally(spring(dampingRatio = 0.74f, stiffness = 440f)) + fadeIn(tween(160))),
-                            exit = if (tokens.reduceMotion) ExitTransition.None else (shrinkHorizontally(tween(140)) + fadeOut(tween(100))),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = itemTint,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    val dockBg = if (useBlur) {
+    // ── Google Material 3 Expressive + единые поверхности с топбаром и карточками ──
+    val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
+    val m3eDockBg = if (useBlur) {
         (if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest).copy(
-            alpha = if (isDark) 0.78f else 0.86f
+            alpha = if (isDark) 0.92f else 0.96f
         )
     } else {
         if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
     }
-    val dockBorder = remember(isDark, cs, tokens.isForge, accentColor) {
+    val m3eDockBorder = remember(isDark, cs, winterActive) {
         BorderStroke(
-            1.dp,
+            0.75.dp,
             Brush.verticalGradient(
-                listOf(
-                    if (tokens.isForge) accentColor.copy(alpha = 0.34f)
-                    else Color.White.copy(alpha = if (isDark) 0.22f else 0.90f),
-                    cs.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.24f),
-                    accentColor.copy(alpha = 0.16f)
-                )
+                when {
+                    winterActive -> listOf(
+                        Color(0xFFEAF6FF).copy(alpha = if (isDark) 0.30f else 0.92f),
+                        Color(0xFFF6E2B3).copy(alpha = if (isDark) 0.16f else 0.28f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.18f else 0.22f),
+                    )
+                    else -> listOf(
+                        Color.White.copy(alpha = if (isDark) 0.16f else 0.82f),
+                        cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.26f),
+                    )
+                }
             )
         )
     }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -405,29 +215,16 @@ private fun CleanExperimentNavBar(
         Row(
             modifier = Modifier
                 .shadow(
-                    elevation = 14.dp,
+                    elevation = 8.dp,
                     shape = dockShape,
-                    ambientColor = accentColor.copy(alpha = 0.24f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.22f)
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
                 )
                 .clip(dockShape)
                 .then(if (useBlur) Modifier.vlBackdropBlur() else Modifier)
-                .background(dockBg, dockShape)
-                .then(
-                    if (useBlur) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (isDark) 0.08f else 0.38f),
-                                    Color.Transparent
-                                )
-                            ),
-                            dockShape
-                        )
-                    } else Modifier
-                )
-                .border(dockBorder, dockShape)
-                .padding(horizontal = 7.dp, vertical = 6.dp),
+                .background(m3eDockBg, dockShape)
+                .border(m3eDockBorder, dockShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -436,39 +233,43 @@ private fun CleanExperimentNavBar(
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
-                val pressScale by animateFloatAsState(
-                    targetValue = if (isPressed) 0.92f else 1f,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 560f),
-                    label = "eg_tab_scale_${tab.tabId}"
+                // Фирменный M3 Expressive shape-morph при нажатии (капсула -> сквиркл 14dp) + упругое сжатие
+                val cornerRadius by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (isPressed) 14.dp else 26.dp,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                    label = "m3e_tab_radius_${tab.tabId}"
+                )
+                val tabPressScale by animateFloatAsState(
+                    targetValue = if (isPressed) 0.91f else 1f,
+                    animationSpec = if (tokens.reduceMotion) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.58f, stiffness = 460f),
+                    label = "m3e_tab_press_${tab.tabId}"
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.12f else 1f,
+                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 460f),
+                    label = "m3e_tab_icon_scale_${tab.tabId}"
                 )
                 val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) accentColor else Color.Transparent,
-                    animationSpec = tween(180),
-                    label = "eg_tab_bg_${tab.tabId}"
+                    targetValue = if (isSelected) cs.secondaryContainer.copy(alpha = if (isDark) 0.92f else 0.96f) else Color.Transparent,
+                    animationSpec = tween(200),
+                    label = "m3e_tab_bg_${tab.tabId}"
                 )
                 val itemTint by animateColorAsState(
-                    targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
-                    animationSpec = tween(180),
-                    label = "eg_tab_fg_${tab.tabId}"
+                    targetValue = if (isSelected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                    animationSpec = tween(200),
+                    label = "m3e_tab_fg_${tab.tabId}"
                 )
+                val itemShape = RoundedCornerShape(cornerRadius)
 
                 Row(
                     modifier = Modifier
                         .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
+                            scaleX = tabPressScale
+                            scaleY = tabPressScale
                         }
-                        .then(
-                            if (isSelected) Modifier.shadow(
-                                elevation = 5.dp,
-                                shape = CircleShape,
-                                ambientColor = accentColor.copy(alpha = 0.38f),
-                                spotColor = accentColor.copy(alpha = 0.30f)
-                            ) else Modifier
-                        )
-                        .clip(CircleShape)
-                        .background(pillBg, CircleShape)
-                        .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 500f))
+                        .clip(itemShape)
+                        .background(pillBg, itemShape)
+                        .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 440f))
                         .semantics { selected = isSelected }
                         .clickable(
                             interactionSource = interactionSource,
@@ -479,7 +280,7 @@ private fun CleanExperimentNavBar(
                                 tab.onClick()
                             }
                         )
-                        .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
+                        .padding(horizontal = if (isSelected) 18.dp else 13.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -487,22 +288,26 @@ private fun CleanExperimentNavBar(
                         imageVector = if (isSelected) tab.selectedIcon else tab.icon,
                         contentDescription = tab.label,
                         tint = itemTint,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                     )
-                    if (isSelected) {
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = tab.label,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = itemTint,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (tokens.isForge) {
-                            Spacer(Modifier.width(5.dp))
-                            VlLedDot(size = 3.5.dp, color = itemTint)
+                    AnimatedVisibility(
+                        visible = isSelected,
+                        enter = if (tokens.reduceMotion) EnterTransition.None else (expandHorizontally(spring(dampingRatio = 0.74f, stiffness = 440f)) + fadeIn(tween(160))),
+                        exit = if (tokens.reduceMotion) ExitTransition.None else (shrinkHorizontally(tween(140)) + fadeOut(tween(100))),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = tab.label,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = itemTint,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

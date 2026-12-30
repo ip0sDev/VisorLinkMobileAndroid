@@ -526,7 +526,7 @@ class ThemeScreenshotTest(
             "без оформления" to ProfileAppearance.None,
             "акцент + округлый" to ProfileAppearance(accent = ColorPreset.CRIMSON, font = ProfileFont.ROUNDED, emojis = "🔥"),
             "M3E + засечки, компактный" to ProfileAppearance(theme = AppTheme.MATERIAL3_EXPRESSIVE, font = ProfileFont.SERIF, layout = ProfileLayout.COMPACT),
-            "Biolume + моно + синий" to ProfileAppearance(theme = AppTheme.BIOLUME, font = ProfileFont.MONO, accent = ColorPreset.BLUE),
+            "M3E + моно + синий" to ProfileAppearance(theme = AppTheme.MATERIAL3_EXPRESSIVE, font = ProfileFont.MONO, accent = ColorPreset.BLUE),
         )
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             cases.forEach { (label, appearance) ->

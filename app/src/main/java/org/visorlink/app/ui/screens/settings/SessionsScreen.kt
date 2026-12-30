@@ -36,8 +36,6 @@ import org.visorlink.app.ui.components.VlDialogButton
 import org.visorlink.app.ui.components.VlIconTray
 import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.VlTopAppBarButton
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.utils.SessionDescriber
 import java.text.DateFormat
 import java.util.Date
@@ -50,8 +48,8 @@ fun SessionsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     var toTerminate by remember { mutableStateOf<SessionInfo?>(null) }
     var confirmAll by remember { mutableStateOf(false) }

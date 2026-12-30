@@ -85,11 +85,9 @@ class FlagsRepository(
             emptyMap<String, Any?>()
         }
 
-        val visualRefreshFinalAccepted = prefs.getBoolean(KEY_VISUAL_REFRESH_FINAL_ACCEPTED, false)
         _flags.value = AppFlags(
             serverClaims = cachedClaims,
             localOverrides = cleanOverrides,
-            visualRefreshFinalAccepted = visualRefreshFinalAccepted,
         )
     }
 
@@ -288,22 +286,6 @@ class FlagsRepository(
         _flags.value = _flags.value.copy(localOverrides = currentOverrides)
     }
 
-    /**
-     * Включает оба эксперимента нового дизайна (`design_m3e_refresh` и `chat_list_pill_refresh`)
-     * на устройстве сразу же после нажатия «Поехали!» в экране `2026_visual_refresh_final`.
-     * Сбрасывается только через [resetVisualRefreshFinal] в меню разработчика.
-     */
-    fun acceptVisualRefreshFinal() {
-        prefs.edit().putBoolean(KEY_VISUAL_REFRESH_FINAL_ACCEPTED, true).apply()
-        _flags.value = _flags.value.copy(visualRefreshFinalAccepted = true)
-    }
-
-    /** Сброс статуса `2026_visual_refresh_final` (только из меню разработчика). */
-    fun resetVisualRefreshFinal() {
-        prefs.edit().remove(KEY_VISUAL_REFRESH_FINAL_ACCEPTED).apply()
-        _flags.value = _flags.value.copy(visualRefreshFinalAccepted = false)
-    }
-
     private fun saveOverrides(overrides: Map<String, Boolean>) {
         val json = JSONObject()
         overrides.forEach { (k, v) -> json.put(k, v) }
@@ -313,7 +295,6 @@ class FlagsRepository(
     companion object {
         /** Как часто перечитывать конфиг флагов, пока приложение на экране. */
         const val AUTO_REFRESH_MS = 10 * 60_000L
-        private const val KEY_VISUAL_REFRESH_FINAL_ACCEPTED = "visual_refresh_final_accepted"
         private val RESERVED_JWT_CLAIMS = setOf("iss", "sub", "iat", "exp")
     }
 }

@@ -179,16 +179,20 @@ fun ProfileScreen(
                                     Icon(Icons.AutoMirrored.Filled.Logout, null, tint = MaterialTheme.colorScheme.error)
                                 }
                             } else {
-                                TextButton(
+                                org.visorlink.app.ui.components.VlTopAppBarButton(
                                     onClick = {
                                         haptic.perform(HapticType.CLICK, hapticEnabled)
                                         topBarJelly.press(0.06f)
                                         viewModel.saveProfile()
                                     },
                                     enabled = !uiState.isLoading,
-                                    modifier = Modifier.padding(end = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(R.string.action_save),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }
                         }

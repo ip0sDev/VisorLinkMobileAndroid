@@ -60,7 +60,6 @@ class StepSampler(
     suspend fun sampleAndReport(): StepReportResult? = withContext(Dispatchers.IO) {
         sampleMutex.withLock {
             if (!prefs.enabled) return@withLock null
-            if (!flagsRepository.flags.value.stepActivities) return@withLock null
             val permGranted = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACTIVITY_RECOGNITION
             ) == PackageManager.PERMISSION_GRANTED

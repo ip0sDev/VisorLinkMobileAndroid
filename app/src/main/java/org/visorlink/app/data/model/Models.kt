@@ -1382,37 +1382,24 @@ sealed class MessageListItem {
  */
 enum class AppTheme(
     val id: String,
-    /**
-     * false — тему нельзя выбрать в настройках или кастомизации, её включает режим
-     * ID-карты (Forge v2). Такие темы не читаются из настроек и профиля.
-     */
     val selectable: Boolean = true,
 ) {
-    /** Чистый Material 3 Expressive: плоские поверхности, Material You. */
-    MATERIAL3_EXPRESSIVE("m3e"),
-
-    /** Biolume: неоморфный рельеф + редкий сигнальный неон (Abyss / Tidepool). */
-    BIOLUME("biolume"),
-
-    /** Forge v2, оттенок Protogen: холодный неон. Включается особым режимом ID-карты. */
-    FORGE_PROTOGEN("forge_protogen", selectable = false),
-
-    /** Forge v2, оттенок Beast: тёплый янтарь. Включается особым режимом ID-карты. */
-    FORGE_BEAST("forge_beast", selectable = false);
+    /** Material 3 Expressive: единственная активная тема приложения. */
+    MATERIAL3_EXPRESSIVE("m3e");
 
     companion object {
-        val Default = BIOLUME
+        val Default = MATERIAL3_EXPRESSIVE
 
-        /** Темы для селекторов: Forge v2 пользователь не выбирает. */
+        /** Темы для селекторов. */
         val selectableEntries: List<AppTheme> get() = entries.filter { it.selectable }
 
-        fun fromId(id: String?): AppTheme =
-            selectableEntries.firstOrNull { it.id == id } ?: Default
+        // Сохранённые в SharedPreferences/Firestore значения "biolume"/"forge_*" безопасно сводим к M3E
+        fun fromId(@Suppress("UNUSED_PARAMETER") id: String?): AppTheme = Default
     }
 }
 
-val AppTheme.isBiolume: Boolean get() = this == AppTheme.BIOLUME
-val AppTheme.isForgeV2: Boolean get() = this == AppTheme.FORGE_PROTOGEN || this == AppTheme.FORGE_BEAST
+val AppTheme.isBiolume: Boolean get() = false
+val AppTheme.isForgeV2: Boolean get() = false
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 

@@ -51,8 +51,6 @@ import org.visorlink.app.ui.components.VlSettingsItem
 import org.visorlink.app.ui.components.VlTopAppBarButton
 import org.visorlink.app.ui.components.isVlMatte
 import org.visorlink.app.ui.components.vlBackdropBlur
-import org.visorlink.app.ui.theme.LocalChatListPillRefresh
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlDepth
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.vlStructure
@@ -176,14 +174,14 @@ private fun MaskChip(label: String, icon: androidx.compose.ui.graphics.vector.Im
  * индикатор «Маска до 18:30» с кнопкой снять. Ничего не рисует без особого режима.
  */
 @Composable
-fun MaskToolbarButton(pillStyle: Boolean = LocalChatListPillRefresh.current) {
+fun MaskToolbarButton(pillStyle: Boolean = true) {
     val state = LocalIdModeState.current
     val mask = state.mask
     if (!state.special && !mask.active) return
     val manager: MaskModeManager = koinInject()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val isM3E = LocalUiExperiment2613.current
+    val isM3E = true
 
     if (pillStyle) {
         val matte = isVlMatte()
@@ -275,7 +273,7 @@ fun MaskToolbarButton(pillStyle: Boolean = LocalChatListPillRefresh.current) {
     val dark = tokens.isDark
     val borderColor = cs.outlineVariant.copy(alpha = if (dark) 0.15f else 0.30f)
 
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val uiExperiment = true
     if (mask.active) {
         Row(
             modifier = Modifier

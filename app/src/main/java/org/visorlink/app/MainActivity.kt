@@ -153,16 +153,17 @@ class MainActivity : AppCompatActivity() {
                 mask = maskState,
                 theme = modeTheme,
             )
+            val activeModeFlavor = modeTheme.takeIf { it.style == org.visorlink.app.data.idcard.ModeStyle.FORGE }?.flavor
             val viewerTheme = if (idModeState.enabled) {
                 org.visorlink.app.ui.theme.ViewerTheme(
                     appTheme = modeTheme.toAppTheme(),
-                    // Forge теперь есть и светлая (Clean Room): особый режим больше не держит тёмную тему принудительно
                     themeMode = themeMode,
                     colorPreset = if (winterActive) org.visorlink.app.data.model.ColorPreset.DEFAULT else colorPreset,
                     modeDriven = true,
                     // При включённой новогодней теме игнорируем пользовательский PRO-акцент — рисуем зимнюю палитру
                     proAccent = if (winterActive) null else effectiveProAccent,
                     winterTheme = winterActive,
+                    modeFlavor = activeModeFlavor,
                 )
             } else {
                 org.visorlink.app.ui.theme.ViewerTheme(
@@ -171,6 +172,7 @@ class MainActivity : AppCompatActivity() {
                     colorPreset = if (winterActive) org.visorlink.app.data.model.ColorPreset.DEFAULT else colorPreset,
                     proAccent = if (winterActive) null else effectiveProAccent,
                     winterTheme = winterActive,
+                    modeFlavor = null,
                 )
             }
 
@@ -188,7 +190,7 @@ class MainActivity : AppCompatActivity() {
             // Смена темы целиком (Biolume ↔ Forge, светлая ↔ тёмная, новогодняя ↔ обычная) — растворением снимка
             org.visorlink.app.ui.theme.ThemeCrossfade(
                 value = viewerTheme,
-                key = { listOf(it.appTheme, it.themeMode, it.proAccent, it.winterTheme) },
+                key = { listOf(it.appTheme, it.modeFlavor, it.themeMode, it.proAccent, it.winterTheme) },
             ) { shownTheme ->
             VisorLinkTheme(
                 appTheme = shownTheme.appTheme,
@@ -198,14 +200,12 @@ class MainActivity : AppCompatActivity() {
                 animateColors = idModeState.enabled,
                 proAccent = shownTheme.proAccent,
                 winterTheme = shownTheme.winterTheme,
+                modeFlavor = shownTheme.modeFlavor,
             ) {
               androidx.compose.runtime.CompositionLocalProvider(
                   org.visorlink.app.ui.theme.LocalViewerTheme provides shownTheme,
                   org.visorlink.app.ui.idcard.LocalIdModeState provides idModeState,
                   org.visorlink.app.ui.components.LocalVlHazeSession provides vlHazeSession,
-                  org.visorlink.app.ui.theme.LocalUiExperiment2612 provides appFlags.designM3eRefresh,
-                  org.visorlink.app.ui.theme.LocalUiExperiment2613 provides appFlags.designM3eRefresh,
-                  org.visorlink.app.ui.theme.LocalChatListPillRefresh provides appFlags.chatListPillRefresh,
               ) {
                 ServiceModeGuard(authViewModel = authViewModel) {
                     AppCheckGuard {

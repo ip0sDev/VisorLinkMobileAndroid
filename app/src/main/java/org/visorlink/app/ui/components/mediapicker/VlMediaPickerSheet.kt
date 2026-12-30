@@ -145,14 +145,12 @@ fun VlMediaPickerSheet(
         }
     }
 
-    val isM3eRefresh = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // В новом M3E-пикере отключаем перехват вертикальных жестов всей шторкой, чтобы не мешать
+        // Отключаем перехват вертикальных жестов всей шторкой, чтобы не мешать
         // скроллу встроенного Embedded Photo Picker (ручка сверху продолжает свайпаться через dragModifier).
-        sheetGesturesEnabled = !isM3eRefresh,
+        sheetGesturesEnabled = false,
         shape = VlTheme.tokens.shapes.adapt(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
         containerColor = cs.surface,
         dragHandle = {
@@ -218,479 +216,24 @@ fun VlMediaPickerViewContent(
     onOpenGiftPicker: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    // Под флагом design_m3e_refresh показываем новый M3E-пикер со встроенным Embedded Photo Picker
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
-        var localExpanded by remember { mutableStateOf(isExpanded) }
-        val effectiveExpanded = if (onToggleExpand != null) isExpanded else localExpanded
-        val handleToggleExpand = {
-            if (onToggleExpand != null) onToggleExpand() else localExpanded = !localExpanded
-        }
-        M3eMediaPickerContent(
-            maxSelection = maxSelection,
-            isExpanded = effectiveExpanded,
-            onToggleExpand = handleToggleExpand,
-            onClose = onClose,
-            onOpenAudioPicker = onOpenAudioPicker,
-            onOpenEditor = onOpenEditor,
-            onMediaSelected = onMediaSelected,
-            onOpenIdTrade = onOpenIdTrade,
-            onOpenGiftPicker = onOpenGiftPicker,
-            modifier = modifier,
-        )
-        return
-    }
-
-    var currentTab by remember { mutableStateOf(MediaPickerTab.ALL) }
+    // Встроенный M3E-пикер со встроенным Embedded Photo Picker
     var localExpanded by remember { mutableStateOf(isExpanded) }
     val effectiveExpanded = if (onToggleExpand != null) isExpanded else localExpanded
-    val handleToggleExpand: () -> Unit = {
+    val handleToggleExpand = {
         if (onToggleExpand != null) onToggleExpand() else localExpanded = !localExpanded
     }
-
-    val mediaItems by viewModel.mediaItems.collectAsStateWithLifecycle()
-    val selectedItems by viewModel.selectedItems.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-
-    val gridState = rememberLazyGridState()
-    val tokens = VlTheme.tokens
-    val cs = MaterialTheme.colorScheme
-
-    val context = LocalContext.current
-
-    val multiplePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = maxSelection)
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-
-        val categorized = uris.map { uri ->
-            val mime = context.contentResolver.getType(uri) ?: ""
-            val isVideo = mime.startsWith("video/") || uri.toString().contains("video", ignoreCase = true)
-            uri to if (isVideo) MediaType.VIDEO else MediaType.IMAGE
-        }
-
-        val videos = categorized.filter { it.second == MediaType.VIDEO }
-        val images = categorized.filter { it.second == MediaType.IMAGE }
-
-        // Ограничение 1: запрет одновременного выбора видео и фото
-        if (videos.isNotEmpty() && images.isNotEmpty()) {
-            Toast.makeText(context, context.getString(R.string.error_cannot_mix_photo_video), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
-        }
-
-        // Ограничение 2: запрет выбора более одного видео
-        if (videos.size > 1) {
-            Toast.makeText(context, context.getString(R.string.error_max_video_exceeded), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
-        }
-
-        // Ограничение 3: запрет выбора фото больше чем размер альбома
-        if (images.size > maxSelection) {
-            Toast.makeText(context, context.getString(R.string.error_max_photos_exceeded, maxSelection), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
-        }
-
-        val result = (videos + images).map { (uri, type) ->
-            SelectedMediaItem(uri = uri, type = type)
-        }
-        viewModel.clearSelection()
-        onMediaSelected(result)
-    }
-
-    val singleVideoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.clearSelection()
-            onMediaSelected(listOf(SelectedMediaItem(uri = uri, type = MediaType.VIDEO)))
-        }
-    }
-
-    val launchPicker = {
-        when (currentTab) {
-            MediaPickerTab.PHOTOS -> {
-                multiplePickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            }
-            MediaPickerTab.VIDEOS -> {
-                singleVideoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                )
-            }
-            else -> {
-                multiplePickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                )
-            }
-        }
-    }
-
-    // Автоматическое разворачивание при переходе на камеру
-    LaunchedEffect(currentTab) {
-        if (currentTab == MediaPickerTab.CAMERA && !effectiveExpanded) {
-            handleToggleExpand()
-        }
-    }
-
-    Column(modifier = modifier) {
-        // Верхняя панель заголовка и быстрых действий
-        MediaPickerTopBar(
-            currentTab = currentTab,
-            selectedCount = selectedItems.size,
-            maxSelection = maxSelection,
-            isExpanded = effectiveExpanded,
-            onToggleExpand = handleToggleExpand,
-            onClose = onClose,
-            onOpenAudio = onOpenAudioPicker,
-            onClearSelection = { viewModel.clearSelection() }
-        )
-
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = if (tokens.isBiolume) cs.outlineVariant.copy(alpha = 0.25f) else cs.outlineVariant.copy(alpha = 0.4f)
-        )
-
-        // Основная область контента (кнопка системного пикера или камера)
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            when (currentTab) {
-                MediaPickerTab.CAMERA -> {
-                    CameraTab(
-                        onPhotoTaken = { uri ->
-                            viewModel.clearSelection()
-                            onPhotoTaken(uri)
-                        },
-                        onVideoRecorded = { uri ->
-                            viewModel.clearSelection()
-                            onVideoRecorded(uri)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                else -> {
-                    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-                    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-                    val isDarkSheet = cs.surface.luminance() < 0.5f
-                    if (uiExperiment) {
-                        val icon = when (currentTab) {
-                            MediaPickerTab.PHOTOS -> Icons.Outlined.Image
-                            MediaPickerTab.VIDEOS -> Icons.Outlined.Videocam
-                            else -> Icons.Outlined.Collections
-                        }
-                        val titleText = when (currentTab) {
-                            MediaPickerTab.PHOTOS -> stringResource(R.string.photo)
-                            MediaPickerTab.VIDEOS -> "Видео"
-                            else -> stringResource(R.string.media)
-                        }
-                        val descText = when (currentTab) {
-                            MediaPickerTab.PHOTOS -> stringResource(R.string.media_picker_photos_desc)
-                            MediaPickerTab.VIDEOS -> stringResource(R.string.media_picker_videos_desc)
-                            else -> stringResource(R.string.media_picker_select_desc)
-                        }
-                        val heroShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)
-                        val heroBg = if (isM3E) {
-                            cs.surfaceContainerLow
-                        } else {
-                            (if (isDarkSheet) cs.surfaceContainer else cs.surfaceContainerLowest)
-                                .copy(alpha = if (isDarkSheet) 0.80f else 0.90f)
-                        }
-                        val btnInteraction = remember { MutableInteractionSource() }
-                        val btnPressed by btnInteraction.collectIsPressedAsState()
-                        val btnCorner by animateDpAsState(
-                            targetValue = if (btnPressed) 12.dp else if (isM3E) 22.dp else 16.dp,
-                            animationSpec = spring(dampingRatio = 0.70f, stiffness = 480f),
-                            label = "media_picker_cta_corner",
-                        )
-                        val btnShape = RoundedCornerShape(btnCorner)
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(heroShape)
-                                    .background(heroBg, heroShape)
-                                    .border(
-                                        0.75.dp,
-                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = if (isDarkSheet) 0.14f else 0.75f),
-                                                cs.outlineVariant.copy(alpha = 0.16f),
-                                            )
-                                        ),
-                                        heroShape,
-                                    )
-                                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(if (isM3E) CircleShape else RoundedCornerShape(18.dp))
-                                            .background(
-                                                if (isM3E) cs.primaryContainer else cs.primary.copy(alpha = 0.14f)
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (isM3E) cs.onPrimaryContainer else cs.primary,
-                                            modifier = Modifier.size(28.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = titleText,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = cs.onSurface,
-                                    )
-                                    Text(
-                                        text = descText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = cs.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        lineHeight = 18.sp,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .clip(btnShape)
-                                            .background(cs.primary, btnShape)
-                                            .clickable(
-                                                interactionSource = btnInteraction,
-                                                indication = null,
-                                                onClick = launchPicker,
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.PhotoLibrary,
-                                                contentDescription = null,
-                                                tint = cs.onPrimary,
-                                                modifier = Modifier.size(19.dp),
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                text = stringResource(R.string.media_picker_open_system_picker),
-                                                color = cs.onPrimary,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.5.sp,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (onOpenIdTrade != null) IdTradeAttachRow(onOpenIdTrade)
-                            if (onOpenGiftPicker != null) GiftAttachRow(onOpenGiftPicker)
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                VlCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = tokens.shapes.card
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(24.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        val icon = when (currentTab) {
-                                            MediaPickerTab.PHOTOS -> Icons.Outlined.Image
-                                            MediaPickerTab.VIDEOS -> Icons.Outlined.Videocam
-                                            else -> Icons.Outlined.Collections
-                                        }
-                                        val titleText = when (currentTab) {
-                                            MediaPickerTab.PHOTOS -> stringResource(R.string.photo)
-                                            MediaPickerTab.VIDEOS -> "Видео"
-                                            else -> stringResource(R.string.media)
-                                        }
-                                        val descText = when (currentTab) {
-                                            MediaPickerTab.PHOTOS -> stringResource(R.string.media_picker_photos_desc)
-                                            MediaPickerTab.VIDEOS -> stringResource(R.string.media_picker_videos_desc)
-                                            else -> stringResource(R.string.media_picker_select_desc)
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .size(68.dp)
-                                                .clip(VlTheme.tokens.shapes.adapt(CircleShape))
-                                                .background(cs.primaryContainer.copy(alpha = 0.65f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = null,
-                                                tint = cs.primary,
-                                                modifier = Modifier.size(36.dp)
-                                            )
-                                        }
-
-                                        Spacer(Modifier.height(14.dp))
-
-                                        Text(
-                                            text = titleText,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onSurface
-                                        )
-
-                                        Spacer(Modifier.height(6.dp))
-
-                                        Text(
-                                            text = descText,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = cs.onSurfaceVariant,
-                                            textAlign = TextAlign.Center
-                                        )
-
-                                        Spacer(Modifier.height(20.dp))
-
-                                        VlButton(
-                                            onClick = launchPicker,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.Center,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.PhotoLibrary,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    text = stringResource(R.string.media_picker_open_system_picker),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                if (onOpenIdTrade != null) IdTradeAttachRow(onOpenIdTrade)
-                                if (onOpenGiftPicker != null) GiftAttachRow(onOpenGiftPicker)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Блок плавающих кнопок действий над нижним таб-баром (при выборе элементов)
-        AnimatedVisibility(
-            visible = selectedItems.isNotEmpty() && currentTab != MediaPickerTab.CAMERA,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Кнопка перехода в редактор (аккуратный неоморфный кругляш)
-                if (selectedItems.size == 1 && selectedItems.first().type == MediaType.IMAGE) {
-                    val editShape = VlTheme.tokens.shapes.adapt(CircleShape)
-                    Surface(
-                        onClick = {
-                            val item = selectedItems.first()
-                            viewModel.clearSelection()
-                            onOpenEditor(item.uri)
-                        },
-                        shape = editShape,
-                        color = if (tokens.structure.enabled) cs.surfaceContainerHigh else cs.secondaryContainer,
-                        contentColor = cs.onSecondaryContainer,
-                        modifier = Modifier
-                            .padding(end = 10.dp)
-                            .size(44.dp)
-                            .then(
-                                if (tokens.structure.enabled) Modifier.vlRaised(tokens.structure, editShape)
-                                else Modifier
-                            )
-                            .then(
-                                if (tokens.structure.enabled) Modifier.vlHairline(cs.outlineVariant.copy(alpha = 0.5f), editShape)
-                                else Modifier
-                            )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Редактировать",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Кнопка отправки с подсчетом
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        val result = selectedItems.map {
-                            SelectedMediaItem(
-                                uri = it.uri,
-                                type = it.type,
-                                durationMs = it.durationMs
-                            )
-                        }
-                        viewModel.clearSelection()
-                        onMediaSelected(result)
-                    },
-                    icon = {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить")
-                    },
-                    text = {
-                        Text(
-                            text = if (selectedItems.size == 1) "Отправить" else "Отправить (${selectedItems.size})",
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    containerColor = cs.primary,
-                    contentColor = cs.onPrimary,
-                    shape = tokens.shapes.fab,
-                    modifier = Modifier.height(48.dp)
-                )
-            }
-        }
-
-        // Нижняя панель вкладок (всегда видна внизу шторки)
-        MediaPickerBottomNavBar(
-            currentTab = currentTab,
-            onTabSelected = { newTab -> currentTab = newTab }
-        )
-    }
+    M3eMediaPickerContent(
+        maxSelection = maxSelection,
+        isExpanded = effectiveExpanded,
+        onToggleExpand = handleToggleExpand,
+        onClose = onClose,
+        onOpenAudioPicker = onOpenAudioPicker,
+        onOpenEditor = onOpenEditor,
+        onMediaSelected = onMediaSelected,
+        onOpenIdTrade = onOpenIdTrade,
+        onOpenGiftPicker = onOpenGiftPicker,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -819,8 +362,8 @@ private fun MediaPickerBottomNavBar(
 ) {
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     val barShape: Shape = if (uiExperiment) CircleShape else VlTheme.tokens.shapes.adapt(RoundedCornerShape(32.dp))
     val tabs = MediaPickerTab.values()
 
@@ -884,8 +427,8 @@ private fun BiolumeTabItem(
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
     val isDark = cs.surface.luminance() < 0.5f
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -985,8 +528,8 @@ private fun BiolumeTabItem(
 @Composable
 private fun IdTradeAttachRow(onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     if (uiExperiment) {
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
@@ -1056,8 +599,8 @@ private fun IdTradeAttachRow(onClick: () -> Unit) {
 @Composable
 private fun GiftAttachRow(onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     if (uiExperiment) {
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()

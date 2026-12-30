@@ -49,8 +49,6 @@ import org.visorlink.app.ui.components.VlPresenceDot
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.idcard.ProfileIdCard
 import org.visorlink.app.ui.idcard.ProfileModeMark
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 
 /*
@@ -159,23 +157,15 @@ internal fun ProfileHeader(
         Spacer(Modifier.height(14.dp))
         ProfileName(user, appearance, isMe, emojiSize = 22)
         Spacer(Modifier.height(4.dp))
-        if (LocalUiExperiment2612.current) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = cs.primaryContainer.copy(alpha = 0.65f)
-            ) {
-                Text(
-                    "@${user.username}",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = cs.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            }
-        } else {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = cs.primaryContainer.copy(alpha = 0.65f)
+        ) {
             Text(
                 "@${user.username}",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.primary
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = cs.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
     }
@@ -224,12 +214,10 @@ private fun ProfileName(user: UserProfile, appearance: ProfileAppearance, isMe: 
 @Composable
 internal fun ProfileDetails(user: UserProfile, isMe: Boolean, viewer: UserProfile? = null, idCardSlot: Boolean = true) {
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     Column(
-        modifier = Modifier
-            .padding(24.dp)
-            .then(if (uiExperiment) Modifier else Modifier.liquidPillCardSlideOut(index = 1)),
+        modifier = Modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         DebugUidBadge(uid = user.uid)

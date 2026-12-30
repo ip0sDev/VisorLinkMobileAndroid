@@ -54,8 +54,6 @@ import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidRevealEnter
 import org.visorlink.app.ui.components.liquidRevealExit
 import org.visorlink.app.ui.components.rememberLiquidJellyState
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.vlHairline
 import org.visorlink.app.ui.theme.vlRaised
 import androidx.compose.foundation.border
@@ -76,8 +74,8 @@ fun DiaryEntryScreen(
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
     val primaryColor = cs.primary
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val saveJelly = rememberLiquidJellyState(softness = 0.12f, damping = 0.65f)
 

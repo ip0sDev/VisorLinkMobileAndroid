@@ -117,10 +117,10 @@ fun TopicListScreen(
                             avatarUrl = state.chat?.avatarUrl,
                             name = state.chat?.name ?: "",
                             isChannel = state.chat?.chatType() == ChatType.CHANNEL,
-                            size = 36.dp
+                            size = 34.dp
                         )
                         Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = state.chat?.name ?: stringResource(R.string.topics_title),
                                 fontSize = 17.sp,

@@ -112,7 +112,7 @@ class WrappedOverlayTest {
         compose.mainClock.autoAdvance = false
 
         compose.setContent {
-            VisorLinkTheme(appTheme = AppTheme.BIOLUME, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
+            VisorLinkTheme(appTheme = AppTheme.MATERIAL3_EXPRESSIVE, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
                 val haze = remember { HazeState() }
                 val layer = rememberGraphicsLayer()
                 val haptics = rememberWrappedHaptics()
@@ -191,7 +191,7 @@ class WrappedOverlayTest {
         compose.mainClock.autoAdvance = false
 
         compose.setContent {
-            VisorLinkTheme(appTheme = AppTheme.BIOLUME, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
+            VisorLinkTheme(appTheme = AppTheme.MATERIAL3_EXPRESSIVE, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
                 WrappedOverlay(
                     data = mockData,
                     uid = "test_uid",

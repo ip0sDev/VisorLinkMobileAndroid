@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,8 +37,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -217,151 +219,84 @@ fun WinterHolographicBackdrop(
     modifier: Modifier = Modifier,
 ) {
     if (!enabled) return
-    val tokens = VlTheme.tokens
-    val isDark = tokens.isDark
-    val reduceMotion = tokens.reduceMotion
-    val context = LocalContext.current
+    val isDark = VlTheme.tokens.isDark
 
-    // Положение фокуса подсветки льда по датчику гравитации/акселерометра (гироскопический параллакс)
-    var focusX by remember { mutableFloatStateOf(0f) }
-    var focusY by remember { mutableFloatStateOf(0f) }
+    // Кэшируем градиенты и разреженную сетку кристаллов один раз при изменении размера экрана:
+    // 0 рекомпозиций, 0 датчиков и 0 лишних пересчётов backdrop-блюра Haze на статичном экране.
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@drawWithCache onDrawBehind { }
 
-    DisposableEffect(context, reduceMotion) {
-        if (reduceMotion) return@DisposableEffect onDispose {}
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            ?: return@DisposableEffect onDispose {}
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
-            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            ?: return@DisposableEffect onDispose {}
-        var smoothX = 0f
-        var smoothY = 0f
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val gx = (event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
-                // Нейтральный наклон телефона в руке ~45° (gy ≈ 0.55)
-                val gy = ((event.values[1] / SensorManager.GRAVITY_EARTH) - 0.52f).coerceIn(-1f, 1f)
-                val targetX = (-gx * 1.35f).coerceIn(-1f, 1f)
-                val targetY = (gy * 1.35f).coerceIn(-1f, 1f)
-                smoothX += (targetX - smoothX) * 0.12f
-                smoothY += (targetY - smoothY) * 0.12f
-                focusX = smoothX
-                focusY = smoothY
-            }
+                val ice = if (isDark) Color(0xFF8CD9F8) else Color(0xFF3E8EB0)
+                val pearl = if (isDark) Color(0xFFE8F4FF) else Color(0xFFBBDCEE)
+                val champagne = if (isDark) Color(0xFFF6E2B3) else Color(0xFFC79B50)
+                val auraTopAlpha = if (isDark) 0.12f else 0.055f
+                val auraBotAlpha = if (isDark) 0.07f else 0.04f
+                val holoAlpha = if (isDark) 0.048f else 0.032f
 
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { manager.unregisterListener(listener) }
-    }
+                val topAuraCenter = Offset(w * 0.86f, h * 0.08f)
+                val topAuraRadius = w * 0.88f
+                val topAuraBrush = Brush.radialGradient(
+                    colors = listOf(ice.copy(alpha = auraTopAlpha), Color.Transparent),
+                    center = topAuraCenter,
+                    radius = topAuraRadius,
+                )
+                val botAuraCenter = Offset(w * 0.12f, h * 0.90f)
+                val botAuraRadius = w * 0.78f
+                val botAuraBrush = Brush.radialGradient(
+                    colors = listOf(champagne.copy(alpha = auraBotAlpha), Color.Transparent),
+                    center = botAuraCenter,
+                    radius = botAuraRadius,
+                )
+                val sheenBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        ice.copy(alpha = holoAlpha * 0.85f),
+                        pearl.copy(alpha = holoAlpha),
+                        champagne.copy(alpha = holoAlpha * 0.55f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(-w * 0.15f, h * 0.12f),
+                    end = Offset(w * 1.1f, h * 0.78f),
+                )
 
-    val sweep = if (!reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "winter_holo_sweep")
-        val s by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(14000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "sweep",
-        )
-        s
-    } else {
-        0.5f
-    }
+                val tile = 180f * density
+                val cols = (w / tile).toInt() + 1
+                val rows = (h / tile).toInt() + 1
+                val strokeColor = (if (isDark) Color(0xFFC5E8FA) else Color(0xFF2D7696))
+                    .copy(alpha = if (isDark) 0.09f else 0.055f)
+                val dotColor = champagne.copy(alpha = if (isDark) 0.10f else 0.06f)
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
+                onDrawBehind {
+                    drawCircle(brush = topAuraBrush, radius = topAuraRadius, center = topAuraCenter)
+                    drawCircle(brush = botAuraBrush, radius = botAuraRadius, center = botAuraCenter)
+                    drawRect(brush = sheenBrush)
 
-        val ice = if (isDark) Color(0xFF8CD9F8) else Color(0xFF3E8EB0)
-        val pearl = if (isDark) Color(0xFFE8F4FF) else Color(0xFFBBDCEE)
-        val champagne = if (isDark) Color(0xFFF6E2B3) else Color(0xFFC79B50)
-        val auraTopAlpha = if (isDark) 0.12f else 0.055f
-        val auraBotAlpha = if (isDark) 0.07f else 0.04f
-
-        // Мягкое северное свечение по диагонали экрана (спокойное, без резких пятен)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(ice.copy(alpha = auraTopAlpha), Color.Transparent),
-                center = Offset(w * 0.86f, h * 0.08f),
-                radius = w * 0.88f,
-            ),
-            radius = w * 0.88f,
-            center = Offset(w * 0.86f, h * 0.08f),
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(champagne.copy(alpha = auraBotAlpha), Color.Transparent),
-                center = Offset(w * 0.12f, h * 0.90f),
-                radius = w * 0.78f,
-            ),
-            radius = w * 0.78f,
-            center = Offset(w * 0.12f, h * 0.90f),
-        )
-
-        // Диагональный перламутровый шёлк (мягко смещается при наклоне телефона)
-        val sheenOffset = (sweep - 0.5f) * w * 0.58f + focusX * w * 0.24f
-        val holoAlpha = if (isDark) 0.048f else 0.032f
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    ice.copy(alpha = holoAlpha * 0.85f),
-                    pearl.copy(alpha = holoAlpha),
-                    champagne.copy(alpha = holoAlpha * 0.55f),
-                    Color.Transparent,
-                ),
-                start = Offset(-w * 0.2f + sheenOffset, h * 0.12f),
-                end = Offset(w * 1.1f + sheenOffset, h * 0.78f),
-            )
-        )
-
-        // Тонкая гравировка 6-лучевых кристаллов льда с фокусом по наклону
-        val tile = 128f * density
-        val cols = (w / tile).toInt() + 1
-        val rows = (h / tile).toInt() + 1
-        val centerX = w * (0.5f + focusX * 0.34f)
-        val centerY = h * (0.44f + focusY * 0.30f + 0.04f * sweep)
-        val focusRadius = (w * 0.54f).coerceAtLeast(1f)
-        val strokeBase = if (isDark) Color(0xFFC5E8FA) else Color(0xFF2D7696)
-        val basePatternAlpha = if (isDark) 0.13f else 0.075f
-
-        // Еле заметный ледяной фонарик в точке фокуса
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(pearl.copy(alpha = if (isDark) 0.06f else 0.035f), Color.Transparent),
-                center = Offset(centerX, centerY),
-                radius = focusRadius,
-            ),
-            radius = focusRadius,
-            center = Offset(centerX, centerY),
-        )
-
-        for (r in 0..rows) {
-            for (c in 0..cols) {
-                val ox = c * tile
-                val oy = r * tile
-                val sx = ox + tile * 0.26f
-                val sy = oy + tile * 0.28f
-                val distFrac = (hypot(sx - centerX, sy - centerY) / focusRadius).coerceIn(0f, 1f)
-                val mask = (1f - distFrac) * (1f - distFrac) * 0.85f + 0.15f
-                val a = basePatternAlpha * mask
-                if (a > 0.008f) {
-                    drawCrystalSnowflake(Offset(sx, sy), 9.5f * density, strokeBase.copy(alpha = a), 0.78f * density, withBranches = true)
-                    val sx2 = ox + tile * 0.76f
-                    val sy2 = oy + tile * 0.74f
-                    drawCrystalSnowflake(Offset(sx2, sy2), 6f * density, strokeBase.copy(alpha = a * 0.70f), 0.7f * density, withBranches = false)
-                    drawCircle(
-                        color = champagne.copy(alpha = a * 0.95f),
-                        radius = 1.15f * density,
-                        center = Offset(ox + tile * 0.76f, oy + tile * 0.22f),
-                    )
+                    for (r in 0..rows) {
+                        for (c in 0..cols) {
+                            val ox = c * tile
+                            val oy = r * tile
+                            drawCrystalSnowflake(
+                                center = Offset(ox + tile * 0.28f, oy + tile * 0.30f),
+                                arm = 8.5f * density,
+                                color = strokeColor,
+                                strokeW = 0.75f * density,
+                                withBranches = false,
+                            )
+                            drawCircle(
+                                color = dotColor,
+                                radius = 1.15f * density,
+                                center = Offset(ox + tile * 0.76f, oy + tile * 0.24f),
+                            )
+                        }
+                    }
                 }
             }
-        }
-    }
+    )
 }
 
 /** Изящный 6-лучевой кристалл снежинки (опционально с мини-ветками на лучах). */
@@ -482,9 +417,10 @@ fun WinterGarland(
     val rootOffset = remember { floatArrayOf(0f, 0f) }
     val lastDragIdx = remember { intArrayOf(-1) }
 
-    val breathePhase = if (!reduceMotion) {
+    // State читается только внутри Canvas (фаза рисования — 0 рекомпозиций/сек)
+    val breatheState = if (!reduceMotion) {
         val transition = rememberInfiniteTransition(label = "garland_breathe")
-        val v by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -493,9 +429,8 @@ fun WinterGarland(
             ),
             label = "breathe",
         )
-        v
     } else {
-        0f
+        remember { mutableLongStateOf(0L) }
     }
 
     val palette = if (isDark) GarlandPaletteDark else GarlandPaletteLight
@@ -523,6 +458,18 @@ fun WinterGarland(
             )
             flashes[idx] = 0f
         }
+    }
+
+    val wirePathCache = remember { Path() }
+    val wireBrushCache = remember(isDark) {
+        val wc = if (isDark) Color(0xFFE1F3FF) else Color(0xFF1E3A52)
+        Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.10f to wc.copy(alpha = if (isDark) 0.16f else 0.12f),
+            0.50f to wc.copy(alpha = if (isDark) 0.22f else 0.16f),
+            0.90f to wc.copy(alpha = if (isDark) 0.16f else 0.12f),
+            1f to Color.Transparent,
+        )
     }
 
     Canvas(
@@ -560,27 +507,21 @@ fun WinterGarland(
     ) {
         val w = size.width
         if (w <= 0f) return@Canvas
+        val breathePhase = if (!reduceMotion) (breatheState.value as? Float ?: 0f) else 0f
 
-        // Изящная серебристая нить с мягким затуханием к краям экрана (не обрывается резко)
+        // Изящная серебристая нить с мягким затуханием к краям экрана
         val arcs = 5
         val arcW = w / arcs
-        val wirePath = Path().apply {
-            moveTo(0f, 1.2f * density)
-            for (s in 0 until arcs) {
-                val x0 = s * arcW
-                quadraticTo(x0 + arcW * 0.5f, 7.2f * density, x0 + arcW, 1.4f * density)
-            }
+        wirePathCache.reset()
+        wirePathCache.moveTo(0f, 1.2f * density)
+        for (s in 0 until arcs) {
+            val x0 = s * arcW
+            wirePathCache.quadraticTo(x0 + arcW * 0.5f, 7.2f * density, x0 + arcW, 1.4f * density)
         }
         val wireColor = if (isDark) Color(0xFFE1F3FF) else Color(0xFF1E3A52)
         drawPath(
-            path = wirePath,
-            brush = Brush.horizontalGradient(
-                0f to Color.Transparent,
-                0.10f to wireColor.copy(alpha = if (isDark) 0.16f else 0.12f),
-                0.50f to wireColor.copy(alpha = if (isDark) 0.22f else 0.16f),
-                0.90f to wireColor.copy(alpha = if (isDark) 0.16f else 0.12f),
-                1f to Color.Transparent,
-            ),
+            path = wirePathCache,
+            brush = wireBrushCache,
             style = Stroke(width = 0.72f * density, cap = StrokeCap.Round),
         )
 
@@ -595,13 +536,11 @@ fun WinterGarland(
             val wireY = 1.3f * density + (4f * localWave * (1f - localWave)) * 5.6f * density
 
             val color = palette[i % palette.size]
-            // Асинхронное плавное дыхание «росы» (0.38..0.95)
             val breathe = 0.38f + 0.57f * ((sin(breathePhase - i * 0.92f) + 1f) * 0.5f)
             val flash = flashes[i]
             val angle = swings[i].value
 
             rotate(degrees = angle, pivot = Offset(cx, wireY)) {
-                // Миниатюрная серебристая бусина-держатель
                 val capW = 2.6f * density
                 val capH = 2.0f * density
                 drawRoundRect(
@@ -611,41 +550,30 @@ fun WinterGarland(
                     cornerRadius = CornerRadius(1f * density, 1f * density),
                 )
 
-                // Стеклянная жемчужная капля
                 val scale = 1f + flash * 0.30f
                 val bulbW = 4.6f * density * scale
                 val bulbH = 6.8f * density * scale
                 val bulbTop = wireY + capH - 0.4f * density
                 val bulbCenter = Offset(cx, bulbTop + bulbH * 0.52f)
 
-                // Мягкий перламутровый ореол вокруг капли
-                val glowR = (10.5f + flash * 9f) * density
+                // Без аллокаций Brush.radialGradient на каждый кадр
+                val glowR = (10.0f + flash * 8f) * density
                 val glowAlpha = (((if (isDark) 0.34f else 0.18f) * breathe + flash * 0.42f) * edgeFade).coerceIn(0f, 0.85f)
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = glowAlpha), Color.Transparent),
-                        center = bulbCenter,
-                        radius = glowR,
-                    ),
+                    color = color.copy(alpha = glowAlpha * 0.36f),
                     radius = glowR,
                     center = bulbCenter,
                 )
-
-                // Тело капли
                 drawOval(
                     color = color.copy(alpha = ((breathe + flash * 0.45f) * edgeFade).coerceIn(0.28f, 1f)),
                     topLeft = Offset(cx - bulbW * 0.5f, bulbTop),
                     size = Size(bulbW, bulbH),
                 )
-
-                // Тонкий внутренний стеклянный блик
                 drawOval(
                     color = Color.White.copy(alpha = 0.72f * breathe * edgeFade),
                     topLeft = Offset(cx - bulbW * 0.24f, bulbTop + bulbH * 0.16f),
                     size = Size(bulbW * 0.28f, bulbH * 0.32f),
                 )
-
-                // Крошечная 4-лучевая искра в пике дыхания или при тапе
                 if (breathe > 0.82f || flash > 0.08f) {
                     val sparkleStrength = maxOf(((breathe - 0.82f) / 0.18f), flash).coerceIn(0f, 1f)
                     drawTinySparkle(
@@ -679,20 +607,24 @@ fun WinterOverlay(
     val haptic = rememberHaptic()
     val context = LocalContext.current
 
-    val auroraShift = if (!reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "winter_frost_breath")
-        val shift by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(9500, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "frost_breath",
+    val topVeilBrush = remember(isDark) {
+        val ice = if (isDark) Color(0xFF9ED8FF) else Color(0xFF5DAAC9)
+        Brush.verticalGradient(
+            0f to ice.copy(alpha = if (isDark) 0.11f else 0.065f),
+            1f to Color.Transparent,
         )
-        shift
-    } else {
-        0.5f
+    }
+    val topEdgeBrush = remember(isDark) {
+        val ice = if (isDark) Color(0xFF9ED8FF) else Color(0xFF5DAAC9)
+        val pearl = if (isDark) Color(0xFFEAF5FF) else Color(0xFFFFFFFF)
+        val champagne = if (isDark) Color(0xFFF6E2B3) else Color(0xFFC79B50)
+        Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.29f to pearl.copy(alpha = if (isDark) 0.28f else 0.55f),
+            0.58f to champagne.copy(alpha = if (isDark) 0.34f else 0.28f),
+            0.81f to ice.copy(alpha = if (isDark) 0.26f else 0.32f),
+            1f to Color.Transparent,
+        )
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -707,36 +639,20 @@ fun WinterOverlay(
             )
         }
 
-        // Невесомый отсвет лунного инея сверху (без радужной «светодиодной ленты»)
-        val ice = if (isDark) Color(0xFF9ED8FF) else Color(0xFF5DAAC9)
-        val pearl = if (isDark) Color(0xFFEAF5FF) else Color(0xFFFFFFFF)
-        val champagne = if (isDark) Color(0xFFF6E2B3) else Color(0xFFC79B50)
+        // Статичный отсвет лунного инея сверху (без бесконечной рекомпозиции оверлея)
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(14.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to ice.copy(alpha = if (isDark) (0.09f + 0.04f * auroraShift) else (0.055f + 0.025f * auroraShift)),
-                        1f to Color.Transparent,
-                    )
-                )
+                .background(topVeilBrush)
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .height(0.8.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            (0.24f + 0.10f * auroraShift) to pearl.copy(alpha = if (isDark) 0.28f else 0.55f),
-                            (0.54f + 0.08f * auroraShift) to champagne.copy(alpha = if (isDark) 0.34f else 0.28f),
-                            (0.78f + 0.06f * auroraShift) to ice.copy(alpha = if (isDark) 0.26f else 0.32f),
-                            1f to Color.Transparent,
-                        )
-                    )
+                    .background(topEdgeBrush)
             )
         }
     }
@@ -753,6 +669,7 @@ private fun WinterSnowCanvas(
     val pendingBursts = remember { mutableListOf<WinterBurstEvent>() }
     val sensorState = remember { floatArrayOf(0f, 0f) }
     var frameTick by remember { mutableLongStateOf(0L) }
+    var frameDt by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(Unit) {
         WinterFxBus.bursts.collect { burst ->
@@ -793,22 +710,31 @@ private fun WinterSnowCanvas(
     }
 
     LaunchedEffect(Unit) {
+        var lastNanos = 0L
         while (isActive) {
-            awaitFrame()
-            frameTick++
+            withFrameNanos { frameNanos ->
+                frameDt = if (lastNanos == 0L) {
+                    1f
+                } else {
+                    ((frameNanos - lastNanos) / 16_666_667f).coerceIn(0.25f, 3f)
+                }
+                lastNanos = frameNanos
+                frameTick++
+            }
         }
     }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         @Suppress("UNUSED_VARIABLE")
         val tick = frameTick
+        val dt = frameDt
 
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
 
         if (flakes.isEmpty()) {
-            repeat(44) {
+            repeat(24) {
                 val roll = Random.nextFloat()
                 val kind = when {
                     roll < 0.45f -> 0 // дальняя пыльца инея
@@ -906,16 +832,16 @@ private fun WinterSnowCanvas(
 
         for (f in flakes) {
             if (sensorState[1] > 0.05f) {
-                f.vy += 0.14f * density * f.depth
-                f.vx *= 0.97f
+                f.vy += 0.14f * dt * density * f.depth
+                f.vx *= 0.94f
             } else {
                 val targetVy = (0.48f + 0.90f * f.depth) * density
-                f.vy += (targetVy - f.vy) * 0.04f
+                f.vy += (targetVy - f.vy) * 0.08f
             }
 
-            f.y += f.vy
-            f.x += f.vx + tiltWind * f.depth + sin(f.y * 0.0085f + f.phase) * 0.36f * density * f.depth
-            f.rotation += f.rotSpeed
+            f.y += f.vy * dt
+            f.x += (f.vx + tiltWind * f.depth + sin(f.y * 0.0085f + f.phase) * 0.36f * density * f.depth) * dt
+            f.rotation += f.rotSpeed * dt
 
             if (f.y > h + 16f) {
                 f.y = -14f
@@ -930,35 +856,29 @@ private fun WinterSnowCanvas(
             val c = baseColor.copy(alpha = f.alpha)
             when (f.kind) {
                 0 -> drawCircle(c, radius = f.radius, center = Offset(f.x, f.y))
-                1 -> drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c, c.copy(alpha = 0f)),
-                        center = Offset(f.x, f.y),
-                        radius = f.radius * 1.4f,
-                    ),
-                    radius = f.radius * 1.4f,
-                    center = Offset(f.x, f.y),
-                )
-                else -> rotate(degrees = f.rotation, pivot = Offset(f.x, f.y)) {
-                    drawCrystalSnowflake(
-                        center = Offset(f.x, f.y),
-                        arm = f.radius * 1.15f,
-                        color = c,
-                        strokeW = 0.85f * density,
-                        withBranches = f.radius > 3.7f * density,
-                    )
+                // 2 простых круга вместо Brush.radialGradient — 0 аллокаций нативных шейдеров на кадр
+                1 -> {
+                    drawCircle(c.copy(alpha = f.alpha * 0.32f), radius = f.radius * 1.45f, center = Offset(f.x, f.y))
+                    drawCircle(c, radius = f.radius * 0.72f, center = Offset(f.x, f.y))
                 }
+                else -> drawCrystalSnowflake(
+                    center = Offset(f.x, f.y),
+                    arm = f.radius * 1.15f,
+                    color = c,
+                    strokeW = 0.85f * density,
+                    withBranches = false,
+                )
             }
         }
 
         val it = sparks.listIterator()
         while (it.hasNext()) {
             val s = it.next()
-            s.x += s.vx
-            s.y += s.vy
-            s.vy += 0.08f * density
-            s.vx *= 0.985f
-            s.life -= s.decay
+            s.x += s.vx * dt
+            s.y += s.vy * dt
+            s.vy += 0.08f * dt * density
+            s.vx *= 0.97f
+            s.life -= s.decay * dt
             if (s.life <= 0f) {
                 it.remove()
             } else {

@@ -97,8 +97,8 @@ fun SignalScreen(
         topBar = {
             VlTopAppBar(
                 title = {
-                    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-                    val uiExp = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                    val isM3E = true
+                    val uiExp = true
                     Text(
                         text = stringResource(R.string.signal_title),
                         fontSize = if (isM3E) 26.sp else if (uiExp) 23.sp else 20.sp,
@@ -150,12 +150,10 @@ fun SignalScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Шаги (этап 1 активностей, флаг enable_step_activities): отдельная подстраница с Линком
-                    val flagsRepository: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
-                    val flags by flagsRepository.flags.collectAsStateWithLifecycle()
-                    val uiExp = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-                    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-                    if (flags.stepActivities) {
+                    // Шаги (этап 1 активностей — включено постоянно): отдельная подстраница с Линком
+                    val uiExp = true
+                    val isM3E = true
+                    run {
                         val stepsVm: StepsViewModel = koinViewModel()
                         val stepsUi by stepsVm.ui.collectAsStateWithLifecycle()
                         if (uiExp) {
@@ -356,8 +354,8 @@ private fun SignalCardContainer(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     if (uiExperiment) {
         val isDark = cs.surface.luminance() < 0.5f
@@ -490,7 +488,7 @@ private fun SignalSmallButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val isM3E = true
     val m3eCorner by animateDpAsState(
         targetValue = if (isPressed && enabled) 10.dp else 20.dp,
         animationSpec = spring(dampingRatio = 0.70f, stiffness = 480f),

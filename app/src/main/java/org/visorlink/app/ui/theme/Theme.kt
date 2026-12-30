@@ -7,10 +7,13 @@ import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -87,28 +90,83 @@ internal val DarkM3 = darkColorScheme(
 
 private val Material3ShapeScale = Shapes(medium = RoundedCornerShape(16.dp))
 
-/** Сетка 4dp (§8): 8 · 16 · 24 · 28. */
-private val BiolumeShapeScale = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+/** Формы M3 Expressive (единая тема приложения). */
+val Material3Shapes = VlShapeTokens(
+    button = RoundedCornerShape(16.dp),
+    buttonPressed = RoundedCornerShape(16.dp),
+    card = RoundedCornerShape(24.dp),
+    field = RoundedCornerShape(16.dp),
+    chip = RoundedCornerShape(50),
+    fab = RoundedCornerShape(16.dp),
+    bar = RoundedCornerShape(32.dp),
+    inputPanel = RoundedCornerShape(32.dp),
+    pill = RoundedCornerShape(percent = 50),
+    indicator = CircleShape,
+    avatar = CircleShape,
+    cardRadius = 24.dp,
+    buttonRadius = 20.dp,
 )
 
-/** Forge: скруглённые приборные клавиши и панели (12 · 16 · 24 · 26 dp). */
-private fun forgeV2ShapeScale(f: ForgeV2.Flavor) = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(f.radiusLg),
-    extraLarge = RoundedCornerShape(f.radius2xl),
+/** M3E: лёгкое сжатие пружиной. */
+internal val Material3Motion = VlMotionTokens(
+    pressStyle = VlPressStyle.SCALE,
+    pressScale = 0.97f,
+    useSpring = true,
+    dampingRatio = 1f,
+    stiffness = 1500f,
+    durationMs = 200,
 )
 
-private fun forgeV2Flavor(theme: AppTheme): ForgeV2.Flavor? = when (theme) {
-    AppTheme.FORGE_PROTOGEN -> ForgeV2.Protogen
-    AppTheme.FORGE_BEAST -> ForgeV2.Beast
-    else -> null
+/**
+ * Акцент пресета или PRO-цвета для M3E. Контейнеры смешиваются с поверхностью,
+ * подписи на них подбираются по реальному контрасту WCAG.
+ */
+internal fun ColorScheme.withMaterialAccent(accent: Color?, isDark: Boolean): ColorScheme {
+    if (accent == null) return this
+    val tone = if (isDark) lerp(accent, Color.White, 0.30f) else accent
+    val primary = tone.withContrastAgainst(background, min = 3f, towards = if (isDark) Color.White else Color.Black)
+    val primaryContainer = lerp(surface, accent, if (isDark) 0.32f else 0.18f)
+    val secondaryContainer = lerp(surface, accent, if (isDark) 0.22f else 0.12f)
+    return copy(
+        primary = primary,
+        onPrimary = onColorFor(primary),
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = readableOn(primaryContainer, accent),
+        secondaryContainer = secondaryContainer,
+        onSecondaryContainer = readableOn(secondaryContainer, accent),
+        inversePrimary = if (isDark) accent else lerp(accent, Color.White, 0.30f),
+        surfaceTint = primary,
+    )
+}
+
+/** Сдвигает цвет к [towards] шагами по 5%, пока контраст с [bg] не станет ≥ [min]. */
+internal fun Color.withContrastAgainst(bg: Color, min: Float, towards: Color): Color {
+    var c = this
+    var t = 0f
+    while (wcagContrast(c, bg) < min && t < 1f) {
+        t += 0.05f
+        c = lerp(this, towards, t)
+    }
+    return c
+}
+
+private fun readableOn(bg: Color, accent: Color): Color {
+    val toDark = lerp(accent, Color.Black, 0.65f)
+    val toLight = lerp(accent, Color.White, 0.80f)
+    return if (wcagContrast(toDark, bg) >= wcagContrast(toLight, bg)) toDark else toLight
+}
+
+internal fun onColorFor(accent: Color): Color {
+    val dark = Color(0xFF06131A)
+    return if (wcagContrast(accent, dark) >= wcagContrast(accent, Color.White)) dark else Color.White
+}
+
+private fun wcagContrast(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    val hi = maxOf(la, lb)
+    val lo = minOf(la, lb)
+    return (hi + 0.05f) / (lo + 0.05f)
 }
 
 // ── Действующая тема зрителя ─────────────────────────────────────────────────
@@ -191,6 +249,8 @@ data class ViewerTheme(
     val modeDriven: Boolean = false,
     val proAccent: Color? = null,
     val winterTheme: Boolean = false,
+    /** Оттенок особого режима (Protogen / Beast); null для обычного аккаунта и при включённой маскировке. */
+    val modeFlavor: IdMode? = null,
 )
 
 /**
@@ -201,14 +261,6 @@ fun UserProfile.proAccent(): Color? = ProAccent.of(this)
 
 val LocalViewerTheme = staticCompositionLocalOf<ViewerTheme?> { null }
 val LocalWinterThemeActive = compositionLocalOf { false }
-/** Включён ли редизайн мобильного UI под флагом `vl_ui_expirement_2612` или `2613`. По умолчанию `false`. */
-val LocalUiExperiment2612 = compositionLocalOf { false }
-/** Вторая вариация экспериментального UI — Google Material 3 Expressive (`vl_ui_expirement_2613`). */
-/** Объединённый редизайн UI (`design_m3e_refresh`). */
-val LocalUiExperiment2613 = compositionLocalOf { false }
-
-/** Парящая пилюля заголовка и кнопок действий на главном экране (`chat_list_pill_refresh`). */
-val LocalChatListPillRefresh = compositionLocalOf { false }
 
 // ── User Profile Theme Wrapper ─────────────────────────────────────────────
 
@@ -234,7 +286,7 @@ fun UserProfileTheme(
     content: @Composable () -> Unit
 ) {
     val resolved = ProfileAppearance.resolve(owner = profile, viewer = currentUser)
-    val viewer = LocalViewerTheme.current ?: ViewerTheme(AppTheme.BIOLUME, ThemeMode.SYSTEM, ColorPreset.DEFAULT)
+    val viewer = LocalViewerTheme.current ?: ViewerTheme(AppTheme.MATERIAL3_EXPRESSIVE, ThemeMode.SYSTEM, ColorPreset.DEFAULT)
     // При включённой новогодней теме игнорируем пользовательскую кастомизацию цветов — оставляем праздничную палитру
     if (viewer.winterTheme) {
         content()
@@ -245,25 +297,22 @@ fun UserProfileTheme(
     // если смотрящий видит чужое оформление
     val ownerProAccent = if (resolved.isEmpty) null else profile?.proAccent()
     if (ownerModeTheme == null) {
-        ProfileAppearanceTheme(appearance = appearance, proAccent = ownerProAccent, content = content)
+        ProfileAppearanceTheme(appearance = appearance, proAccent = ownerProAccent, modeFlavor = viewer.modeFlavor, content = content)
         return
     }
+    val ownerFlavor = ownerModeTheme.takeIf { it.style == ModeStyle.FORGE }?.flavor
     CompositionLocalProvider(
-        // В гамме владельца — его акцент и стиль, но светлая/тёмная тема остаётся за зрителем
+        // В гамме владельца — его оттенок и акцент, но светлая/тёмная тема остаётся за зрителем
         LocalViewerTheme provides viewer.copy(
-            appTheme = ownerModeTheme.toAppTheme(), modeDriven = true, proAccent = ownerProAccent,
+            appTheme = ownerModeTheme.toAppTheme(), modeDriven = true, proAccent = ownerProAccent, modeFlavor = ownerFlavor,
         ),
     ) {
-        ProfileAppearanceTheme(appearance = appearance, proAccent = ownerProAccent, content = content)
+        ProfileAppearanceTheme(appearance = appearance, proAccent = ownerProAccent, modeFlavor = ownerFlavor, content = content)
     }
 }
 
-/** Тема интерфейса для правил режима: Forge своего оттенка или Biolume. */
-fun ModeTheme.toAppTheme(): AppTheme = when {
-    style != ModeStyle.FORGE -> AppTheme.BIOLUME
-    flavor == IdMode.BEAST -> AppTheme.FORGE_BEAST
-    else -> AppTheme.FORGE_PROTOGEN
-}
+/** Тема интерфейса для правил режима: теперь всегда M3 Expressive. */
+fun ModeTheme.toAppTheme(): AppTheme = AppTheme.MATERIAL3_EXPRESSIVE
 
 /**
  * Применяет [appearance] поверх настроек зрителя из [ThemeViewModel].
@@ -274,6 +323,8 @@ fun ProfileAppearanceTheme(
     appearance: ProfileAppearance,
     /** Цвет профиля PRO владельца; `null` — остаётся акцент смотрящего. */
     proAccent: Color? = null,
+    /** Оттенок особого режима; `null` — используется значение из [LocalViewerTheme]. */
+    modeFlavor: IdMode? = null,
     content: @Composable () -> Unit,
 ) {
     val themeVm: ThemeViewModel = koinViewModel()
@@ -297,6 +348,7 @@ fun ProfileAppearanceTheme(
         // Тема по режиму меняется при входе в чат — внутренняя тема чата перетекает так же
         animateColors = viewer.modeDriven,
         proAccent = proAccent ?: viewer.proAccent,
+        modeFlavor = modeFlavor ?: viewer.modeFlavor,
         content = content,
     )
 }
@@ -311,6 +363,7 @@ fun ProfileAppearanceTheme(
     showDebugIds: Boolean = LocalShowDebugIds.current,
     animateColors: Boolean = false,
     proAccent: Color? = null,
+    modeFlavor: IdMode? = null,
     content: @Composable () -> Unit,
 ) {
     val theme = appearance.theme ?: viewerTheme
@@ -326,6 +379,7 @@ fun ProfileAppearanceTheme(
         typographyOverride = appearance.font?.let { baseTypography(theme).withProfileFont(it) },
         animateColors = animateColors,
         proAccent = proAccent,
+        modeFlavor = modeFlavor,
         content = content,
     )
 }
@@ -365,17 +419,21 @@ fun VisorLinkTheme(
     proAccent: Color? = null,
     /** Новогодняя тема активна — игнорирует пользовательские цвета кастомизации и рисует зимнюю палитру. */
     winterTheme: Boolean = false,
+    /** Оттенок особого режима (Protogen/Beast) для палитры Forge и LED-слоя; null — Material You без LED. */
+    modeFlavor: IdMode? = null,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
     val seed = if (winterTheme) null else (accentOverride ?: colorPreset.seedColor)
     val effectiveForgeAccent = if (winterTheme) WinterIceAccent else (proAccent ?: seed)
-    val forgeV2 = remember(appTheme, effectiveForgeAccent) {
-        forgeV2Flavor(appTheme)?.let { f -> if (effectiveForgeAccent != null) f.tintedBy(effectiveForgeAccent) else f }
+    val forgeFlavor = remember(modeFlavor, effectiveForgeAccent) {
+        val base = when (modeFlavor) {
+            IdMode.PROTOGEN -> ForgeV2.Protogen
+            IdMode.BEAST -> ForgeV2.Beast
+            else -> null
+        }
+        base?.let { if (effectiveForgeAccent != null) it.tintedBy(effectiveForgeAccent) else it }
     }
-    // Biolume: явно выбранный пресет (или акцент чата / профиля) важнее цвета профиля; в новогодней теме не используется
-    val biolumePro = !winterTheme && appTheme == AppTheme.BIOLUME && proAccent != null && accentOverride == null
-    // Forge: Clean Room (светлая) и Blackout LED (тёмная)
     val darkTheme = when (themeMode) {
         ThemeMode.DARK   -> true
         ThemeMode.LIGHT  -> false
@@ -394,96 +452,59 @@ fun VisorLinkTheme(
         ) == 0f
     }
 
-    val targetScheme = if (winterTheme) {
-        when (appTheme) {
-            // В Forge (Clean Room светлая и Blackout тёмная) сохраняем родные приборные поверхности,
-            // рельеф клавиш и контраст LED-табло — меняется только крио-акцент через forgeV2.tintedBy(WinterIceAccent)
-            AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> forgeV2ColorScheme(forgeV2!!, darkTheme)
-            else -> if (darkTheme) WinterDarkColorScheme else WinterLightColorScheme
-        }
-    } else when (appTheme) {
-        AppTheme.BIOLUME -> {
-            val base = if (darkTheme) AbyssColorScheme else TidepoolColorScheme
-            if (biolumePro) base.withProAccent(proAccent, darkTheme) else base.withSignalAccent(seed, darkTheme)
-        }
-
-        AppTheme.MATERIAL3_EXPRESSIVE -> when {
-            proAccent != null && accentOverride == null -> (if (darkTheme) DarkM3 else LightM3).withMaterialAccent(proAccent, darkTheme)
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && colorPreset == ColorPreset.DEFAULT && accentOverride == null ->
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            else -> (if (darkTheme) DarkM3 else LightM3).withMaterialAccent(seed, darkTheme)
-        }
-
-        AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> forgeV2ColorScheme(forgeV2!!, darkTheme)
+    val targetScheme = when {
+        // Protogen / Beast: родные цветовые палитры Forge (на НГ — с крио-акцентом WinterIceAccent)
+        forgeFlavor != null -> forgeV2ColorScheme(forgeFlavor, darkTheme)
+        // Обычный аккаунт или маскировка на НГ — синеватая зимняя палитра
+        winterTheme -> if (darkTheme) WinterDarkColorScheme else WinterLightColorScheme
+        // Обычный аккаунт или маскировка — системная Material You / M3E
+        proAccent != null && accentOverride == null -> (if (darkTheme) DarkM3 else LightM3).withMaterialAccent(proAccent, darkTheme)
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && colorPreset == ColorPreset.DEFAULT && accentOverride == null ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        else -> (if (darkTheme) DarkM3 else LightM3).withMaterialAccent(seed, darkTheme)
     }
-    // Палитра всегда целевая: переход делает растворение снимка (ThemeCrossfade 420 мс),
-    // а анимация цветов поверх давала кадры «формы Biolume, цвета Forge» — во Flutter палитру
-    // не анимируют вовсе (F vl_tokens.dart:354).
     val colorScheme = targetScheme
 
-    val tokens = remember(appTheme, darkTheme, reduceMotion, colorScheme, biolumePro, forgeV2, proAccent) {
-        when (appTheme) {
-            AppTheme.BIOLUME -> VlTokens(
-                style = VlStyle.BIOLUME,
-                isDark = darkTheme,
-                structure = biolumeStructure(darkTheme),
-                signal = if (biolumePro) biolumeProSignal(darkTheme) else biolumeSignal(darkTheme),
-                shapes = BiolumeShapes,
-                motion = BiolumeMotion,
-                status = biolumeStatus(darkTheme),
-                selectionFill = biolumeSelectionFill(darkTheme, colorScheme.primary, proAccent = biolumePro),
-                bubbles = biolumeBubbles(darkTheme, colorScheme.primary),
-                data = BiolumeDataTypography,
-                reduceMotion = reduceMotion,
-                // Во Flutter у Biolume/M3E led == null всегда: LED-точки в Biolume
-                // при PRO-акценте лишние (F visorlink_theme.dart)
-                led = null,
-            )
-
-            AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> VlTokens(
-                style = VlStyle.FORGE_V2,
-                isDark = darkTheme,
-                structure = forgeV2Structure(forgeV2!!, darkTheme),
-                signal = forgeV2Signal(forgeV2, darkTheme),
-                shapes = forgeV2Shapes(forgeV2),
-                motion = ForgeV2Motion,
-                status = forgeV2Status(forgeV2, darkTheme),
-                selectionFill = forgeSelectionFill(colorScheme.primary, darkTheme),
-                bubbles = forgeV2Bubbles(forgeV2, darkTheme),
-                data = ForgeDataTypography,
-                reduceMotion = reduceMotion,
-                terminal = forgeV2Terminal(forgeV2, darkTheme),
-                switch = forgeV2Switch(forgeV2, darkTheme),
-                led = forgeV2Led(forgeV2, darkTheme),
-            )
-
-            AppTheme.MATERIAL3_EXPRESSIVE -> VlTokens(
-                style = VlStyle.MATERIAL3,
-                isDark = darkTheme,
-                structure = VlStructureTokens.Disabled,
-                signal = VlSignalTokens.Disabled,
-                shapes = Material3Shapes,
-                motion = Material3Motion,
-                status = VlStatusTokens(
+    val tokens = remember(darkTheme, reduceMotion, colorScheme, proAccent, forgeFlavor) {
+        VlTokens(
+            style = VlStyle.MATERIAL3,
+            isDark = darkTheme,
+            structure = VlStructureTokens.Disabled,
+            signal = VlSignalTokens.Disabled,
+            shapes = Material3Shapes,
+            motion = Material3Motion,
+            status = if (forgeFlavor != null) {
+                forgeV2Status(forgeFlavor, darkTheme)
+            } else {
+                VlStatusTokens(
                     success = if (darkTheme) Color(0xFF7BD88F) else Color(0xFF2E7D32),
                     onSuccess = if (darkTheme) Color(0xFF0A2E12) else Color.White,
                     warning = if (darkTheme) Color(0xFFFFC24E) else Color(0xFF8F6200),
                     onWarning = if (darkTheme) Color(0xFF2B1B00) else Color.White,
-                ),
-                // M3E: непрозрачный secondaryContainer — штатный цвет active
-                // indicator в M3 Navigation Bar, ничего изобретать не нужно.
-                selectionFill = if (proAccent != null) colorScheme.primaryContainer else colorScheme.secondaryContainer,
-                bubbles = VlBubbleTokens(
+                )
+            },
+            selectionFill = if (forgeFlavor != null) {
+                forgeSelectionFill(colorScheme.primary, darkTheme)
+            } else if (proAccent != null) {
+                colorScheme.primaryContainer
+            } else {
+                colorScheme.secondaryContainer
+            },
+            bubbles = if (forgeFlavor != null) {
+                forgeV2Bubbles(forgeFlavor, darkTheme)
+            } else {
+                VlBubbleTokens(
                     mineBg = colorScheme.primaryContainer,
                     mineFg = colorScheme.onSurface,
                     otherBg = colorScheme.surfaceVariant,
                     otherFg = colorScheme.onSurface,
-                ),
-                data = Material3DataTypography,
-                reduceMotion = reduceMotion,
-                led = null,
-            )
-        }
+                )
+            },
+            data = Material3DataTypography,
+            reduceMotion = reduceMotion,
+            // LED-эффекты и Линк активны только в особых режимах (Protogen / Beast) без маскировки
+            led = forgeFlavor?.let { forgeV2Led(it, darkTheme) },
+        )
     }
 
     val view = LocalView.current
@@ -513,11 +534,7 @@ fun VisorLinkTheme(
             colorScheme = colorScheme,
             // Шкала форм для M3-компонентов, которые берут форму из темы, а не из
             // наших токенов (BottomSheet, Menu, Snackbar и т.п.).
-            shapes = when (appTheme) {
-                AppTheme.BIOLUME -> BiolumeShapeScale
-                AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> forgeV2ShapeScale(forgeV2!!)
-                AppTheme.MATERIAL3_EXPRESSIVE -> Material3ShapeScale
-            },
+            shapes = Material3ShapeScale,
             typography = typographyOverride ?: baseTypography(appTheme),
             content = content
         )

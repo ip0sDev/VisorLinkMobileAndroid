@@ -79,9 +79,8 @@ class ContentKeyManager(
 
     private val prefs get() = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** Включена ли сервером миграция на CK-схему (веб должен уметь читать v2 до включения). */
-    fun migrationEnabled(): Boolean =
-        flagsRepository?.flags?.value?.isEnabled(FLAG_SAVED_CRYPTO_V2) == true
+    /** Миграция на CK-схему v2 включена постоянно. */
+    fun migrationEnabled(): Boolean = true
 
     // ─── Наличие и базовые операции CK ────────────────────────────────────────
 

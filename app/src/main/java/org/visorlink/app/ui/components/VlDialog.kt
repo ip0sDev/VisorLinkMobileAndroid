@@ -160,7 +160,7 @@ fun VlDialogButton(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val tokens = VlTheme.tokens
-    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val isM3EExp = true
     val color = when {
         isM3EExp && isDestructive -> cs.onErrorContainer
         isM3EExp && isPrimary -> cs.onPrimaryContainer

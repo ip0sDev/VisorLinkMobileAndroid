@@ -39,8 +39,6 @@ import org.visorlink.app.ui.components.VlSwitch
 import org.visorlink.app.ui.components.VlTextField
 import org.visorlink.app.ui.components.chat.InteractiveLinkSticker
 import org.visorlink.app.ui.components.chat.LinkStickerPose
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -54,8 +52,8 @@ fun BugReportSheet(
     val context = LocalContext.current
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()

@@ -14,7 +14,7 @@ class ProfileAppearanceTest {
     private val proUntilPast = Timestamp(Date(System.currentTimeMillis() - 86_400_000))
 
     private val fullCustomization = mapOf<String, Any?>(
-        "theme" to "biolume",
+        "theme" to "m3e",
         "accent" to "crimson",
         "font" to "rounded",
         "layout" to "compact",
@@ -29,7 +29,7 @@ class ProfileAppearanceTest {
     @Test
     fun `parse reads every known key`() {
         val a = ProfileAppearance.parse(fullCustomization)
-        assertEquals(AppTheme.BIOLUME, a.theme)
+        assertEquals(AppTheme.MATERIAL3_EXPRESSIVE, a.theme)
         assertEquals(ColorPreset.CRIMSON, a.accent)
         assertEquals(ProfileFont.ROUNDED, a.font)
         assertEquals(ProfileLayout.COMPACT, a.layout)
@@ -82,7 +82,7 @@ class ProfileAppearanceTest {
     @Test
     fun `own profile is always shown even without PRO`() {
         val me = user("me", pro = proUntilPast)
-        assertEquals(AppTheme.BIOLUME, ProfileAppearance.resolve(owner = me, viewer = me).theme)
+        assertEquals(AppTheme.MATERIAL3_EXPRESSIVE, ProfileAppearance.resolve(owner = me, viewer = me).theme)
     }
 
     @Test
@@ -90,7 +90,7 @@ class ProfileAppearanceTest {
         val viewer = user("v", cust = emptyMap())
         assertTrue(ProfileAppearance.resolve(user("o", pro = proUntilPast), viewer).isEmpty)
         assertTrue(ProfileAppearance.resolve(user("o", pro = null), viewer).isEmpty)
-        assertEquals(AppTheme.BIOLUME, ProfileAppearance.resolve(user("o", pro = proUntilFuture), viewer).theme)
+        assertEquals(AppTheme.MATERIAL3_EXPRESSIVE, ProfileAppearance.resolve(user("o", pro = proUntilFuture), viewer).theme)
     }
 
     @Test

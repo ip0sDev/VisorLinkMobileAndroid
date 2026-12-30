@@ -223,9 +223,7 @@ val ForgeV2Typography = BiolumeTypography.copy(
     titleLarge = BiolumeTypography.titleLarge.copy(fontFamily = Unbounded, fontWeight = FontWeight.Light, letterSpacing = 0.sp),
 )
 
-fun forgeV2Typography(@Suppress("UNUSED_PARAMETER") f: ForgeV2.Flavor): Typography = ForgeV2Typography
-
-/** Заголовок раздела Forge: капитель Inter SemiBold 12 sp с трекингом 1 sp. */
+/** Заголовок раздела Forge (оставлен для обратной совместимости TerminalMotion / CommentsButton). */
 val ForgeV2SectionLabel = TextStyle(
     fontFamily = TextFamily,
     fontWeight = FontWeight.SemiBold,
@@ -235,11 +233,7 @@ val ForgeV2SectionLabel = TextStyle(
 
 // ── PRO-шрифт профиля ────────────────────────────────────────────────────────
 
-fun baseTypography(theme: AppTheme): Typography = when (theme) {
-    AppTheme.BIOLUME -> BiolumeTypography
-    AppTheme.FORGE_PROTOGEN, AppTheme.FORGE_BEAST -> ForgeV2Typography
-    AppTheme.MATERIAL3_EXPRESSIVE -> Material3Typography
-}
+fun baseTypography(@Suppress("UNUSED_PARAMETER") theme: AppTheme): Typography = Material3Typography
 
 /**
  * Подменяет гарнитуру во всех ролях, сохраняя кегли, веса и трекинг темы.

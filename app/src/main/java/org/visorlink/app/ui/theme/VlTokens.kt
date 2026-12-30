@@ -33,16 +33,8 @@ import androidx.compose.ui.unit.dp
 // ── Стиль оформления ─────────────────────────────────────────────────────────
 
 enum class VlStyle {
-    /** Чистый Material 3 Expressive: плоские поверхности, elevation средствами M3. */
+    /** Material 3 Expressive: единственная активная тема приложения. */
     MATERIAL3,
-
-    /** Biolume: неоморфный рельеф + редкий сигнальный неон. */
-    BIOLUME,
-
-    /**
-     * Forge: приборные клавиши со светом сверху и LED-экраном (Clean Room светлая / Blackout LED тёмная).
-     */
-    FORGE_V2,
 }
 
 /**
@@ -393,8 +385,8 @@ data class VlTokens(
     val switch: VlSwitchTokens = VlSwitchTokens(),
     val led: VlLedTokens? = null,
 ) {
-    val isBiolume: Boolean get() = style == VlStyle.BIOLUME
-    val isForge: Boolean get() = style == VlStyle.FORGE_V2
+    val isBiolume: Boolean get() = false
+    val isForge: Boolean get() = false
 
     /** Терминальная анимация вместо жидкой (если включён флаг glitch и система не просит убрать анимации). */
     val glitchMotion: Boolean get() = motion.glitch && !reduceMotion

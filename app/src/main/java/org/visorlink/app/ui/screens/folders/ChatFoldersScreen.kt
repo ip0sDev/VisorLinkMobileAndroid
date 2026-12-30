@@ -59,8 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,8 +109,8 @@ fun ChatFoldersScreen(
     val userRepo: UserRepository = koinInject()
     val chatRepo: ChatRepository = koinInject()
     val scope = rememberCoroutineScope()
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val currentUser by userRepo.currentUserFlow().collectAsStateWithLifecycle(initialValue = null)
     val uid = currentUser?.uid.orEmpty()

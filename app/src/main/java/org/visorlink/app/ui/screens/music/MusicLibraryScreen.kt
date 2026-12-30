@@ -42,17 +42,13 @@ import org.visorlink.app.R
 import org.visorlink.app.data.model.MusicPlaylist
 import org.visorlink.app.data.model.MusicTrack
 import org.visorlink.app.ui.components.CachedImage
-import org.visorlink.app.ui.components.NeumorphicLiquidSegmentedControl
 import org.visorlink.app.ui.components.VlAmbientGlow
-import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.vlHazeSource
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.liquidPopIn
 import org.visorlink.app.ui.components.rememberLiquidJellyState
 import org.visorlink.app.ui.components.rememberLiquidPopProgress
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.vlHairline
 import org.visorlink.app.ui.theme.vlInset
@@ -66,8 +62,8 @@ fun MusicLibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
     val addJelly = rememberLiquidJellyState()
@@ -102,39 +98,29 @@ fun MusicLibraryScreen(
             containerColor = Color.Transparent,
             topBar = {
                 Column {
-                    VlTopAppBar(
-                        modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(topBarJelly),
-                        title = {
-                            Text(
-                                text = uiState.selectedPlaylist?.title ?: stringResource(R.string.music_title),
-                                fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
-                            )
+                    org.visorlink.app.ui.components.VlPillTopBar(
+                        title = uiState.selectedPlaylist?.title ?: stringResource(R.string.music_title),
+                        leadingIcon = if (uiState.selectedPlaylist == null) {
+                            Icons.Filled.MusicNote
+                        } else {
+                            Icons.Filled.QueueMusic
                         },
-                        navigationIcon = {
-                            org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
-                                if (!uiExperiment) topBarJelly.press(0.06f)
-                                if (uiState.selectedPlaylist != null) {
-                                    viewModel.selectPlaylist(null)
-                                } else {
-                                    onNavigateBack?.invoke()
-                                }
-                            }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        onNavigateBack = {
+                            if (uiState.selectedPlaylist != null) {
+                                viewModel.selectPlaylist(null)
+                            } else {
+                                onNavigateBack?.invoke()
                             }
                         },
                         actions = {
                             if (uiState.selectedTab == 0 && uiState.selectedPlaylist == null) {
-                                org.visorlink.app.ui.components.VlTopAppBarButton(
-                                    onClick = {
-                                        if (!uiExperiment) addJelly.pulse(0.12f)
-                                        showCreatePlaylistDialog = true
-                                    },
-                                    modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(addJelly)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Create playlist")
-                                }
+                                org.visorlink.app.ui.components.VlPillIconButton(
+                                    onClick = { showCreatePlaylistDialog = true },
+                                    icon = Icons.Filled.Add,
+                                    contentDescription = "Create playlist",
+                                )
                             }
-                        }
+                        },
                     )
 
                     // Вкладки отображаются, только если не выбран отдельный плейлист
@@ -144,49 +130,51 @@ fun MusicLibraryScreen(
                             stringResource(R.string.music_tab_all_tracks),
                             stringResource(R.string.music_tab_device)
                         )
-                        Box(
+                        val cs = MaterialTheme.colorScheme
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            if (uiExperiment) {
-                                val cs = MaterialTheme.colorScheme
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(50))
-                                        .background(cs.surfaceContainerHigh)
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    tabTitles.forEachIndexed { index, title ->
-                                        val isSelected = uiState.selectedTab == index
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(if (isSelected) cs.primary else Color.Transparent)
-                                                .clickable { viewModel.setTab(index) }
-                                                .padding(vertical = 10.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = title,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                NeumorphicLiquidSegmentedControl(
-                                    tabs = tabTitles,
-                                    selectedIndex = uiState.selectedTab,
-                                    onTabSelected = { viewModel.setTab(it) }
+                                .clip(CircleShape)
+                                .background(cs.surfaceContainerHigh, CircleShape)
+                                .border(
+                                    0.75.dp,
+                                    cs.outlineVariant.copy(alpha = 0.28f),
+                                    CircleShape,
                                 )
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            tabTitles.forEachIndexed { index, title ->
+                                val isSelected = uiState.selectedTab == index
+                                val pillBg by androidx.compose.animation.animateColorAsState(
+                                    targetValue = if (isSelected) cs.secondaryContainer else Color.Transparent,
+                                    animationSpec = androidx.compose.animation.core.tween(180),
+                                    label = "music_tab_bg_$index",
+                                )
+                                val pillFg by androidx.compose.animation.animateColorAsState(
+                                    targetValue = if (isSelected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                                    animationSpec = androidx.compose.animation.core.tween(180),
+                                    label = "music_tab_fg_$index",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(pillBg, CircleShape)
+                                        .clickable { viewModel.setTab(index) }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = pillFg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -318,7 +306,7 @@ private fun MusicSearchBar(
 ) {
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = LocalUiExperiment2612.current
+    val uiExperiment = true
     val shape = if (uiExperiment) RoundedCornerShape(50) else VlTheme.tokens.shapes.adapt(RoundedCornerShape(26.dp))
     val clearJelly = rememberLiquidJellyState()
 

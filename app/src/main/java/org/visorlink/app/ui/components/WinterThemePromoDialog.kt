@@ -220,24 +220,26 @@ fun WinterThemePromoDialog(
                             )
                         }
 
-                        // Живой Линк (LED-мордочка) в правом нижнем углу — моргает и реагирует на тап!
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF050B12).copy(alpha = 0.85f))
-                                .border(0.8.dp, cyberCyan.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            VlLedFace(
-                                expression = VlLedExpression.PARTY,
-                                interactive = true,
-                                dot = 1.45.dp,
-                                gap = 0.45.dp,
-                                color = cyberCyan,
-                            )
+                        // Живой Линк (LED-мордочка) — только в особых режимах (Protogen / Beast) без маскировки
+                        if (VlTheme.tokens.led != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF050B12).copy(alpha = 0.85f))
+                                    .border(0.8.dp, cyberCyan.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                VlLedFace(
+                                    expression = VlLedExpression.PARTY,
+                                    interactive = true,
+                                    dot = 1.45.dp,
+                                    gap = 0.45.dp,
+                                    color = cyberCyan,
+                                )
+                            }
                         }
                     }
 

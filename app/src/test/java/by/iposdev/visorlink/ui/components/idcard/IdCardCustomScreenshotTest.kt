@@ -74,7 +74,7 @@ class IdCardCustomScreenshotTest {
         val person = IdCardPerson("Иван Петров", "ivan_petrov", null)
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            VisorLinkTheme(appTheme = AppTheme.BIOLUME, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
+            VisorLinkTheme(appTheme = AppTheme.MATERIAL3_EXPRESSIVE, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.width(400.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                         VlIdCard(card, person, width = 360.dp, interactive = false, signature = signature)

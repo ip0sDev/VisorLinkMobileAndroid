@@ -63,7 +63,7 @@ fun VlSurface(
 ) {
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val isM3EExp = true
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()

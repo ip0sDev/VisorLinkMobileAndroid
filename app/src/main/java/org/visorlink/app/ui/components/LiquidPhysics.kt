@@ -131,7 +131,7 @@ fun rememberLiquidJellyState(
     stiffness: Float = 320f
 ): LiquidJellyState {
     val scope = rememberCoroutineScope()
-    val calmUi = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val calmUi = true
     val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion || calmUi
     return remember(softness, damping, stiffness, glitch) {
         LiquidJellyState(scope, softness, damping, stiffness, glitch)
@@ -319,7 +319,7 @@ fun rememberLiquidPopProgress(
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
     // Forge v2 и эксперимент 2612: без пружинного перелёта (liquidPopIn тогда не «желирует»)
-    val calmUi = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val calmUi = true
     val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion
 
     val progress by animateFloatAsState(
@@ -361,58 +361,7 @@ fun Modifier.liquidPopIn(
 fun Modifier.liquidPillCardSlideOut(
     index: Int,
     triggerKey: Any? = Unit
-): Modifier {
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) return this
-    val animProgress = remember(triggerKey) { Animatable(0f) }
-    val glitch = org.visorlink.app.ui.theme.VlTheme.tokens.glitchMotion
-    if (glitch) return terminalCardBoot(index, triggerKey)
-
-    LaunchedEffect(triggerKey) {
-        val delayMs = (index.coerceAtMost(8)) * 36L
-        if (delayMs > 0) {
-            delay(delayMs)
-        }
-        animProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.66f,
-                stiffness = 260f
-            )
-        )
-    }
-
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val travelPx = remember(density) { with(density) { 130.dp.toPx() } }
-
-    return this.graphicsLayer {
-        val p = animProgress.value
-        // Условие по модулю: пружина перелетает за 1, и ветка приземления с перелётом
-        // раньше никогда не выполнялась (p < 0.999 исключает p > 1)
-        if (kotlin.math.abs(p - 1f) > 0.001f) {
-            // Выезд сверху из-под пилюли вниз в свою позицию
-            translationY = (1f - p) * -travelPx
-
-            // Жидкий эффект деформации капли:
-            // В полёте карточка вытягивается вдоль вектора движения (scaleY > 1),
-            // а при пружинном перелёте (p > 1) упруго сплющивается и стабилизируется
-            val overshoot = p - 1f
-            if (p < 1f) {
-                val stretch = (1f - p) * 0.08f
-                scaleY = 1f + stretch
-                scaleX = 1f - (stretch * 0.45f)
-            } else {
-                scaleY = 1f - (overshoot * 0.12f)
-                scaleX = 1f + (overshoot * 0.08f)
-            }
-            alpha = (p * 2.2f).coerceIn(0f, 1f)
-        } else {
-            translationY = 0f
-            scaleX = 1f
-            scaleY = 1f
-            alpha = 1f
-        }
-    }
-}
+): Modifier = this
 
 /**
  * Forge v2: карточка проявляется каскадом по индексу и ровно доводится на место коротким

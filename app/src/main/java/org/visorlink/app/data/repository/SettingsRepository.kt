@@ -31,10 +31,7 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _appTheme = MutableStateFlow(
-        try { AppTheme.valueOf(prefs.getString(KEY_THEME, AppTheme.BIOLUME.name)!!).takeIf { it.selectable } ?: AppTheme.BIOLUME }
-        catch (e: Exception) { AppTheme.BIOLUME }
-    )
+    private val _appTheme = MutableStateFlow(AppTheme.Default)
     val appTheme: StateFlow<AppTheme> = _appTheme.asStateFlow()
 
     private val _themeMode = MutableStateFlow(ThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)!!))
@@ -86,8 +83,7 @@ class SettingsRepository(private val context: Context) : SharedPreferences.OnSha
         if (sharedPreferences == null || key == null) return
         when (key) {
             KEY_THEME -> {
-                val themeStr = sharedPreferences.getString(KEY_THEME, AppTheme.BIOLUME.name)
-                _appTheme.value = try { AppTheme.valueOf(themeStr!!).takeIf { it.selectable } ?: AppTheme.BIOLUME } catch (e: Exception) { AppTheme.BIOLUME }
+                _appTheme.value = AppTheme.Default
             }
             KEY_THEME_MODE -> _themeMode.value = ThemeMode.valueOf(sharedPreferences.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)!!)
             KEY_COLOR_PRESET -> _colorPreset.value = ColorPreset.valueOf(sharedPreferences.getString(KEY_COLOR_PRESET, ColorPreset.DEFAULT.name)!!)

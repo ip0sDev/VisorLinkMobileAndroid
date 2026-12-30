@@ -156,7 +156,7 @@ class IdSkinScreenshotTest {
     @After
     fun stopDi() = stopKoin()
 
-    private fun scene(theme: AppTheme = AppTheme.BIOLUME, dark: Boolean = true, content: @Composable () -> Unit) {
+    private fun scene(theme: AppTheme = AppTheme.MATERIAL3_EXPRESSIVE, dark: Boolean = true, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             VisorLinkTheme(appTheme = theme, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, setStatusBarColor = false) {
@@ -181,11 +181,11 @@ class IdSkinScreenshotTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/idskin_inventory_$name.png")
     }
 
-    @Test fun inventoryBiolumeDark() = inventory(AppTheme.BIOLUME, true, "biolume_dark")
+    @Test fun inventoryBiolumeDark() = inventory(AppTheme.MATERIAL3_EXPRESSIVE, true, "biolume_dark")
 
-    @Test fun inventoryBiolumeLight() = inventory(AppTheme.BIOLUME, false, "biolume_light")
+    @Test fun inventoryBiolumeLight() = inventory(AppTheme.MATERIAL3_EXPRESSIVE, false, "biolume_light")
 
-    @Test fun inventoryForgeProtogen() = inventory(AppTheme.FORGE_PROTOGEN, true, "forge_protogen")
+    @Test fun inventoryForgeProtogen() = inventory(AppTheme.MATERIAL3_EXPRESSIVE, true, "forge_protogen")
 
     @Test
     fun inventoryCooldownOldCard() {
@@ -271,7 +271,7 @@ class IdSkinScreenshotTest {
     /** Выбор режима и поле модели с кнопкой «Сохранить» (как в настройках «ID-карта»). */
     @Test
     fun modeOptionsForge() {
-        scene(AppTheme.FORGE_PROTOGEN) {
+        scene(AppTheme.MATERIAL3_EXPRESSIVE) {
             Column(Modifier.width(400.dp).padding(vertical = 8.dp)) {
                 VlSettingsSection(title = "Режим карты") {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

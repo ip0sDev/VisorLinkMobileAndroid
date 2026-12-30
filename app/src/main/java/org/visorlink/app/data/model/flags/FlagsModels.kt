@@ -35,8 +35,6 @@ data class AppFlags(
     val serverClaims: Map<String, Any?> = emptyMap(),
     val localOverrides: Map<String, Boolean> = emptyMap(),
     val isDebug: Boolean = BuildConfig.DEBUG,
-    /** Принято ли финальное обновление интерфейса (`2026_visual_refresh_final`). Сбрасывается только в меню разработчика. */
-    val visualRefreshFinalAccepted: Boolean = false,
 ) {
     /** `test_flag` с сервера: открывает Flag Flipper. Переопределение не учитывается в релизе — иначе им можно запереть себя снаружи. */
     val testFlag: Boolean get() = if (isDebug) (overrideOf(TEST_FLAG) ?: serverValue(TEST_FLAG)) else serverValue(TEST_FLAG)
@@ -68,66 +66,11 @@ data class AppFlags(
     /** «Сигнал» — вкладка нижней навигации вместо раздела в настройках; слот забирает у профиля (MainScreen). */
     val signalNavbar: Boolean get() = isEnabled(SIGNAL_TAB)
 
-    /** Заработок Bits за шаги: карточка во «Сигнале» и сэмплирование счётчика. */
-    val stepActivities: Boolean get() = isEnabled(STEP_ACTIVITIES)
-
     /** Новогодняя тема оформления (снег, северное сияние, зимний Линк и Shake-to-Snowglobe). */
     val winterTheme: Boolean get() = isEnabled(WINTER_THEME)
 
     /** Итоги года VisorLink Wrapped (баннер на главном экране и полноэкранная презентация). */
     val wrapped: Boolean get() = isEnabled(WRAPPED)
-
-    /** Объединённый редизайн мобильного UI (`2612` + `2613` — M3 Expressive × VisorLink). */
-    val designM3eRefresh: Boolean
-        get() {
-            if (visualRefreshFinalAccepted) return true
-            val override = overrideOf(DESIGN_M3E_REFRESH)
-            val serverOn = when (val v = serverClaims[DESIGN_M3E_REFRESH]) {
-                is Boolean -> v
-                is Number -> v.toInt() > 0
-                is String -> v.trim().toIntOrNull()?.let { it > 0 } ?: v.equals("true", ignoreCase = true)
-                else -> false
-            }
-            if (isDebug) return override ?: serverOn
-            if (!serverOn) return false
-            return override ?: true
-        }
-
-    /** Парящие пилюли в шапке главного экрана (лого/заголовок и все кнопки действий). */
-    val chatListPillRefresh: Boolean
-        get() = if (visualRefreshFinalAccepted) true else isEnabled(CHAT_LIST_PILL_REFRESH)
-
-    /**
-     * Число декабря 2026 года, заданное флагом Hermes `2026_visual_refresh_final` (например, 31 — или раньше для тестов).
-     * В этот день экран включения нового дизайна добавляется после новогоднего подарка;
-     * после этого числа — всплывает отдельным попапом.
-     */
-    val visualRefreshFinalDay: Int?
-        get() = when (val v = serverClaims[VISUAL_REFRESH_FINAL]) {
-            is Number -> v.toInt().takeIf { it in 1..31 }
-            is String -> v.trim().toIntOrNull()?.takeIf { it in 1..31 }
-            else -> null
-        }
-
-    /** Сегодня ровно число декабря 2026 из `2026_visual_refresh_final`. */
-    fun isVisualRefreshFinalToday(cal: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
-        val day = visualRefreshFinalDay ?: return false
-        return cal.get(java.util.Calendar.YEAR) == 2026 &&
-            cal.get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER &&
-            cal.get(java.util.Calendar.DAY_OF_MONTH) == day
-    }
-
-    /** Текущая дата строго позже числа декабря 2026 из `2026_visual_refresh_final`. */
-    fun isVisualRefreshFinalAfterDay(cal: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
-        val day = visualRefreshFinalDay ?: return false
-        val year = cal.get(java.util.Calendar.YEAR)
-        val month = cal.get(java.util.Calendar.MONTH)
-        val dom = cal.get(java.util.Calendar.DAY_OF_MONTH)
-        return year > 2026 || (year == 2026 && month == java.util.Calendar.DECEMBER && dom > day)
-    }
-
-    /** Алиас для существующих экранов — теперь управляется единым флагом `design_m3e_refresh`. */
-    val uiExperimentAny: Boolean get() = designM3eRefresh
 
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
@@ -183,12 +126,8 @@ data class AppFlags(
         const val SERVICE_MODE = "service_mode_enabled"
         const val PROFILE_NAVBAR = "enable_profile_navbar"
         const val SIGNAL_TAB = "enable_signal_tab"
-        const val STEP_ACTIVITIES = "enable_step_activities"
         const val WINTER_THEME = "winter_theme_enabled"
         const val WRAPPED = "wrapped_enabled"
-        const val DESIGN_M3E_REFRESH = "design_m3e_refresh"
-        const val CHAT_LIST_PILL_REFRESH = "chat_list_pill_refresh"
-        const val VISUAL_REFRESH_FINAL = "2026_visual_refresh_final"
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"
@@ -202,11 +141,8 @@ data class AppFlags(
             SERVICE_MODE,
             PROFILE_NAVBAR,
             SIGNAL_TAB,
-            STEP_ACTIVITIES,
             WINTER_THEME,
             WRAPPED,
-            DESIGN_M3E_REFRESH,
-            CHAT_LIST_PILL_REFRESH,
             AEGIS_DEBUG,
         )
 
@@ -217,6 +153,12 @@ data class AppFlags(
             "id_cards_enabled",
             "vl_ui_expirement_2612",
             "vl_ui_expirement_2613",
+            "design_m3e_refresh",
+            "chat_list_pill_refresh",
+            "2026_visual_refresh_final",
+            "enable_step_activities",
+            "enable_saved_crypto_v2",
+            "2fa_enabled",
         )
 
         fun canonical(key: String): String = if (key in AEGIS_DEBUG_ALIASES) AEGIS_DEBUG else key

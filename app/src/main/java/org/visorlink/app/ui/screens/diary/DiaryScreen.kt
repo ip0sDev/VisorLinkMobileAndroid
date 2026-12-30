@@ -40,8 +40,6 @@ import org.visorlink.app.ui.components.diary.*
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.liquidPillCardSlideOut
 import org.visorlink.app.ui.components.rememberLiquidJellyState
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.ThemeViewModel
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.itemFadeSpec
@@ -65,8 +63,8 @@ fun DiaryScreen(
     val haptic = rememberHaptic()
     val hapticEnabled by themeViewModel.hapticEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
     val fabJelly = rememberLiquidJellyState(softness = 0.12f, damping = 0.65f, stiffness = 320f)
@@ -132,33 +130,25 @@ fun DiaryScreen(
 
 
     val exportChooserTitle = stringResource(R.string.diary_export_chooser)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val isDiaryScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            VlTopAppBar(
-                modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(topBarJelly),
-                title = {
-                    Text(
-                        stringResource(R.string.diary_title),
-                        fontWeight = if (uiExperiment && isM3E) FontWeight.Black else FontWeight.Bold
-                    )
+            org.visorlink.app.ui.components.VlPillTopBar(
+                title = stringResource(R.string.diary_title),
+                leadingIcon = androidx.compose.material.icons.Icons.Outlined.EditNote,
+                onNavigateBack = {
+                    haptic.perform(HapticType.CLICK, hapticEnabled)
+                    onNavigateBack()
                 },
-                navigationIcon = {
-                    org.visorlink.app.ui.components.VlTopAppBarButton(onClick = {
-                        haptic.perform(HapticType.CLICK, hapticEnabled)
-                        if (!uiExperiment) topBarJelly.press(0.06f)
-                        onNavigateBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
-                    }
-                },
+                isScrolled = isDiaryScrolled,
                 actions = {
-                    val exportJelly = rememberLiquidJellyState()
-                    org.visorlink.app.ui.components.VlTopAppBarButton(
+                    org.visorlink.app.ui.components.VlPillIconButton(
                         onClick = {
                             haptic.perform(HapticType.CLICK, hapticEnabled)
-                            if (!uiExperiment) exportJelly.pulse(0.12f)
                             val xml = viewModel.exportToXml()
                             val sendIntent = Intent().apply {
                                 action = Intent.ACTION_SEND
@@ -168,11 +158,10 @@ fun DiaryScreen(
                             val shareIntent = Intent.createChooser(sendIntent, exportChooserTitle)
                             context.startActivity(shareIntent)
                         },
-                        modifier = if (uiExperiment) Modifier else Modifier.liquidJelly(exportJelly)
-                    ) {
-                        Icon(Icons.Default.Share, stringResource(R.string.diary_action_export))
-                    }
-                }
+                        icon = androidx.compose.material.icons.Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.diary_action_export),
+                    )
+                },
             )
         },
         floatingActionButton = {
@@ -217,6 +206,7 @@ fun DiaryScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

@@ -61,12 +61,6 @@ class VlShowcaseScreenshotTest(
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> = listOf(
-            arrayOf("showcase_biolume_dark", AppTheme.BIOLUME, true),
-            arrayOf("showcase_biolume_light", AppTheme.BIOLUME, false),
-            arrayOf("showcase_forge_protogen", AppTheme.FORGE_PROTOGEN, true),
-            arrayOf("showcase_forge_protogen_light", AppTheme.FORGE_PROTOGEN, false),
-            arrayOf("showcase_forge_beast", AppTheme.FORGE_BEAST, true),
-            arrayOf("showcase_forge_beast_light", AppTheme.FORGE_BEAST, false),
             arrayOf("showcase_m3e_dark", AppTheme.MATERIAL3_EXPRESSIVE, true),
             arrayOf("showcase_m3e_light", AppTheme.MATERIAL3_EXPRESSIVE, false),
         )

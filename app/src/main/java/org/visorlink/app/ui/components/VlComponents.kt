@@ -581,7 +581,7 @@ fun VlSegmentedControl(
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val isM3EExp = true
     val shape = if (isM3EExp) CircleShape else tokens.shapes.pill
     val itemShape: Shape = if (isM3EExp) CircleShape else tokens.shapes.pill
 
@@ -771,8 +771,7 @@ fun VlSettingsSection(
     val titleColor = if (isPremium) Color(0xFFC5A059) else cs.primary
 
     // Editorial Glass (2612) или Material 3 Expressive (2613)
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val isM3E = true
         val isDark = cs.surface.luminance() < 0.5f
         val sectionShape = remember(isM3E) { RoundedCornerShape(if (isM3E) 28.dp else 22.dp) }
         val sectionBg = if (isM3E) {
@@ -884,88 +883,6 @@ fun VlSettingsSection(
                 }
             }
         }
-        return
-    }
-
-    Column(modifier = modifier) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 28.dp, top = 26.dp, bottom = 8.dp, end = 28.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val tokens = VlTheme.tokens
-            val led = tokens.led
-            if (tokens.isForge) {
-                org.visorlink.app.ui.components.led.VlLedDot(
-                    size = 5.dp,
-                    color = if (isPremium) Color(0xFFC5A059) else (led?.color ?: cs.primary),
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                Text(
-                    title.uppercase(),
-                    color = cs.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Text(
-                    title,
-                    color = titleColor,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    letterSpacing = 1.2.sp,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (isPremium) {
-                Icon(
-                    Icons.Default.WorkspacePremium,
-                    contentDescription = null,
-                    tint = Color(0xFFC5A059),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        val tokens = VlTheme.tokens
-        val sectionShape = tokens.shapes.rounded(32.dp)
-        val isDark = cs.surface.luminance() < 0.5f
-
-        val cardBrush = remember(isDark, cs) {
-            val top = if (isDark) cs.surfaceContainer.copy(alpha = 0.95f) else cs.surfaceContainerLow.copy(alpha = 0.98f)
-            val bottom = if (isDark) cs.surfaceContainerLow.copy(alpha = 0.88f) else cs.surfaceContainer.copy(alpha = 0.92f)
-            Brush.verticalGradient(listOf(top, bottom))
-        }
-        val cardBorder = remember(isDark, cs) {
-            val topHighlight = if (isDark) cs.outlineVariant.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.60f)
-            val bottomShadow = if (isDark) cs.outlineVariant.copy(alpha = 0.04f) else cs.outlineVariant.copy(alpha = 0.12f)
-            BorderStroke(1.dp, Brush.verticalGradient(listOf(topHighlight, bottomShadow)))
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .then(
-                    if (tokens.structure.enabled) Modifier.vlRaised(tokens.structure, sectionShape)
-                    else Modifier
-                )
-                .clip(sectionShape)
-                .background(cardBrush, sectionShape)
-                .border(cardBorder, sectionShape)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
-                content()
-            }
-        }
-    }
 }
 
 // ── VlSettingsItem ───────────────────────────────────────────────────────────
@@ -998,8 +915,7 @@ fun VlSettingsItem(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     // Editorial Glass (2612) или Material 3 Expressive (2613)
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current) {
-        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val isM3E = true
         val canInteract = onClick != null || onLongClick != null
         val m3eIconCorner by androidx.compose.animation.core.animateDpAsState(
             targetValue = if (isPressed && canInteract) 10.dp else 19.dp,
@@ -1096,64 +1012,6 @@ fun VlSettingsItem(
                 )
             }
         }
-        return
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // Нажатая/фокусная строка подсвечивается заливкой, без ряби (F vl_settings.dart:124)
-            .background(if (isPressed || isFocused) cs.onSurface.copy(alpha = 0.06f) else Color.Transparent)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = onClick != null || onLongClick != null,
-                onClick = { if (onClick != null) { haptic.perform(HapticType.CLICK, hapticEnabled); onClick() } },
-                onLongClick = onLongClick?.let { action ->
-                    {
-                        haptic.perform(HapticType.LONG_PRESS, hapticEnabled)
-                        action()
-                    }
-                },
-            ),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Forge: градиентный значок; Biolume/M3E — иконка в плашке 42×42 (F vl_settings.dart:130-136)
-            if (tokens.isForge) {
-                VlGlyph(
-                    icon = icon,
-                    color = iconColor,
-                    destructive = isDestructive,
-                    size = 42.dp
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(iconShape)
-                        .background(color.copy(alpha = 0.16f), iconShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = if (isDestructive) color else cs.onSurface)
-                subtitle?.let { Text(it, color = cs.onSurfaceVariant, fontSize = 13.sp) }
-            }
-            if (trailing != null) trailing()
-            else if (onClick != null) Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open $title",
-                tint = cs.onSurfaceVariant.copy(alpha = 0.5f)
-            )
-        }
-    }
 }
 
 // ── VlOptionRow ──────────────────────────────────────────────────────────────
@@ -1173,7 +1031,7 @@ fun VlOptionRow(
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val tokens = VlTheme.tokens
-    val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val isM3EExp = true
     val iconShape = if (isM3EExp) CircleShape else tokens.shapes.rounded(14.dp)
 
     val interactionSource = remember { MutableInteractionSource() }

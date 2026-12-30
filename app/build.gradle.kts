@@ -18,7 +18,7 @@ val commitId: String = if (project.hasProperty("commitId")) {
         isIgnoreExitValue = true
     }.standardOutput.asText.map { it.trim() }.getOrElse("")
 }
-val currentChannel = "RELEASE"
+val currentChannel = "CANARY"
 
 android {
     namespace = "org.visorlink.app"
@@ -28,12 +28,12 @@ android {
         applicationId = "org.visorlink.app"
         minSdk = 30
         targetSdk = 37
-        versionCode = 260
-        versionName = "5.2.00"
+        versionCode = 263
+        versionName = "5.2.03"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("long", "BUILD_TIMESTAMP", "${System.currentTimeMillis()}L")
-        buildConfigField("String", "CHANNEL", "\"RELEASE\"")
-        buildConfigField("boolean", "InternalBuild", "false")
+        buildConfigField("String", "CHANNEL", "\"CANARY\"")
+        buildConfigField("boolean", "InternalBuild", "true")
         buildConfigField("String", "CommitID", "\"$commitId\"")
     }
 

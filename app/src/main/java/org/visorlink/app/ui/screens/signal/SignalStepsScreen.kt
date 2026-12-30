@@ -45,7 +45,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,8 +78,6 @@ import org.visorlink.app.ui.components.VlCard
 import org.visorlink.app.ui.components.VlTopAppBar
 import org.visorlink.app.ui.components.VlTopAppBarButton
 import org.visorlink.app.ui.components.led.VlLedDot
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -104,8 +101,8 @@ fun SignalStepsScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     var showConsent by remember { mutableStateOf(false) }
     var showDisable by remember { mutableStateOf(false) }
@@ -119,36 +116,22 @@ fun SignalStepsScreen(
     Scaffold(
         containerColor = cs.background,
         topBar = {
-            if (uiExperiment) {
-                VlTopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.step_card_title),
-                            fontWeight = if (isM3E) FontWeight.Black else FontWeight.Bold
+            VlTopAppBar(
+                title = {
+                    Text(
+                        stringResource(R.string.step_card_title),
+                        fontWeight = if (isM3E) FontWeight.Black else FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    VlTopAppBarButton(onClick = onNavigateBack) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.signal_back)
                         )
-                    },
-                    navigationIcon = {
-                        VlTopAppBarButton(onClick = onNavigateBack) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.signal_back)
-                            )
-                        }
                     }
-                )
-            } else {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.step_card_title)) },
-                    navigationIcon = {
-                        VlTopAppBarButton(onClick = onNavigateBack) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.signal_back)
-                            )
-                        }
-                    }
-                )
-            }
+                }
+            )
         }
     ) { innerPadding ->
         Column(
@@ -160,7 +143,10 @@ fun SignalStepsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            LinkStepsCard(ui)
+            // Линк и LED-визор показываются только в особых режимах (Protogen / Beast) без маскировки
+            if (VlTheme.tokens.led != null) {
+                LinkStepsCard(ui)
+            }
 
             val isDark = cs.surface.luminance() < 0.5f
             val cardShape = RoundedCornerShape(if (isM3E) 28.dp else 22.dp)

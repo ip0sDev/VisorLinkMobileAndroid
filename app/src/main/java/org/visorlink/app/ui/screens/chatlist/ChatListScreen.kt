@@ -37,10 +37,7 @@ import org.visorlink.app.ui.components.VlAmbientGlow
 import org.visorlink.app.ui.components.vlHazeSource
 import org.visorlink.app.ui.components.vlBackdropBlur
 import org.visorlink.app.ui.components.isVlMatte
-import org.visorlink.app.ui.components.VlBarBrandText
 import org.visorlink.app.ui.components.VlBrandLogoMark
-import org.visorlink.app.ui.components.VlTopAppBar
-import org.visorlink.app.ui.components.VlTopAppBarButton
 import org.visorlink.app.ui.components.progressiveEdgeBlur
 import org.visorlink.app.ui.components.chatlist.*
 import org.visorlink.app.ui.theme.*
@@ -102,7 +99,6 @@ fun ChatListScreen(
     var showIonReveal by remember { mutableStateOf(false) }
     var showFrostReveal by remember { mutableStateOf(false) }
     var showNyBitsReveal by remember { mutableStateOf(false) }
-    var showVisualRefreshFinal by remember { mutableStateOf(false) }
 
     // Автозапуск новогоднего показа 31 декабря при входе в приложение (один раз за сессию)
     val nyBitsRepo: org.visorlink.app.data.repository.NewYearBitsRepository = org.koin.compose.koinInject()
@@ -122,8 +118,8 @@ fun ChatListScreen(
     val triggerKey = remember(isActive, chats.isEmpty()) { "${isActive}_${chats.isNotEmpty()}" }
 
     val isLed = VlTheme.tokens.led != null
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     val totalUnread = remember(chats, viewModel.currentUid) {
         chats.sumOf { it.unreadCountFor(viewModel.currentUid) }
     }
@@ -133,19 +129,6 @@ fun ChatListScreen(
     val flagsRepo: org.visorlink.app.data.repository.FlagsRepository = org.koin.compose.koinInject()
     val wrappedRepo: org.visorlink.app.data.repository.WrappedRepository = org.koin.compose.koinInject()
     val appFlags by flagsRepo.flags.collectAsStateWithLifecycle()
-
-    // После выставленного числа в Hermes `2026_visual_refresh_final` попап улучшения интерфейса
-    // выскакивает сам вне подарочного показа, пока пользователь не нажмёт «Поехали!».
-    LaunchedEffect(appFlags.visualRefreshFinalDay, appFlags.visualRefreshFinalAccepted) {
-        if (
-            appFlags.isVisualRefreshFinalAfterDay() &&
-            !appFlags.visualRefreshFinalAccepted &&
-            !org.visorlink.app.ui.gift.VisualRefreshFinalAutoLaunch.wasShown()
-        ) {
-            org.visorlink.app.ui.gift.VisualRefreshFinalAutoLaunch.markShown()
-            showVisualRefreshFinal = true
-        }
-    }
 
     var wrappedData by remember { mutableStateOf<org.visorlink.app.data.model.WrappedData?>(null) }
     var wrappedDismissed by remember(viewModel.currentUid) {
@@ -209,7 +192,7 @@ fun ChatListScreen(
                 }
             }
 
-            val pillRefresh = LocalChatListPillRefresh.current
+            val pillRefresh = true
             if (pillRefresh) {
                 val cs = MaterialTheme.colorScheme
                 val isDarkBar = cs.surface.luminance() < 0.5f
@@ -329,176 +312,9 @@ fun ChatListScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         org.visorlink.app.ui.idcard.MaskToolbarButton()
-                        if (!uiExperiment) {
-                            Surface(
-                                onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSearch() },
-                                shape = pillShape,
-                                color = pillBg,
-                                shadowElevation = 6.dp,
-                                border = pillBorder,
-                                modifier = Modifier.size(44.dp).clip(pillShape).vlBackdropBlur(),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
-                                }
-                            }
-                            Surface(
-                                onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() },
-                                shape = pillShape,
-                                color = pillBg,
-                                shadowElevation = 6.dp,
-                                border = pillBorder,
-                                modifier = Modifier.size(44.dp).clip(pillShape).vlBackdropBlur(),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
-                                }
-                            }
-                            if (showProfileButton) {
-                                Surface(
-                                    shape = pillShape,
-                                    color = pillBg,
-                                    shadowElevation = 6.dp,
-                                    border = pillBorder,
-                                    modifier = Modifier.clip(pillShape).vlBackdropBlur().padding(2.dp),
-                                ) {
-                                    AvatarChip(
-                                        avatarUrl = currentUser?.avatarUrl,
-                                        displayName = currentUser?.displayName ?: "",
-                                        hapticEnabled = hapticEnabled,
-                                        onClick = { onOpenProfile() },
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
-            } else VlTopAppBar(
-                modifier = Modifier.liquidJelly(topBarJelly),
-                title = {
-                    Column {
-                        if (uiExperiment) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                VlBrandLogoMark(size = if (isM3E) 36.dp else 34.dp)
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    fontSize = if (isM3E) 25.sp else 23.sp,
-                                    fontWeight = if (isM3E) FontWeight.Black else FontWeight.ExtraBold,
-                                    letterSpacing = if (isM3E) (-0.6).sp else (-0.4).sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (totalUnread > 0) {
-                                    Spacer(Modifier.width(8.dp))
-                                    if (isM3E) {
-                                        Surface(
-                                            shape = androidx.compose.foundation.shape.CircleShape,
-                                            color = MaterialTheme.colorScheme.tertiaryContainer
-                                        ) {
-                                            Text(
-                                                text = if (totalUnread > 99) "99+" else totalUnread.toString(),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    } else {
-                                        ChatUnreadBadge(count = totalUnread)
-                                    }
-                                }
-                            }
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                VlBrandLogoMark(size = 34.dp)
-                                Spacer(Modifier.width(9.dp))
-                                VlBarBrandText(stringResource(R.string.app_name))
-                            }
-                        }
-                        if (uiExperiment) {
-                            // В редизайне подзаголовок показываем только при проблемах или синхронизации сети
-                            AnimatedVisibility(
-                                visible = syncState != SyncState.SYNCED,
-                                enter = expandVertically(tween(150)) + fadeIn(tween(150)),
-                                exit = shrinkVertically(tween(120)) + fadeOut(tween(100))
-                            ) {
-                                val (statusText, statusColor) = when (syncState) {
-                                    SyncState.WAITING_FOR_NETWORK -> stringResource(R.string.status_waiting_for_network) to MaterialTheme.colorScheme.error
-                                    SyncState.CONNECTING -> stringResource(R.string.status_connecting) to MaterialTheme.colorScheme.primary
-                                    SyncState.UPDATING -> stringResource(R.string.status_updating) to MaterialTheme.colorScheme.primary
-                                    SyncState.SYNCED -> "" to MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = statusColor
-                                )
-                            }
-                        } else {
-                            AnimatedVisibility(
-                                visible = !isScrolled,
-                                enter = expandVertically(
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
-                                ) + fadeIn(tween(200)),
-                                exit = shrinkVertically(tween(150)) + fadeOut(tween(100))
-                            ) {
-                                AnimatedContent(
-                                    targetState = syncState,
-                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
-                                    label = "chatlist_sync_status"
-                                ) { state ->
-                                    val (statusText, statusColor) = when (state) {
-                                        SyncState.WAITING_FOR_NETWORK -> stringResource(R.string.status_waiting_for_network) to MaterialTheme.colorScheme.error
-                                        SyncState.CONNECTING -> stringResource(R.string.status_connecting) to MaterialTheme.colorScheme.primary
-                                        SyncState.UPDATING -> stringResource(R.string.status_updating) to MaterialTheme.colorScheme.primary
-                                        SyncState.SYNCED -> {
-                                            val text = if (chats.isEmpty()) "" else {
-                                                val count = chats.size
-                                                pluralStringResource(
-                                                    R.plurals.chatlist_chats_count,
-                                                    count,
-                                                    count
-                                                )
-                                            }
-                                            text to MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                    }
-
-                                    Text(
-                                        text = statusText,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = statusColor
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                actions = {
-                    // Mask Mode: маска до выключения / индикатор «Маска до 18:30» (спека §8)
-                    org.visorlink.app.ui.idcard.MaskToolbarButton()
-
-                    // В редизайне V2 поиск перенесён во встроенную пилюлю под шапкой, а настройки/профиль — в док
-                    if (!uiExperiment) {
-                        VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSearch() }) {
-                            Icon(Icons.Default.Search, stringResource(R.string.action_search), modifier = Modifier.size(20.dp))
-                        }
-
-                        VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenSettings() }) {
-                            Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title), modifier = Modifier.size(20.dp))
-                        }
-
-                        if (showProfileButton) {
-                            AvatarChip(
-                                avatarUrl = currentUser?.avatarUrl,
-                                displayName = currentUser?.displayName ?: "",
-                                hapticEnabled = hapticEnabled,
-                                onClick = { onOpenProfile() }
-                            )
-                        }
-                    }
-                }
-            )
+            }
         },
         floatingActionButton = {
             Box(modifier = Modifier.padding(bottom = if (uiExperiment) 82.dp else 80.dp)) {
@@ -1028,11 +844,6 @@ fun ChatListScreen(
     if (showNyBitsReveal) {
         org.visorlink.app.ui.gift.NewYearBitsReveal(
             onDismiss = { showNyBitsReveal = false }
-        )
-    }
-    if (showVisualRefreshFinal) {
-        org.visorlink.app.ui.gift.VisualRefreshFinalDialog(
-            onDismiss = { showVisualRefreshFinal = false }
         )
     }
     if (showWrappedOverlay && wrappedData != null) {

@@ -129,12 +129,13 @@ internal fun ExperimentSettingsContent(
     onHideDevSettings: () -> Unit,
     onRequestLogout: () -> Unit,
     onRequestDeleteAccount: () -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
     val cs = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
-    val isM3E = LocalUiExperiment2613.current
+    val isM3E = true
 
     val discoverEnabled by themeViewModel.discoverEnabled.collectAsStateWithLifecycle()
     val musicEnabled by themeViewModel.musicEnabled.collectAsStateWithLifecycle()
@@ -145,11 +146,7 @@ internal fun ExperimentSettingsContent(
     var showLanguageSheet by remember { mutableStateOf(false) }
 
     val themeLabel = when (currentTheme) {
-        AppTheme.BIOLUME -> "Biolume"
         AppTheme.MATERIAL3_EXPRESSIVE -> "Material 3"
-        AppTheme.FORGE_PROTOGEN -> "Forge (Protogen)"
-        AppTheme.FORGE_BEAST -> "Forge (Beast)"
-        else -> currentTheme.name
     }
     val langLabel = when (currentLang) {
         AppLanguage.SYSTEM -> stringResource(R.string.settings_language_system)
@@ -160,7 +157,8 @@ internal fun ExperimentSettingsContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .vlHazeSource()
+            .verticalScroll(scrollState)
     ) {
         Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 8.dp))
 
@@ -454,15 +452,17 @@ internal fun ExperimentSettingsContent(
             )
 
             if (!idModeState.enabled) {
-                VlSettingsItem(
-                    icon = Icons.Rounded.Layers,
-                    iconColor = cs.primary,
-                    title = stringResource(R.string.settings_style_row_title),
-                    index = 0,
-                    total = 4,
-                    trailing = { ValueChevron(themeLabel) },
-                    onClick = { showThemeSheet = true }
-                )
+                if (AppTheme.selectableEntries.size > 1) {
+                    VlSettingsItem(
+                        icon = Icons.Rounded.Layers,
+                        iconColor = cs.primary,
+                        title = stringResource(R.string.settings_style_row_title),
+                        index = 0,
+                        total = 4,
+                        trailing = { ValueChevron(themeLabel) },
+                        onClick = { showThemeSheet = true }
+                    )
+                }
             }
 
             // Компактная строка выбора акцента (только в Biolume / M3E)
@@ -976,40 +976,13 @@ internal fun ExperimentSettingsContent(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
                 VlOptionRow(
-                    icon = Icons.Rounded.Layers,
-                    label = "Biolume",
-                    desc = stringResource(R.string.theme_biolume_desc),
-                    selected = currentTheme == AppTheme.BIOLUME,
-                    index = 0,
-                    total = 4,
-                    onClick = { themeViewModel.setTheme(AppTheme.BIOLUME); showThemeSheet = false }
-                )
-                VlOptionRow(
                     icon = Icons.Rounded.AutoAwesome,
                     label = "Material 3 Expressive",
                     desc = stringResource(R.string.theme_m3e_desc),
                     selected = currentTheme == AppTheme.MATERIAL3_EXPRESSIVE,
-                    index = 1,
-                    total = 4,
+                    index = 0,
+                    total = 1,
                     onClick = { themeViewModel.setTheme(AppTheme.MATERIAL3_EXPRESSIVE); showThemeSheet = false }
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.Memory,
-                    label = "Forge (Protogen)",
-                    desc = "Холодный неон, Clean Room днём",
-                    selected = currentTheme == AppTheme.FORGE_PROTOGEN,
-                    index = 2,
-                    total = 4,
-                    onClick = { themeViewModel.setTheme(AppTheme.FORGE_PROTOGEN); showThemeSheet = false }
-                )
-                VlOptionRow(
-                    icon = Icons.Rounded.Memory,
-                    label = "Forge (Beast)",
-                    desc = "Тёплый янтарный неон",
-                    selected = currentTheme == AppTheme.FORGE_BEAST,
-                    index = 3,
-                    total = 4,
-                    onClick = { themeViewModel.setTheme(AppTheme.FORGE_BEAST); showThemeSheet = false }
                 )
             }
         }
@@ -1143,7 +1116,7 @@ private fun BentoQuickTile(
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
-    val isM3E = LocalUiExperiment2613.current
+    val isM3E = true
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -1266,7 +1239,7 @@ private fun ThemeModeSegmentedRow(
     onSelect: (ThemeMode) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val isM3E = LocalUiExperiment2613.current
+    val isM3E = true
     val modes = listOf(
         Triple(ThemeMode.SYSTEM, Icons.Rounded.BrightnessAuto, stringResource(R.string.settings_dark_system)),
         Triple(ThemeMode.LIGHT, Icons.Rounded.LightMode, stringResource(R.string.settings_dark_light)),

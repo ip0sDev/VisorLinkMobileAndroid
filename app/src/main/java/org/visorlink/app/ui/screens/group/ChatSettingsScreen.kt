@@ -352,7 +352,7 @@ fun ChatSettingsScreen(
         }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
-            val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+            val uiExperiment = true
             // Tab row
             if (uiExperiment) {
                 val cs = MaterialTheme.colorScheme
@@ -573,7 +573,7 @@ private fun InfoTab(
                 SettingsSectionHeader(stringResource(R.string.settings_section_invite_link))
             }
             item {
-                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+                val uiExperiment = true
                 val cs = MaterialTheme.colorScheme
                 val isDark = cs.surface.luminance() < 0.5f
                 val cardShape = if (uiExperiment) RoundedCornerShape(22.dp) else MaterialTheme.shapes.large
@@ -1153,7 +1153,7 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val uiExperiment = true
     if (uiExperiment) {
         val cs = MaterialTheme.colorScheme
         val isDark = cs.surface.luminance() < 0.5f

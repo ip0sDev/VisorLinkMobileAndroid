@@ -39,8 +39,8 @@ fun VlAmbientGlow(
 
     val tokens = VlTheme.tokens
     // В экспериментальных режимах отключаем постоянную 60fps-анимацию фоновых пятен,
-    // чтобы они не дергали Haze-блюр на статичных экранах
-    if (tokens.reduceMotion || tokens.isForge || org.visorlink.app.ui.theme.LocalUiExperiment2612.current) return
+    // Отключено для чистого M3E дизайна без лишнего перерисовывания Haze-блюра на статичных экранах
+    return
 
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f

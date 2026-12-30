@@ -101,8 +101,6 @@ import org.visorlink.app.ui.idcard.rememberCountdown
 import org.visorlink.app.ui.idcard.skinErrorText
 import org.visorlink.app.ui.idcard.wearer
 import org.visorlink.app.ui.theme.IdCardMaterials
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
 import org.visorlink.app.utils.rememberHaptic
@@ -131,8 +129,8 @@ fun IdCardSettingsScreen(
     val cardState by viewModel.card.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     Scaffold(
         containerColor = cs.background,

@@ -25,6 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -124,14 +130,15 @@ fun FeedScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            VlTopAppBar(
-                title = { Text(stringResource(R.string.feed_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    org.visorlink.app.ui.components.VlTopAppBarButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+            val isFeedScrolled = (uiState.tab == FeedTab.SUBSCRIPTIONS && postsListState.firstVisibleItemIndex > 0) ||
+                (uiState.tab == FeedTab.CURATED && curatedListState.firstVisibleItemIndex > 0)
+            org.visorlink.app.ui.components.VlPillTopBar(
+                title = stringResource(R.string.feed_title),
+                leadingIcon = Icons.Rounded.Explore,
+                onNavigateBack = onNavigateBack,
+                isScrolled = isFeedScrolled,
             )
         },
     ) { padding ->
@@ -148,13 +155,61 @@ fun FeedScreen(
             }
 
             Column(Modifier.fillMaxSize()) {
-                VlSegmentedControl(
-                    labels = listOf(stringResource(R.string.feed_tab_subscriptions), stringResource(R.string.feed_tab_curated)),
-                    selectedIndex = uiState.tab.ordinal,
-                    onSelected = { viewModel.selectTab(FeedTab.entries[it]) },
-                    hapticEnabled = hapticEnabled,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                val cs = MaterialTheme.colorScheme
+                val haptic = org.visorlink.app.utils.rememberHaptic()
+                val feedTabLabels = listOf(
+                    stringResource(R.string.feed_tab_subscriptions),
+                    stringResource(R.string.feed_tab_curated),
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(cs.surfaceContainerHigh, androidx.compose.foundation.shape.CircleShape)
+                        .border(
+                            0.75.dp,
+                            cs.outlineVariant.copy(alpha = 0.28f),
+                            androidx.compose.foundation.shape.CircleShape,
+                        )
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    feedTabLabels.forEachIndexed { index, label ->
+                        val selected = uiState.tab.ordinal == index
+                        val pillBg by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (selected) cs.secondaryContainer else Color.Transparent,
+                            animationSpec = androidx.compose.animation.core.tween(180),
+                            label = "feed_tab_bg_$index",
+                        )
+                        val pillFg by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                            animationSpec = androidx.compose.animation.core.tween(180),
+                            label = "feed_tab_fg_$index",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(pillBg, androidx.compose.foundation.shape.CircleShape)
+                                .clickable {
+                                    if (!selected) haptic.perform(org.visorlink.app.utils.HapticType.TAB_SWITCH, hapticEnabled)
+                                    viewModel.selectTab(FeedTab.entries[index])
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = pillFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
 
                 LiquidPullRefreshLayout(
                     isRefreshing = uiState.isRefreshing,

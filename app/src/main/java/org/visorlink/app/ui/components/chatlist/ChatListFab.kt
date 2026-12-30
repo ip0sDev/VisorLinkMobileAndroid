@@ -64,7 +64,6 @@ import org.visorlink.app.ui.components.isVlMatte
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.rememberLiquidJellyState
 import org.visorlink.app.ui.components.vlBackdropBlur
-import org.visorlink.app.ui.theme.LocalChatListPillRefresh
 import org.visorlink.app.ui.theme.VlCurves
 import org.visorlink.app.ui.theme.VlDepth
 import org.visorlink.app.ui.theme.VlDurations
@@ -86,7 +85,7 @@ fun ChatListFab(
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val uiExperiment = true
 
     Column(
         horizontalAlignment = Alignment.End,
@@ -228,8 +227,8 @@ fun ChatListFab(
             if (tokens.isForge) tokens.shapes.button else CircleShape
         }
         val baseClosedShape = VlMorphShape(closedRestShape, closedPressedShape, pressProgress)
-        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-        val pillRefresh = LocalChatListPillRefresh.current
+        val isM3E = true
+        val pillRefresh = true
         val isDarkBar = cs.surface.luminance() < 0.5f
         val matte = isVlMatte()
         val m3ePillMode = isM3E && pillRefresh
@@ -372,14 +371,14 @@ private fun FabMenuItem(
     iconTint: Color
 ) {
     val tokens = VlTheme.tokens
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val uiExperiment = true
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     if (uiExperiment) {
         val cs = MaterialTheme.colorScheme
-        val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-        val pillRefresh = LocalChatListPillRefresh.current
+        val isM3E = true
+        val pillRefresh = true
         val m3ePillMode = isM3E && pillRefresh
         val isDarkBar = cs.surface.luminance() < 0.5f
         val matte = isVlMatte()

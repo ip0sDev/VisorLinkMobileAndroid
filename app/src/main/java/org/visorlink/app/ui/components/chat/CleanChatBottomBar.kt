@@ -74,7 +74,6 @@ import org.visorlink.app.ui.components.stickers.StickerPickerContent
 import org.visorlink.app.ui.components.vlBackdropBlur
 import org.visorlink.app.ui.screens.chat.ChatUiState
 import org.visorlink.app.ui.screens.stickers.StickerPackViewModel
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.LocalWinterThemeActive
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.HapticType
@@ -124,7 +123,7 @@ fun CleanChatBottomBar(
     val density = LocalDensity.current
     val matte = isVlMatte()
     val isDark = cs.surface.luminance() < 0.5f
-    val isM3E = LocalUiExperiment2613.current
+    val isM3E = true
     val winterActive = LocalWinterThemeActive.current
     val sendBtnPos = remember { floatArrayOf(0f, 0f) }
 

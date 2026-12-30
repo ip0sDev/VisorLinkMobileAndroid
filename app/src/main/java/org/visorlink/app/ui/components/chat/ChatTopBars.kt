@@ -101,8 +101,8 @@ fun ChatTopBar(
 ) {
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
-    val avatarSize = if (isM3E) 38.dp else 36.dp
+    val isM3E = true
+    val avatarSize = 34.dp
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)
 
@@ -162,12 +162,12 @@ fun ChatTopBar(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                     if (uiState.currentTopic != null) {
                         Text(
                             text = "${uiState.currentTopic.displayIcon} ${uiState.currentTopic.title}",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = if (isM3E) 17.5.sp else 16.sp,
+                                fontSize = 16.sp,
                                 fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
                                 letterSpacing = if (isM3E) (-0.3).sp else 0.sp,
                             ),
@@ -187,7 +187,7 @@ fun ChatTopBar(
                                     else -> uiState.chat?.name ?: ""
                                 },
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = if (isM3E) 17.5.sp else 16.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = if (isM3E) FontWeight.ExtraBold else FontWeight.Bold,
                                     letterSpacing = if (isM3E) (-0.3).sp else 0.sp,
                                 ),
@@ -316,7 +316,6 @@ fun ChatTopBar(
             }
         },
         actions = {
-            val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
             if (isAegisEnabled) {
                 VlTopAppBarButton(onClick = {
                     haptic.perform(HapticType.REACTION, hapticEnabled)
@@ -325,116 +324,82 @@ fun ChatTopBar(
                     Icon(Icons.Default.SmartToy, null, modifier = Modifier.size(20.dp))
                 }
             }
-            if (uiExperiment) {
-                // В редизайне в шапке оставляем только контекстные кнопки, а обои, настройки и выход прячем в меню ⋮
-                if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
-                        Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
-                    }
+            // В шапке оставляем только контекстные кнопки, а обои, настройки и выход прячем в меню ⋮
+            if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
+                VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
+                    Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
                 }
-                val showGroupSettings = uiState.chatType != ChatType.DIRECT && isAdmin
-                val showLeave = uiState.chatType != ChatType.DIRECT && !isOwner &&
-                    (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)
-                if (canSetWallpaper || showGroupSettings || showLeave) {
-                    var menuExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        VlTopAppBarButton(onClick = {
-                            haptic.perform(HapticType.CLICK, hapticEnabled)
-                            menuExpanded = true
-                        }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            val showGroupSettings = uiState.chatType != ChatType.DIRECT && isAdmin
+            val showLeave = uiState.chatType != ChatType.DIRECT && !isOwner &&
+                (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)
+            if (canSetWallpaper || showGroupSettings || showLeave) {
+                var menuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    VlTopAppBarButton(onClick = {
+                        haptic.perform(HapticType.CLICK, hapticEnabled)
+                        menuExpanded = true
+                    }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        shape = if (isM3E) androidx.compose.foundation.shape.RoundedCornerShape(20.dp) else MenuDefaults.shape,
+                        containerColor = if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else MenuDefaults.containerColor,
+                    ) {
+                        if (canSetWallpaper) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.wallpaper)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Wallpaper,
+                                        contentDescription = null,
+                                        tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onWallpaperClick()
+                                }
+                            )
                         }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            shape = if (isM3E) androidx.compose.foundation.shape.RoundedCornerShape(20.dp) else MenuDefaults.shape,
-                            containerColor = if (isM3E) MaterialTheme.colorScheme.surfaceContainerHigh else MenuDefaults.containerColor,
-                        ) {
-                            if (canSetWallpaper) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.wallpaper)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Wallpaper,
-                                            contentDescription = null,
-                                            tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onWallpaperClick()
-                                    }
-                                )
-                            }
-                            if (showGroupSettings) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onOpenChatSettings(chatId)
-                                    }
-                                )
-                            }
-                            if (showLeave) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.leave),
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.ExitToApp,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onLeaveClick()
-                                    }
-                                )
-                            }
+                        if (showGroupSettings) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings)) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenChatSettings(chatId)
+                                }
+                            )
                         }
-                    }
-                }
-            } else {
-                if (canSetWallpaper) {
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onWallpaperClick() }) {
-                        Icon(
-                            Icons.Default.Wallpaper,
-                            contentDescription = stringResource(R.string.wallpaper),
-                            tint = if (uiState.wallpaperMode != "none") MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                if (uiState.chat?.isForumActive == true && onOpenTopicList != null) {
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenTopicList() }) {
-                        Icon(Icons.Default.Forum, contentDescription = stringResource(R.string.topics_title), modifier = Modifier.size(20.dp))
-                    }
-                }
-                if (uiState.chatType != ChatType.DIRECT && isAdmin) {
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onOpenChatSettings(chatId) }) {
-                        Icon(Icons.Default.Settings, stringResource(R.string.settings), modifier = Modifier.size(20.dp))
-                    }
-                }
-                if (uiState.chatType != ChatType.DIRECT && !isOwner && (uiState.chatType != ChatType.CHANNEL || uiState.isChannelMember)) {
-                    VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onLeaveClick() }) {
-                        Icon(
-                            Icons.Default.ExitToApp,
-                            stringResource(R.string.leave),
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        if (showLeave) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(R.string.leave),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.ExitToApp,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onLeaveClick()
+                                }
+                            )
+                        }
                     }
                 }
             }

@@ -83,8 +83,8 @@ fun CommentsScreen(
     var showDeleteConfirm by remember { mutableStateOf<String?>(null) }
     var selectedCommentForMenu by remember { mutableStateOf<Comment?>(null) }
     var editorUri by remember { mutableStateOf<Uri?>(null) }
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     val audioPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->

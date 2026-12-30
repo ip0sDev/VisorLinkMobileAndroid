@@ -55,8 +55,8 @@ fun CommentsButton(
         else -> stringResource(R.string.comments_count_many, post.commentsCount)
     }
 
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     // Вшитая строка комментариев в стиле Telegram (внутри тела пузыря, без отдельной коробки)
     if (embedded) {

@@ -39,8 +39,6 @@ import org.visorlink.app.data.model.ProfileLayout
 import org.visorlink.app.data.model.UserProfile
 import org.visorlink.app.ui.components.*
 import org.visorlink.app.ui.components.settings.displayName
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
-import org.visorlink.app.ui.theme.LocalUiExperiment2613
 import org.visorlink.app.ui.theme.ProfileAppearanceTheme
 
 /**
@@ -58,8 +56,8 @@ fun CustomizationScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val errorPrefix = stringResource(R.string.custom_save_error)
-    val uiExperiment = LocalUiExperiment2612.current
-    val isM3E = LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
@@ -100,28 +98,16 @@ fun CustomizationScreen(
             }
             return@Scaffold
         }
-        if (uiExperiment) {
-            ModernCustomizationContent(
-                profile = profile,
-                appearance = uiState.appearance,
-                uploading = uiState.uploading,
-                isM3E = isM3E,
-                onChange = viewModel::update,
-                onPickBackground = { bgPicker.launch("image/*") },
-                onPickBanner = { bannerPicker.launch("image/gif") },
-                modifier = Modifier.padding(padding),
-            )
-        } else {
-            CustomizationContent(
-                profile = profile,
-                appearance = uiState.appearance,
-                uploading = uiState.uploading,
-                onChange = viewModel::update,
-                onPickBackground = { bgPicker.launch("image/*") },
-                onPickBanner = { bannerPicker.launch("image/gif") },
-                modifier = Modifier.padding(padding),
-            )
-        }
+        ModernCustomizationContent(
+            profile = profile,
+            appearance = uiState.appearance,
+            uploading = uiState.uploading,
+            isM3E = isM3E,
+            onChange = viewModel::update,
+            onPickBackground = { bgPicker.launch("image/*") },
+            onPickBanner = { bannerPicker.launch("image/gif") },
+            modifier = Modifier.padding(padding),
+        )
     }
 }
 
@@ -544,186 +530,6 @@ private fun ModernMediaRow(
             }
         }
     }
-}
-
-@Composable
-private fun CustomizationContent(
-    profile: UserProfile,
-    appearance: ProfileAppearance,
-    uploading: AppearanceUpload?,
-    onChange: ((ProfileAppearance) -> ProfileAppearance) -> Unit,
-    onPickBackground: () -> Unit,
-    onPickBanner: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 32.dp),
-    ) {
-        VlSettingsSection(title = stringResource(R.string.custom_section_preview)) {
-            ProfileAppearanceTheme(appearance = appearance) {
-                ProfilePreview(
-                    profile = profile,
-                    appearance = appearance,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-            Text(
-                stringResource(R.string.custom_preview_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
-        }
-
-        // Тема: null — «как у зрителя», поэтому отдельная первая строка.
-        // При ID-картах тему решает режим, а не профиль (спека §7) — секцию не показываем
-        if (!org.visorlink.app.ui.idcard.LocalIdModeState.current.enabled) VlSettingsSection(title = stringResource(R.string.custom_section_theme)) {
-            val options: List<AppTheme?> = listOf(null) + AppTheme.selectableEntries
-            options.forEachIndexed { i, theme ->
-                VlOptionRow(
-                    icon = if (theme == null) Icons.Default.PersonOutline else Icons.Default.Palette,
-                    label = theme?.displayName() ?: stringResource(R.string.custom_option_viewer),
-                    desc = if (theme == null) stringResource(R.string.custom_theme_viewer_desc) else null,
-                    selected = appearance.theme == theme,
-                    onClick = { onChange { it.copy(theme = theme) } },
-                    index = i,
-                    total = options.size,
-                )
-            }
-        }
-
-        VlSettingsSection(title = stringResource(R.string.custom_section_accent)) {
-            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            var showPicker by remember { mutableStateOf(false) }
-            // Свой цвет: HEX задан и не совпадает с цветом выбранного пресета
-            val isCustom = appearance.accentHex != null &&
-                !appearance.accentHex.equals(ProfileAppearance.hexOf(appearance.accent), ignoreCase = true)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ColorPreset.entries.forEach { preset ->
-                    ColorPresetCircle(
-                        preset = preset,
-                        // DEFAULT в модели хранится как null — «акцент зрителя»
-                        isSelected = !isCustom && (appearance.accent ?: ColorPreset.DEFAULT) == preset,
-                        isDark = isDark,
-                        onClick = {
-                            onChange {
-                                val chosen = preset.takeIf { p -> p != ColorPreset.DEFAULT }
-                                // accentHex пишем вместе с пресетом, иначе веб покажет старый цвет; «по умолчанию» — удаляем
-                                it.copy(accent = chosen, accentHex = ProfileAppearance.hexOf(chosen))
-                            }
-                        },
-                    )
-                }
-                CustomColorCircle(
-                    color = if (isCustom) appearance.accentHexColor else null,
-                    isSelected = isCustom,
-                    onClick = { showPicker = true },
-                )
-            }
-            if (showPicker) {
-                VlColorPickerDialog(
-                    initial = appearance.accentHexColor
-                        ?: appearance.accent?.seedColor
-                        ?: MaterialTheme.colorScheme.primary,
-                    onDismiss = { showPicker = false },
-                    onConfirm = { hex ->
-                        showPicker = false
-                        onChange { it.copy(accentHex = hex) }
-                    },
-                )
-            }
-        }
-
-        VlSettingsSection(title = stringResource(R.string.custom_section_font)) {
-            val fonts: List<ProfileFont?> = listOf(null) + ProfileFont.entries
-            fonts.forEachIndexed { i, font ->
-                VlOptionRow(
-                    icon = Icons.Default.TextFields,
-                    label = fontName(font),
-                    selected = appearance.font == font,
-                    onClick = { onChange { it.copy(font = font) } },
-                    index = i,
-                    total = fonts.size,
-                )
-            }
-        }
-
-        VlSettingsSection(title = stringResource(R.string.custom_section_layout)) {
-            VlSegmentedControl(
-                labels = listOf(
-                    stringResource(R.string.custom_layout_default),
-                    stringResource(R.string.custom_layout_compact),
-                ),
-                selectedIndex = ProfileLayout.entries.indexOf(appearance.layout),
-                onSelected = { i -> onChange { it.copy(layout = ProfileLayout.entries[i]) } },
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-
-        VlSettingsSection(title = stringResource(R.string.custom_section_media)) {
-            MediaItem(
-                icon = Icons.Default.Image,
-                title = stringResource(R.string.custom_media_background),
-                isSet = appearance.backgroundUrl != null,
-                isUploading = uploading == AppearanceUpload.BACKGROUND,
-                enabled = uploading == null,
-                onPick = onPickBackground,
-                onRemove = { onChange { it.copy(backgroundUrl = null) } },
-                index = 0,
-            )
-            MediaItem(
-                icon = Icons.Default.Gif,
-                title = stringResource(R.string.custom_media_banner),
-                isSet = appearance.bannerUrl != null,
-                isUploading = uploading == AppearanceUpload.BANNER,
-                enabled = uploading == null,
-                onPick = onPickBanner,
-                onRemove = { onChange { it.copy(bannerUrl = null) } },
-                index = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MediaItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    isSet: Boolean,
-    isUploading: Boolean,
-    enabled: Boolean,
-    onPick: () -> Unit,
-    onRemove: () -> Unit,
-    index: Int,
-) {
-    VlSettingsItem(
-        icon = icon,
-        title = title,
-        subtitle = stringResource(
-            when {
-                isUploading -> R.string.custom_media_uploading
-                isSet -> R.string.custom_media_set
-                else -> R.string.custom_media_none
-            }
-        ),
-        onClick = if (enabled) onPick else null,
-        index = index,
-        trailing = {
-            when {
-                isUploading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                isSet -> IconButton(onClick = onRemove, enabled = enabled) {
-                    Icon(Icons.Default.Close, stringResource(R.string.custom_media_remove))
-                }
-            }
-        },
-    )
 }
 
 @Composable

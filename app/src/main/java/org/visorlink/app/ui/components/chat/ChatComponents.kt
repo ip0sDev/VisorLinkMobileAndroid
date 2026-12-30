@@ -334,7 +334,7 @@ fun SwipeableMessage(
 ) {
     val haptic = rememberHaptic()
     val tokens = VlTheme.tokens
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
+    val uiExperiment = true
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val triggerThreshold = 80f

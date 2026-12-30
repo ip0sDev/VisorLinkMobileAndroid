@@ -87,23 +87,20 @@ class AppFlagsTest {
     }
 
     @Test
-    fun `signal tab and step activities follow the server flags with release semantics`() {
+    fun `signal tab follows the server flag with release semantics`() {
         assertFalse(flags().signalNavbar)
-        assertFalse(flags().stepActivities)
         assertTrue(flags(mapOf(AppFlags.SIGNAL_TAB to true)).signalNavbar)
-        assertTrue(flags(mapOf(AppFlags.STEP_ACTIVITIES to true)).stepActivities)
         // В релизе локально флаг можно только выключить
         assertFalse(flags(mapOf(AppFlags.SIGNAL_TAB to true), mapOf(AppFlags.SIGNAL_TAB to false)).signalNavbar)
-        assertFalse(flags(overrides = mapOf(AppFlags.STEP_ACTIVITIES to true)).stepActivities)
+        assertFalse(flags(overrides = mapOf(AppFlags.SIGNAL_TAB to true)).signalNavbar)
     }
 
     @Test
-    fun `signal and step flags are known and flippable in debug`() {
+    fun `signal flag is known and flippable in debug`() {
         val f = flags(claims = emptyMap(), isDebug = true)
-        assertTrue(f.flippableKeys.containsAll(listOf(AppFlags.SIGNAL_TAB, AppFlags.STEP_ACTIVITIES)))
-        // Debug-оверрайды включают фичи и без сервера — так тестируется вкладка до роллаута
+        assertTrue(AppFlags.SIGNAL_TAB in f.flippableKeys)
+        // Debug-оверрайды включают фичу и без сервера — так тестируется вкладка до роллаута
         assertTrue(flags(overrides = mapOf(AppFlags.SIGNAL_TAB to true), isDebug = true).signalNavbar)
-        assertTrue(flags(overrides = mapOf(AppFlags.STEP_ACTIVITIES to true), isDebug = true).stepActivities)
     }
 
     @Test
@@ -184,34 +181,27 @@ class AppFlagsTest {
     }
 
     @Test
-    fun `design m3e refresh flag merges 2612 and 2613 and follows override rules`() {
-        assertEquals("design_m3e_refresh", AppFlags.DESIGN_M3E_REFRESH)
-        assertFalse(flags().designM3eRefresh)
-        assertFalse(flags().uiExperimentAny)
-        assertTrue(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to true)).designM3eRefresh)
-        assertTrue(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to 1)).designM3eRefresh)
-        assertFalse(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to 0)).designM3eRefresh)
-        // В релизе локально флаг можно только выключить
-        assertFalse(flags(mapOf(AppFlags.DESIGN_M3E_REFRESH to true), mapOf(AppFlags.DESIGN_M3E_REFRESH to false)).designM3eRefresh)
-        assertFalse(flags(overrides = mapOf(AppFlags.DESIGN_M3E_REFRESH to true)).designM3eRefresh)
-        // В debug флаг доступен во Flipper и включается локально
-        val debugOn = flags(overrides = mapOf(AppFlags.DESIGN_M3E_REFRESH to true), isDebug = true)
-        assertTrue(AppFlags.DESIGN_M3E_REFRESH in debugOn.flippableKeys)
-        assertTrue(debugOn.designM3eRefresh)
-        assertTrue(debugOn.uiExperimentAny)
-        // Старые флаги перенесены в REMOVED_KEYS
+    fun `promoted flags are in REMOVED_KEYS and legacy themes resolve to M3E`() {
         assertTrue("vl_ui_expirement_2612" in AppFlags.REMOVED_KEYS)
         assertTrue("vl_ui_expirement_2613" in AppFlags.REMOVED_KEYS)
-    }
+        assertTrue("design_m3e_refresh" in AppFlags.REMOVED_KEYS)
+        assertTrue("chat_list_pill_refresh" in AppFlags.REMOVED_KEYS)
+        assertTrue("2026_visual_refresh_final" in AppFlags.REMOVED_KEYS)
+        assertTrue("enable_step_activities" in AppFlags.REMOVED_KEYS)
+        assertTrue("enable_saved_crypto_v2" in AppFlags.REMOVED_KEYS)
+        assertTrue("2fa_enabled" in AppFlags.REMOVED_KEYS)
 
-    @Test
-    fun `chat list pill refresh flag follows server and debug override rules`() {
-        assertEquals("chat_list_pill_refresh", AppFlags.CHAT_LIST_PILL_REFRESH)
-        assertFalse(flags().chatListPillRefresh)
-        assertTrue(flags(mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true)).chatListPillRefresh)
-        assertFalse(flags(overrides = mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true)).chatListPillRefresh)
-        val debugOn = flags(overrides = mapOf(AppFlags.CHAT_LIST_PILL_REFRESH to true), isDebug = true)
-        assertTrue(AppFlags.CHAT_LIST_PILL_REFRESH in debugOn.flippableKeys)
-        assertTrue(debugOn.chatListPillRefresh)
+        assertEquals(
+            org.visorlink.app.data.model.AppTheme.MATERIAL3_EXPRESSIVE,
+            org.visorlink.app.data.model.AppTheme.fromId("biolume")
+        )
+        assertEquals(
+            org.visorlink.app.data.model.AppTheme.MATERIAL3_EXPRESSIVE,
+            org.visorlink.app.data.model.AppTheme.fromId("forge_protogen")
+        )
+        assertEquals(
+            org.visorlink.app.data.model.AppTheme.MATERIAL3_EXPRESSIVE,
+            org.visorlink.app.data.model.AppTheme.fromId("forge_beast")
+        )
     }
 }

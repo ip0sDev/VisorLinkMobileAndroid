@@ -115,7 +115,7 @@ internal fun DebugMessageBadge(
 
 @Composable
 internal fun resolveBubbleColor(isMine: Boolean): Color {
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
+    if (true) {
         val cs = MaterialTheme.colorScheme
         return if (isMine) cs.primaryContainer else cs.surfaceContainerHigh
     }
@@ -125,7 +125,7 @@ internal fun resolveBubbleColor(isMine: Boolean): Color {
 
 @Composable
 internal fun resolveBubbleTextColor(isMine: Boolean): Color {
-    if (org.visorlink.app.ui.theme.LocalUiExperiment2613.current) {
+    if (true) {
         val cs = MaterialTheme.colorScheme
         return if (isMine) cs.onPrimaryContainer else cs.onSurface
     }
@@ -801,7 +801,7 @@ internal fun TextBubble(
                 onLongPressEnd = onLongPressEnd
             )
 
-        val isM3EExp = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+        val isM3EExp = true
         val winterActive = org.visorlink.app.ui.theme.LocalWinterThemeActive.current
         val isDarkBubble = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val cs = MaterialTheme.colorScheme
@@ -950,7 +950,7 @@ internal fun TextBubble(
                 }
 
                 // В экспериментальных темах кнопка комментариев вшита прямо в тело сообщения, как в Telegram
-                if (org.visorlink.app.ui.theme.LocalUiExperiment2612.current && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+                if (true && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
                     Spacer(Modifier.height(4.dp))
                     CommentsButton(
                         post = message,
@@ -974,7 +974,7 @@ internal fun TextBubble(
             )
         }
 
-        if (!org.visorlink.app.ui.theme.LocalUiExperiment2612.current && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
+        if (!true && chatType == ChatType.CHANNEL && !message.deleted && chat != null) {
             CommentsButton(post = message, channelAllowsComments = chat.settings.allowComments, onClick = onOpenComments)
         }
     }

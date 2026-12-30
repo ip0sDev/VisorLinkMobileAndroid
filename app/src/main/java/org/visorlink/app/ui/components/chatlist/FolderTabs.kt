@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.visorlink.app.data.model.ChatFolder
-import org.visorlink.app.ui.theme.LocalUiExperiment2612
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.ui.theme.vlInset
 
@@ -112,7 +111,7 @@ private fun FolderTabChip(
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
     val dark = tokens.isDark
-    val uiExperiment = LocalUiExperiment2612.current
+    val uiExperiment = true
     val pill = if (uiExperiment) CircleShape else tokens.shapes.pill
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -237,7 +236,7 @@ private fun FolderManageChip(
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
     val dark = tokens.isDark
-    val uiExperiment = LocalUiExperiment2612.current
+    val uiExperiment = true
     val pill = if (uiExperiment) CircleShape else tokens.shapes.pill
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()

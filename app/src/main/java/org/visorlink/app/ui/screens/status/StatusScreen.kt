@@ -53,8 +53,8 @@ fun StatusScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = VlTheme.tokens
     val cs = MaterialTheme.colorScheme
-    val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
-    val isM3E = org.visorlink.app.ui.theme.LocalUiExperiment2613.current
+    val uiExperiment = true
+    val isM3E = true
     val isDark = cs.surface.luminance() < 0.5f
 
     val topBarJelly = rememberLiquidJellyState(softness = 0.08f, damping = 0.70f)

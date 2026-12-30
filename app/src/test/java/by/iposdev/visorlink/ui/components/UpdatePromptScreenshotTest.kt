@@ -49,7 +49,7 @@ class UpdatePromptScreenshotTest {
     private fun snap(name: String, dialog: @androidx.compose.runtime.Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            VisorLinkTheme(appTheme = AppTheme.BIOLUME, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
+            VisorLinkTheme(appTheme = AppTheme.MATERIAL3_EXPRESSIVE, themeMode = ThemeMode.DARK, setStatusBarColor = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { dialog() }
             }
         }

@@ -131,20 +131,15 @@ fun MainScreen(
 
     // Профиль — вкладкой навбара вместо кнопки-аватара в шапке чатов (флаг enable_profile_navbar).
     // Вкладка «Сигнал» (enable_signal_tab) забирает слот у профиля: профиль возвращается к аватару в шапке.
-    // Под флагом vl_ui_expirement_2612 постоянной последней вкладкой становится «Настройки» (с профилем внутри).
+    // Постоянной последней вкладкой является «Настройки» (с профилем внутри).
     val flagsRepository: FlagsRepository = koinInject()
     val flags by flagsRepository.flags.collectAsStateWithLifecycle()
-    val uiExperiment = flags.uiExperimentAny
     val optionalTabsCount = listOf(discoverEnabled, musicEnabled, diaryEnabled).count { it }
-    val settingsTabEnabled = uiExperiment
-    val signalTabEnabled = if (uiExperiment) {
-        flags.signalNavbar && optionalTabsCount < 3
-    } else {
-        flags.signalNavbar
-    }
-    val profileTabEnabled = !uiExperiment && flags.profileNavbar && !flags.signalNavbar
+    val settingsTabEnabled = true
+    val signalTabEnabled = flags.signalNavbar && optionalTabsCount < 3
+    val profileTabEnabled = false
 
-    val showNavbar = uiExperiment || diaryEnabled || discoverEnabled || musicEnabled || profileTabEnabled || signalTabEnabled
+    val showNavbar = true
     val isOnline by mainViewModel.isOnline.collectAsStateWithLifecycle()
 
     if (showFullscreenPlayer) {
@@ -212,18 +207,10 @@ fun MainScreen(
                 val chatTabActive = selectedTab == 0
                 val chatAlpha by animateFloatAsState(
                     targetValue = if (chatTabActive) 1f else 0f,
-                    animationSpec = when {
-                        reduceMotion -> snap()
-                        uiExperiment -> tween(140)
-                        else -> tween(VlDurations.D2, easing = VlCurves.Standard)
-                    },
+                    animationSpec = if (reduceMotion) snap() else tween(140),
                     label = "main_chats_alpha",
                 )
-                val chatScale by animateFloatAsState(
-                    targetValue = if (chatTabActive || reduceMotion || uiExperiment) 1f else 0.96f,
-                    animationSpec = if (reduceMotion || uiExperiment) snap() else tween(VlDurations.D3, easing = VlCurves.Key),
-                    label = "main_chats_scale",
-                )
+                val chatScale = 1f
 
                 Box(
                     modifier = Modifier
@@ -240,7 +227,7 @@ fun MainScreen(
                         onOpenTopicList = onOpenTopicList,
                         onOpenSearch = onOpenSearch,
                         onOpenProfile = onOpenProfile,
-                        showProfileButton = !profileTabEnabled && !uiExperiment,
+                        showProfileButton = false,
                         onOpenSettings = onOpenSettings,
                         onCreateChat = onCreateChat,
                         onFindChannel = onFindChannel,
@@ -257,35 +244,11 @@ fun MainScreen(
                     transitionSpec = {
                         when {
                             reduceMotion -> EnterTransition.None togetherWith ExitTransition.None
-                            uiExperiment -> {
+                            else -> {
                                 // Собранный направленный микро-сдвиг (12dp) + мягкий кроссфейд без размашистых перелётов
                                 val dir = if (targetState > initialState) 1 else -1
                                 (fadeIn(tween(180)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { dir * (it / 24) }) togetherWith
                                     (fadeOut(tween(130)) + slideOutHorizontally(tween(150, easing = FastOutSlowInEasing)) { -dir * (it / 28) })
-                            }
-                            glitchMotion -> {
-                                val dir = if (targetState > initialState) 1 else -1
-                                (fadeIn(TerminalMotion.tween(200)) + slideInHorizontally(TerminalMotion.tween(220)) { dir * it / 12 }) togetherWith
-                                    (fadeOut(TerminalMotion.tween(140)) + slideOutHorizontally(TerminalMotion.tween(160)) { -dir * it / 12 })
-                            }
-                            targetState == 0 -> {
-                                // Возврат на вкладку чатов: текущая вкладка уезжает вправо, открывая ChatListScreen
-                                EnterTransition.None togetherWith
-                                    (slideOutHorizontally(tween(VlDurations.D3, easing = VlCurves.Exit)) { it / 3 } +
-                                        fadeOut(tween(VlDurations.D2, easing = VlCurves.Exit)))
-                            }
-                            else -> {
-                                val dir = if (targetState > initialState) 1 else -1
-                                val enter = slideInHorizontally(tween(VlDurations.D3, easing = VlCurves.Key)) { dir * it / 3 } +
-                                    scaleIn(tween(VlDurations.D3, easing = VlCurves.Standard), initialScale = 0.97f) +
-                                    fadeIn(tween(VlDurations.D2, easing = VlCurves.Standard))
-                                val exit = if (initialState == 0) {
-                                    ExitTransition.None
-                                } else {
-                                    slideOutHorizontally(tween(VlDurations.D3, easing = VlCurves.Exit)) { -dir * it / 4 } +
-                                        fadeOut(tween(VlDurations.D2, easing = VlCurves.Exit))
-                                }
-                                enter togetherWith exit
                             }
                         }
                     },

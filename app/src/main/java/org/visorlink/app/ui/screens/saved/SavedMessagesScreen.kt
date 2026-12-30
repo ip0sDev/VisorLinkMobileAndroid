@@ -221,7 +221,6 @@ fun SavedMessagesScreen(
         snackbarHost    = { SnackbarHost(snackbar) },
         containerColor  = MaterialTheme.colorScheme.background,
         topBar = {
-                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
                 VlTopAppBar(
                     navigationIcon = {
                         org.visorlink.app.ui.components.VlTopAppBarButton(onClick = { haptic.perform(HapticType.CLICK, hapticEnabled); onNavigateBack() }) {
@@ -230,26 +229,21 @@ fun SavedMessagesScreen(
                     },
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (uiExperiment) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Bookmark,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                            } else {
-                                Text("⭐", fontSize = 20.sp)
-                                Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bookmark,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
+                            Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(stringResource(R.string.saved_messages_title), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                                 if (uiState.isEncryptionEnabled) {
@@ -296,10 +290,8 @@ fun SavedMessagesScreen(
                     chatType = ChatType.DIRECT
                 ).copy(editingMessage = uiState.editingMessage?.toMessage(viewModel.currentUid))
                 val focusRequester = remember { FocusRequester() }
-                val uiExperiment = org.visorlink.app.ui.theme.LocalUiExperiment2612.current
 
-                if (uiExperiment) {
-                    CleanChatBottomBar(
+                CleanChatBottomBar(
                         uiState = adaptedChatUiState,
                         inputText = inputText,
                         canSendMessage = true,
@@ -331,35 +323,6 @@ fun SavedMessagesScreen(
                         onStickerSelected = { _, _ -> },
                         onOpenScheduled = { }
                     )
-                } else {
-                    ChatBottomBar(
-                        uiState = adaptedChatUiState,
-                        inputText = inputText,
-                        canSendMessage = true,
-                        canSendMedia = true,
-                        hapticEnabled = hapticEnabled,
-                        showStickerSheet = false,
-                        audioPermission = audioPermission,
-                        focusRequester = focusRequester,
-                        onInputChange = { inputText = it },
-                        onAttach = { imagePicker.launch("image/*") },
-                        onStickerClick = { },
-                        onSend = {
-                            val t = inputText.trim()
-                            if (t.isNotBlank()) {
-                                if (uiState.editingMessage != null) viewModel.saveEdit(t)
-                                else viewModel.saveText(t)
-                                inputText = ""
-                            }
-                        },
-                        onStartRecord = { viewModel.startRecording() },
-                        onRequestAudioPerm = { audioPermission.launchPermissionRequest() },
-                        onCancelRecord = { viewModel.cancelRecording() },
-                        onSendRecord = { viewModel.stopRecordingAndSend() },
-                        onClearReply = { },
-                        onCancelEdit = { viewModel.cancelEditing(); inputText = "" }
-                    )
-                }
             }
         }
     ) { padding ->
