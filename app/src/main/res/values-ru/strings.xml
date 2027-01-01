@@ -453,32 +453,8 @@
     <string name="media_picker_expand">Развернуть</string>
     <string name="media_picker_collapse">Свернуть</string>
 
-    <!-- Новогодний подарок 2000 Bits (31 декабря) -->
-    <string name="ny_bits_date_badge">31 декабря • 2026</string>
-    <string name="ny_bits_banner_title">Новогодний подарок: +2 000 Bits</string>
-    <string name="ny_bits_banner_subtitle">Нажмите, чтобы открыть праздничный показ</string>
-    <string name="ny_bits_ch0_eyebrow">От разработчика VisorLink</string>
-    <string name="ny_bits_ch0_title">Спасибо, что были с нами</string>
-    <string name="ny_bits_ch0_line1">Спасибо за то, что были с нами в этом году! Мы проделали очень большой путь с VisorLink — от первой альфа-версии, где были только текстовые сообщения, до бета-теста в Google Play.</string>
-    <string name="ny_bits_ch1_eyebrow">Впереди — 2027</string>
-    <string name="ny_bits_ch1_title">С наступающим!</string>
-    <string name="ny_bits_ch1_line1">Оставайтесь с нами и в 2027, у меня для вас припасено много всего крутого!</string>
-    <string name="ny_bits_ch1_line2">С наступающим! Ваш IposDev.</string>
-    <string name="ny_bits_ch1_line3">А сегодня, 31 декабря — новогодний подарок для каждого из вас.</string>
-    <string name="ny_bits_ch2_eyebrow">31 декабря • Новогодняя ночь</string>
-    <string name="ny_bits_ch2_title">Зажги полночь</string>
-    <string name="ny_bits_hold_label">Удерживай</string>
-    <string name="ny_bits_hold_hint">Нажми и удерживай капсулу 5 секунд, чтобы открыть новогодний подарок.</string>
-    <string name="ny_bits_hold_remaining">Не отпускай… ещё %1$d с</string>
-    <string name="ny_bits_next_cta">Дальше</string>
-    <string name="ny_bits_ch3_eyebrow">С наступающим 2027 годом!</string>
-    <string name="ny_bits_wish_quote">Оставайтесь с нами и в 2027, у меня для вас припасено много всего крутого! С наступающим! Ваш IposDev.</string>
-    <string name="ny_bits_claimed_desc">2 000 Bits уже зачислены на твой баланс.</string>
-    <string name="ny_bits_already_desc">Этот новогодний подарок уже был зачислен на твой баланс.</string>
-    <string name="ny_bits_demo_desc">Демо-предпросмотр из меню разработчика — баланс не изменён.</string>
-    <string name="ny_bits_done_cta">Принять</string>
-    <string name="settings_dev_ny_bits_title">Подарок 2000 Bits (31 декабря, тест)</string>
-    <string name="settings_dev_ny_bits_subtitle">Предпросмотр HDR-показа 31 декабря и салюта</string>
+    <string name="settings_card_gallery_title">Галерея ID-карт</string>
+    <string name="settings_card_gallery_subtitle">Все режимы, тиражи, отделки, фольга, кастомные и серия VL</string>
     <string name="visual_refresh_final_eyebrow">И ещё кое-что напоследок</string>
     <string name="visual_refresh_final_title">Мы обновили VisorLink</string>
     <string name="visual_refresh_final_desc">Мы решили напоследок улучшить ваш опыт с VisorLink — обновлённый выразительный дизайн, парящая шапка и ещё более плавный интерфейс уже готовы к запуску.</string>
@@ -992,22 +968,6 @@
     <string name="bug_report_success_title">Тикет #%1$d принят!</string>
     <string name="bug_report_success_desc">Баг-репорт отправлен в систему FaultyWire. Официальный FaultyWire Bot уведомит вас в личных сообщениях об изменении статуса.</string>
     
-    <!-- Liquid Glass Animation Test -->
-    <string name="settings_animation_test_title">Анимации Liquid Glass</string>
-    <string name="settings_animation_test_subtitle">Органический морфинг, жидкое стекло и физика в стиле Apple</string>
-    <string name="animation_test_title">Liquid Glass</string>
-    <string name="animation_test_toolbar_title">Visor Dynamic Bar</string>
-    <string name="animation_test_toolbar_subtitle">Нажмите для морфинга</string>
-    <string name="animation_test_action_pour_card">Вылить карточку</string>
-    <string name="animation_test_action_recall_card">Втянуть в тулбар</string>
-    <string name="animation_test_action_toggle_island">Морфинг: Остров / Тулбар</string>
-    <string name="animation_test_bubbles_title">Жидкие метаболлы</string>
-    <string name="animation_test_bubbles_desc">Сближайте капли для слияния. Тапните по объединенной для деления.</string>
-    <string name="animation_test_card_title">Карточка жидкого стекла</string>
-    <string name="animation_test_card_desc">Вязкая перемычка динамически растягивается. Поднесите ближе для втягивания.</string>
-    <string name="animation_test_controls_viscosity">Натяжение жидкости: %1$.1f</string>
-    <string name="animation_test_controls_bounciness">Упругость желе: %1$.1f</string>
-
     <!-- Regulatory Compliance & Legal Consents (Закон № 99-З) -->
     <string name="legal_consent_checkbox_tos">Ознакомлен(а) и согласен(сна) с Пользовательским соглашением (ToS)</string>
     <string name="legal_consent_checkbox_privacy">Ознакомлен(а) и согласен(сна) с Политикой конфиденциальности</string>
@@ -1529,45 +1489,6 @@
     <string name="block_action_failed">Не удалось выполнить. Попробуйте позже</string>
     <string name="chat_open_failed">Не удалось открыть чат</string>
     <string name="chat_blocked_unblock">Разблокировать</string>
-
-    <!-- Личный сюрприз (ui/surprise/SurpriseGate.kt) -->
-    <string name="surprise_delivery_kicker">VisorLink · доставка</string>
-    <string name="surprise_envelope_title">Тебе посылка</string>
-    <string name="surprise_envelope_from">от @%1$s</string>
-    <string name="surprise_open">Открыть</string>
-    <string name="surprise_next">Дальше</string>
-    <string name="surprise_tap_hint">Нажми, чтобы листать</string>
-    <string name="surprise_title_named">С днём рождения, %1$s!</string>
-    <string name="surprise_title_default">С днём рождения!</string>
-    <string name="surprise_signature">— @%1$s</string>
-    <string name="surprise_wishes_kicker">Послания</string>
-    <string name="surprise_wishes_title">Тебе ещё кое-что хотели сказать</string>
-    <string name="surprise_final_default">С днём рождения!</string>
-    <string name="surprise_thanks">Спасибо!</string>
-    <string name="surprise_gift_kicker">И это ещё не всё</string>
-    <string name="surprise_gift_title">Для тебя кое-что есть</string>
-    <string name="surprise_gift_lead">Открой, когда будешь готов</string>
-    <string name="surprise_gift_open">Открыть подарок</string>
-    <string name="surprise_gift_opening">Открываем…</string>
-    <string name="surprise_gift_card_kicker">Легендарная ID-карта</string>
-    <string name="surprise_gift_edition">1 ИЗ 1 · %1$s</string>
-    <string name="surprise_gift_card_title">Такой больше нет ни у кого в VisorLink</string>
-    <string name="surprise_gift_card_equipped">Уже на тебе. Наклони её — там кто-то прячется</string>
-    <string name="surprise_gift_card_inventory">Уже в инвентаре. Наклони её — там кто-то прячется</string>
-    <string name="surprise_gift_rewards_kicker">А ещё</string>
-    <string name="surprise_gift_bits">Bits на счёт</string>
-    <string name="surprise_gift_pro">PRO</string>
-    <string name="surprise_gift_pro_year">PRO на год</string>
-    <string name="surprise_gift_pro_until">до %1$s</string>
-    <string name="surprise_gift_err_not_yet">Подарок откроется чуть позже</string>
-    <string name="surprise_gift_err_no_slot">Инвентарь карт заполнен. Освободи слот и открой снова</string>
-    <string name="surprise_gift_err_generic">Не получилось открыть подарок. Проверь сеть и попробуй ещё раз</string>
-    <string name="surprise_retry">Попробовать ещё раз</string>
-    <string name="surprise_later">Позже</string>
-    <string name="surprise_demo_badge">ДЕМО</string>
-    <string name="surprise_demo_close">Закрыть демо</string>
-    <string name="settings_surprise_demo_title">Демо сюрприза</string>
-    <string name="settings_surprise_demo_subtitle">Весь показ на встроенных данных, подарок не выдаётся</string>
 
     <!-- Signal -->
     <string name="signal_title">Сигнал</string>

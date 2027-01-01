@@ -312,7 +312,7 @@ fun VisorLinkNavGraph(
                 onOpenIdCard = { navController.navigate(Screen.IdCardSettings.route) },
                 onOpenAegisDebug = { navController.navigate(Screen.AegisDebug.route) },
                 onOpenFlagFlipper = { navController.navigate(Screen.FlagFlipper.route) },
-                onOpenAnimationTest = { navController.navigate(Screen.AnimationTest.route) },
+                onOpenIdCardGallery = { navController.navigate(Screen.IdCardGallery.route) },
                 onNavigateToAppCheckDiagnostic = { navController.navigate(Screen.AppCheckDiagnostic.route) },
                 onOpenPro = { navController.navigate(Screen.Pro.route) }
             )

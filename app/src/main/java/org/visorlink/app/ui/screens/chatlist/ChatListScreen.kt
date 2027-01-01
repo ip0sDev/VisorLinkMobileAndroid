@@ -97,20 +97,6 @@ fun ChatListScreen(
     var showFabMenu by remember { mutableStateOf(false) }
     BackHandler(enabled = showFabMenu) { showFabMenu = false }
     var showIonReveal by remember { mutableStateOf(false) }
-    var showFrostReveal by remember { mutableStateOf(false) }
-    var showNyBitsReveal by remember { mutableStateOf(false) }
-
-    // Автозапуск новогоднего показа 31 декабря при входе в приложение (один раз за сессию)
-    val nyBitsRepo: org.visorlink.app.data.repository.NewYearBitsRepository = org.koin.compose.koinInject()
-    LaunchedEffect(viewModel.currentUid) {
-        val uid = viewModel.currentUid
-        if (uid.isNotBlank() && !org.visorlink.app.ui.gift.NewYearBitsAutoLaunch.wasShown(uid)) {
-            if (nyBitsRepo.status().available) {
-                org.visorlink.app.ui.gift.NewYearBitsAutoLaunch.markShown(uid)
-                showNyBitsReveal = true
-            }
-        }
-    }
     val listState = rememberLazyListState()
 
     val isScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -378,14 +364,6 @@ fun ChatListScreen(
                                 onOpenReveal = { showIonReveal = true }
                             )
                         }
-                        org.visorlink.app.ui.idcard.FrostGiftBanner(
-                            uid = viewModel.currentUid,
-                            onOpenReveal = { showFrostReveal = true }
-                        )
-                        org.visorlink.app.ui.gift.NewYearBitsBanner(
-                            uid = viewModel.currentUid,
-                            onOpenReveal = { showNyBitsReveal = true }
-                        )
                         if (appFlags.wrapped && wrappedData != null && !wrappedDismissed) {
                             org.visorlink.app.ui.wrapped.WrappedEntryBanner(
                                 year = wrappedData?.year ?: org.visorlink.app.data.model.WRAPPED_YEAR,
@@ -597,18 +575,6 @@ fun ChatListScreen(
                                     onOpenReveal = { showIonReveal = true }
                                 )
                             }
-                        }
-                        item(key = "frost_gift_banner") {
-                            org.visorlink.app.ui.idcard.FrostGiftBanner(
-                                uid = viewModel.currentUid,
-                                onOpenReveal = { showFrostReveal = true }
-                            )
-                        }
-                        item(key = "ny_bits_gift_banner") {
-                            org.visorlink.app.ui.gift.NewYearBitsBanner(
-                                uid = viewModel.currentUid,
-                                onOpenReveal = { showNyBitsReveal = true }
-                            )
                         }
                         if (appFlags.wrapped && wrappedData != null && !wrappedDismissed) {
                             item(key = "wrapped_entry_banner") {
@@ -833,17 +799,6 @@ fun ChatListScreen(
         org.visorlink.app.ui.idcard.IonGiftReveal(
             uid = viewModel.currentUid,
             onDismiss = { showIonReveal = false }
-        )
-    }
-    if (showFrostReveal) {
-        org.visorlink.app.ui.idcard.FrostGiftReveal(
-            uid = viewModel.currentUid,
-            onDismiss = { showFrostReveal = false }
-        )
-    }
-    if (showNyBitsReveal) {
-        org.visorlink.app.ui.gift.NewYearBitsReveal(
-            onDismiss = { showNyBitsReveal = false }
         )
     }
     if (showWrappedOverlay && wrappedData != null) {

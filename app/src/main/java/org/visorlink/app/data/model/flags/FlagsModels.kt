@@ -67,10 +67,10 @@ data class AppFlags(
     val signalNavbar: Boolean get() = isEnabled(SIGNAL_TAB)
 
     /** Новогодняя тема оформления (снег, северное сияние, зимний Линк и Shake-to-Snowglobe). */
-    val winterTheme: Boolean get() = isEnabled(WINTER_THEME)
+    val winterTheme: Boolean get() = WINTER_THEME_SEASON_ACTIVE && isEnabled(WINTER_THEME)
 
     /** Итоги года VisorLink Wrapped (баннер на главном экране и полноэкранная презентация). */
-    val wrapped: Boolean get() = isEnabled(WRAPPED)
+    val wrapped: Boolean get() = WRAPPED_SEASON_ACTIVE && isEnabled(WRAPPED)
 
     /** Значение с сервера без учёта переопределений. */
     fun serverValue(key: String): Boolean =
@@ -127,7 +127,11 @@ data class AppFlags(
         const val PROFILE_NAVBAR = "enable_profile_navbar"
         const val SIGNAL_TAB = "enable_signal_tab"
         const val WINTER_THEME = "winter_theme_enabled"
+        /** Сезонная заморозка новогодней темы до следующего года — вернуть true в декабре. */
+        const val WINTER_THEME_SEASON_ACTIVE = false
         const val WRAPPED = "wrapped_enabled"
+        /** Сезонная заморозка VisorLink Wrapped до следующего года — вернуть true в декабре. */
+        const val WRAPPED_SEASON_ACTIVE = false
 
         /** У флага отладки Aegis два имени — в Flipper показывается одно. */
         const val AEGIS_DEBUG = "aegis_debug_mode_enabled"

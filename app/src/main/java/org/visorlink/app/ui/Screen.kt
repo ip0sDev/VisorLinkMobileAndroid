@@ -21,7 +21,7 @@ sealed class Screen(val route: String) {
     object Customization : Screen("customization")
     object AegisDebug : Screen("aegis_debug")
     object FlagFlipper : Screen("flag_flipper")
-    object AnimationTest : Screen("animation_test")
+    object IdCardGallery : Screen("id_card_gallery")
     object AppCheckDiagnostic : Screen("app_check_diagnostic")
 
     object Search : Screen("search?query={query}") {

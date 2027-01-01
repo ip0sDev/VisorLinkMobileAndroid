@@ -196,7 +196,6 @@ class WrappedOverlayTest {
                     data = mockData,
                     uid = "test_uid",
                     isPreview = true,
-                    forceFrost = true,
                     onDismiss = {},
                     idCardRepo = idCardRepository,
                     userRepo = userRepository,

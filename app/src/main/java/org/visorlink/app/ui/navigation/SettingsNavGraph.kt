@@ -8,7 +8,7 @@ import org.visorlink.app.ui.aegis.AegisDebugScreen
 import org.visorlink.app.ui.screens.settings.CacheSettingsScreen
 import org.visorlink.app.ui.screens.settings.CustomizationScreen
 import org.visorlink.app.ui.screens.settings.FlagFlipperScreen
-import org.visorlink.app.ui.screens.settings.LiquidGlassTestScreen
+import org.visorlink.app.ui.screens.settings.IdCardGalleryScreen
 import org.visorlink.app.ui.screens.settings.SettingsScreen
 import org.visorlink.app.ui.screens.settings.AppCheckDiagnosticScreen
 import org.visorlink.app.ui.screens.settings.StorageManagerScreen
@@ -32,7 +32,7 @@ fun NavGraphBuilder.settingsNavGraph(
             onOpenIdCard = { navController.navigate(Screen.IdCardSettings.route) },
             onOpenAegisDebug = { navController.navigate(Screen.AegisDebug.route) },
             onOpenFlagFlipper = { navController.navigate(Screen.FlagFlipper.route) },
-            onOpenAnimationTest = { navController.navigate(Screen.AnimationTest.route) },
+            onOpenIdCardGallery = { navController.navigate(Screen.IdCardGallery.route) },
             onNavigateToAppCheckDiagnostic = { navController.navigate(Screen.AppCheckDiagnostic.route) },
             onOpenPro = { navController.navigate(Screen.Pro.route) },
             onOpenSignal = { navController.navigate(Screen.Signal.route) },
@@ -73,8 +73,8 @@ fun NavGraphBuilder.settingsNavGraph(
         AppCheckDiagnosticScreen(onNavigateBack = { navController.popBackStack() })
     }
 
-    composable(Screen.AnimationTest.route) {
-        LiquidGlassTestScreen(onBack = { navController.popBackStack() })
+    composable(Screen.IdCardGallery.route) {
+        IdCardGalleryScreen(onBack = { navController.popBackStack() })
     }
 
     composable(Screen.AegisDebug.route) {

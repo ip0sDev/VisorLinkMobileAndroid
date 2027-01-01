@@ -83,10 +83,11 @@ internal fun vlPalette(pattern: IdPattern): CardPalette {
         neon2: Color,
         edge: Color,
         photoBg: Color,
-        core: Color
+        core: Color,
+        stamp: Color = neon,
     ) = CardPalette(
         tone = tone, base = base, ink = ink, muted = muted, line = line, line2 = line2,
-        band = band, bandInk = bandInk, neon = neon, neon2 = neon2, stamp = neon,
+        band = band, bandInk = bandInk, neon = neon, neon2 = neon2, stamp = stamp,
         edge = edge, photoBg = photoBg, core = core
     )
 
@@ -98,7 +99,8 @@ internal fun vlPalette(pattern: IdPattern): CardPalette {
             base = listOf(BaseLayer.Linear(150f, listOf(0f to Color(0xFF262A31), 0.55f to Color(0xFF14161A), 1f to Color(0xFF1C1F25)))),
             ink = Color(0xFFEEF2F6), muted = Color(0xFF8A93A0), line = rgba(61, 242, 255, 0.22f), line2 = rgba(255, 61, 154, 0.2f),
             band = Color(0xFF3DF2FF), bandInk = Color(0xFF06090C), neon = Color(0xFF3DF2FF), neon2 = Color(0xFFFF3D9A),
-            edge = rgba(61, 242, 255, 0.3f), photoBg = Color(0xFF1D2026), core = Color(0xFFC9D0D8)
+            edge = rgba(61, 242, 255, 0.3f), photoBg = Color(0xFF1D2026), core = Color(0xFFC9D0D8),
+            stamp = Color(0xFFFF3D9A),
         )
         IdPattern.VL_PULSE -> pal(
             tone = CardTone.DARK,
@@ -108,7 +110,8 @@ internal fun vlPalette(pattern: IdPattern): CardPalette {
             ),
             ink = Color(0xFFF6EEF3), muted = Color(0xFF9A8C97), line = rgba(255, 61, 154, 0.26f), line2 = rgba(61, 242, 255, 0.18f),
             band = Color(0xFFFF3D9A), bandInk = Color(0xFF0B0709), neon = Color(0xFFFF3D9A), neon2 = Color(0xFF3DF2FF),
-            edge = rgba(255, 61, 154, 0.32f), photoBg = Color(0xFF1F1A22), core = Color(0xFFD8C9D2)
+            edge = rgba(255, 61, 154, 0.32f), photoBg = Color(0xFF1F1A22), core = Color(0xFFD8C9D2),
+            stamp = Color(0xFF3DF2FF),
         )
         IdPattern.VL_PRISM -> pal(
             tone = CardTone.LIGHT,
@@ -156,6 +159,39 @@ internal fun vlPalette(pattern: IdPattern): CardPalette {
             ink = Color(0xFFF5E6C4), muted = Color(0xFFA08E68), line = rgba(226, 182, 90, 0.26f), line2 = rgba(245, 230, 196, 0.16f),
             band = Color(0xFFE2B65A), bandInk = Color(0xFF0B0A09), neon = Color(0xFFE2B65A), neon2 = Color(0xFFF5E6C4), stamp = Color(0xFFE2B65A),
             edge = rgba(226, 182, 90, 0.36f), photoBg = Color(0xFF1C1913), core = Color(0xFFD9C9A6)
+        )
+        IdPattern.VL_WARP -> pal(
+            tone = CardTone.DARK,
+            base = listOf(
+                BaseLayer.Radial(0.7f, 0.8f, 0.7f, 0.46f, listOf(0f to rgba(120, 80, 255, 0.3f), 0.62f to Color.Transparent)),
+                BaseLayer.Linear(160f, listOf(0f to Color(0xFF100C22), 1f to Color(0xFF04040B))),
+            ),
+            ink = Color(0xFFF1F0FF), muted = Color(0xFF8E8AB0), line = rgba(61, 242, 255, 0.24f), line2 = rgba(255, 61, 154, 0.22f),
+            band = Color(0xFF3DF2FF), bandInk = Color(0xFF05040C), neon = Color(0xFF3DF2FF), neon2 = Color(0xFFFF3D9A),
+            edge = rgba(150, 130, 255, 0.4f), photoBg = Color(0xFF1A1730), core = Color(0xFFC9C6E8),
+            stamp = Color(0xFFFF3D9A),
+        )
+        IdPattern.VL_FERRO -> pal(
+            tone = CardTone.LIGHT,
+            base = listOf(
+                BaseLayer.Radial(0.6f, 0.7f, 0.88f, 0.58f, listOf(0f to rgba(255, 61, 154, 0.1f), 0.6f to Color.Transparent)),
+                BaseLayer.Linear(140f, listOf(0f to Color(0xFFFAF8F6), 0.56f to Color(0xFFE7E3E0), 1f to Color(0xFFF3F0ED))),
+            ),
+            ink = Color(0xFF17141A), muted = Color(0xFF6E6670), line = rgba(60, 40, 56, 0.18f), line2 = rgba(255, 61, 154, 0.3f),
+            band = Color(0xFF17141A), bandInk = white, neon = Color(0xFFFF3D9A), neon2 = Color(0xFF3DF2FF),
+            edge = rgba(255, 255, 255, 0.95f), photoBg = Color(0xFFDAD3D6), core = white,
+            stamp = Color(0xFFFF3D9A),
+        )
+        IdPattern.VL_VITAL -> pal(
+            tone = CardTone.DARK,
+            base = listOf(
+                BaseLayer.Radial(0.7f, 0.8f, 0.85f, 0.7f, listOf(0f to rgba(255, 40, 90, 0.2f), 0.6f to Color.Transparent)),
+                BaseLayer.Linear(155f, listOf(0f to Color(0xFF1B1016), 1f to Color(0xFF08060A))),
+            ),
+            ink = Color(0xFFFBEFF3), muted = Color(0xFFA08890), line = rgba(255, 61, 120, 0.26f), line2 = rgba(61, 242, 255, 0.18f),
+            band = Color(0xFFFF3D78), bandInk = Color(0xFF0B0608), neon = Color(0xFFFF3D78), neon2 = Color(0xFF3DF2FF),
+            edge = rgba(255, 61, 120, 0.34f), photoBg = Color(0xFF22161C), core = Color(0xFFE0C9D0),
+            stamp = Color(0xFFFF3D78),
         )
         IdPattern.VL_FROST -> CardPalette(
             tone = CardTone.DARK,
@@ -212,6 +248,9 @@ private fun vlNativeLed(pattern: IdPattern): Color = when (pattern) {
     IdPattern.VL_ION -> Color(0xFFFF5A1F)
     IdPattern.VL_PULSE -> Color(0xFFFF3D9A)
     IdPattern.VL_LUMEN -> Color(0xFFFFB23D)
+    IdPattern.VL_FERRO -> Color(0xFFFF3D9A)
+    IdPattern.VL_VITAL -> Color(0xFFFF3D78)
+    IdPattern.VL_WARP -> Color(0xFF3DF2FF)
     IdPattern.VL_FROST -> Color(0xFF6BE6FF)
     else -> Color(0xFF3DF2FF)
 }
@@ -291,13 +330,21 @@ internal fun VlDisplay(
     em: Dp,
     tilt: CardTiltState,
     phase: Float = 0f,
+    meter: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val displayCols = if (meter) 32 else LED_COLS
     val unitText = "$text   "
     val (textDots, cols) = remember(unitText) {
         val (a, c) = ledTextDots(unitText, 0)
         val (b, _) = ledTextDots(unitText, c)
         (a + b) to c
+    }
+
+    val meterLabel = remember { ledTextDots("MAG", 0).first }
+    val meterBars = remember {
+        val barRows = listOf("X", "X", "X", "X", "X")
+        List(6) { i -> gridDots(barRows, 20 + i * 2, 1) }
     }
 
     val eyes = remember { gridDots(EYE_ROWS, 10, 1) + gridDots(EYE_ROWS, 29, 1) }
@@ -314,7 +361,7 @@ internal fun VlDisplay(
     }
 
     // Не запускаем бесконечный тикер на миниатюрах инвентаря (!tilt.interactive) и при calm == true
-    val animateLed = tilt.interactive && !calm
+    val animateLed = tilt.interactive && !calm && !meter
     val tickerValue = if (animateLed) {
         val transition = rememberInfiniteTransition(label = "vl_led_ticker")
         val anim = if (face) {
@@ -328,7 +375,7 @@ internal fun VlDisplay(
         0f
     }
 
-    val width = em * (LED_COLS * LED_PITCH + 1.64f)
+    val width = em * (displayCols * LED_PITCH + 1.64f)
     val height = em * (LED_ROWS * LED_PITCH + 1.64f)
 
     Canvas(modifier.size(width, height)) {
@@ -369,7 +416,7 @@ internal fun VlDisplay(
             val dotMatrixPath = Path().apply {
                 for (r in 0 until LED_ROWS) {
                     val cy = origin.y + (r + 0.5f) * pitch
-                    for (c in 0 until LED_COLS) {
+                    for (c in 0 until displayCols) {
                         val cx = origin.x + (c + 0.5f) * pitch
                         addOval(Rect(cx - dotRadius, cy - dotRadius, cx + dotRadius, cy + dotRadius))
                     }
@@ -377,30 +424,50 @@ internal fun VlDisplay(
             }
             drawPath(dotMatrixPath, Color.White.copy(alpha = 0.07f))
 
-            // Зажжённые точки
-            val tickerVal = tickerValue
-            val lit: List<Offset> = if (face) {
-                val t = tickerVal
-                val blink = if (t in 0.92f..0.98f) 0.12f else 1.0f
-                val dx = if (tilt.interactive) (tilt.fx * 3f).roundToInt().coerceIn(-2, 2) else 0
-                val dy = if (tilt.interactive) (-tilt.fy * 2f).roundToInt().coerceIn(-1, 1) else 0
-                if (tilt.dragging) {
-                    hearts + smile
-                } else {
-                    eyes.map { e -> Offset(e.x + dx, 1f + 2.5f + (e.y - 3.5f) * blink + dy) } + mouth
+            if (meter) {
+                val activeBars = if (tilt.interactive) {
+                    val mag = min(1f, hypot(tilt.fx, tilt.fy))
+                    (1 + (mag * 5f).roundToInt()).coerceIn(1, 6)
+                } else 4
+                for (d in meterLabel) {
+                    val pt = origin + Offset(d.x * pitch, d.y * pitch)
+                    drawCircle(led.copy(alpha = 0.22f), radius = pitch * 0.58f, center = pt)
+                    drawCircle(led, radius = pitch * 0.33f, center = pt)
+                }
+                val barColor = Color(0xFFFF3D9A)
+                for (i in 0 until activeBars) {
+                    for (d in meterBars[i]) {
+                        val pt = origin + Offset(d.x * pitch, d.y * pitch)
+                        drawCircle(barColor.copy(alpha = 0.22f), radius = pitch * 0.58f, center = pt)
+                        drawCircle(barColor, radius = pitch * 0.33f, center = pt)
+                    }
                 }
             } else {
-                // Стартовая фаза из seed: карты «мигают» вразнобой (F: ctrl.value = phase % 1)
-                val shift = (tickerVal + phase % 1f) * cols
-                textDots.map { d -> Offset(d.x - shift, d.y) }
-            }
+                // Зажжённые точки
+                val tickerVal = tickerValue
+                val lit: List<Offset> = if (face) {
+                    val t = tickerVal
+                    val blink = if (t in 0.92f..0.98f) 0.12f else 1.0f
+                    val dx = if (tilt.interactive) (tilt.fx * 3f).roundToInt().coerceIn(-2, 2) else 0
+                    val dy = if (tilt.interactive) (-tilt.fy * 2f).roundToInt().coerceIn(-1, 1) else 0
+                    if (tilt.dragging) {
+                        hearts + smile
+                    } else {
+                        eyes.map { e -> Offset(e.x + dx, 1f + 2.5f + (e.y - 3.5f) * blink + dy) } + mouth
+                    }
+                } else {
+                    // Стартовая фаза из seed: карты «мигают» вразнобой (F: ctrl.value = phase % 1)
+                    val shift = (tickerVal + phase % 1f) * cols
+                    textDots.map { d -> Offset(d.x - shift, d.y) }
+                }
 
-            val color = if (face && tilt.dragging) Color(0xFFFF3D9A) else led
-            for (d in lit) {
-                if (d.x > -1f && d.x < LED_COLS + 1f) {
-                    val pt = origin + Offset(d.x * pitch, d.y * pitch)
-                    drawCircle(color.copy(alpha = 0.22f), radius = pitch * 0.58f, center = pt)
-                    drawCircle(color, radius = pitch * 0.33f, center = pt)
+                val color = if (face && tilt.dragging) Color(0xFFFF3D9A) else led
+                for (d in lit) {
+                    if (d.x > -1f && d.x < displayCols + 1f) {
+                        val pt = origin + Offset(d.x * pitch, d.y * pitch)
+                        drawCircle(color.copy(alpha = 0.22f), radius = pitch * 0.58f, center = pt)
+                        drawCircle(color, radius = pitch * 0.33f, center = pt)
+                    }
                 }
             }
 
@@ -507,6 +574,45 @@ internal fun DrawScope.drawVlBackdrop(pattern: IdPattern, rot: Float) {
             drawVlGlow(Offset(w * 0.5f, 0f), w * 1.2f, h * 0.9f, rgba(255, 255, 255, 0.05f), 0.6f)
             drawVlInsetBand(emPx * 0.66f, rgba(226, 182, 90, 0.4f))
         }
+        IdPattern.VL_WARP -> {
+            // Звёздное поле + перспективный туннель из 8 рамок-карт к точке схода (70%, 46%)
+            val emPx = w / EM_W_ART
+            val vanish = Offset(w * 0.70f, h * 0.46f)
+            val starRng = IdCardGenerator.rng(0x57A81L)
+            for (i in 0 until 42) {
+                val sx = starRng().toFloat() * w
+                val sy = starRng().toFloat() * h
+                val sr = (0.035f + starRng().toFloat() * 0.045f) * emPx
+                val sa = 0.25f + starRng().toFloat() * 0.5f
+                drawCircle(Color.White.copy(alpha = sa), radius = sr, center = Offset(sx, sy))
+            }
+            for (i in 0 until 8) {
+                val t = (i + 0.5f) / 8f
+                val s = 0.08f + t * t * 1.15f
+                val rw = w * 0.76f * s
+                val rh = h * 0.76f * s
+                val left = vanish.x - rw * 0.70f
+                val top = vanish.y - rh * 0.46f
+                val col = if (i % 3 == 1) Color(0xFFFF3D9A) else Color(0xFF3DF2FF)
+                val alpha = (0.2f + t * 0.65f) * (1f - t * 0.3f)
+                drawRoundRect(
+                    color = col.copy(alpha = alpha),
+                    topLeft = Offset(left, top),
+                    size = Size(rw, rh),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(emPx * 1.15f * s),
+                    style = Stroke(width = (1.1f * s + 0.5f) * (emPx / 10f).coerceAtLeast(1f)),
+                )
+            }
+            drawVlGlow(vanish, emPx * 2.5f, emPx * 2.5f, rgba(220, 230, 255, 0.55f), 0.7f)
+        }
+        IdPattern.VL_FERRO -> {
+            drawRect(
+                Brush.verticalGradient(listOf(rgba(255, 255, 255, 0.55f), Color.Transparent), startY = 0f, endY = h * 0.3f),
+            )
+        }
+        IdPattern.VL_VITAL -> {
+            drawVlGlow(Offset(w * 0.897f, h * 0.674f), w * 0.40f, h * 0.55f, rgba(255, 61, 120, 0.12f), 0.7f)
+        }
         IdPattern.VL_FROST -> {
             // Новогодняя VL Frost: верхнее морозное свечение, тонкие рамки и гравировка 6-лучевого кристалла
             val emPx = w / EM_W_ART
@@ -598,6 +704,15 @@ internal fun DrawScope.drawVlProBack(pattern: IdPattern, tilt: CardTiltState) {
     val fx = tilt.fx
     val fy = tilt.fy
     val mag = if (tilt.interactive) min(1f, hypot(fx, fy)) else 0f
+    if (pattern == IdPattern.VL_FROST) {
+        // VL Frost: ледяное и золотое свечение под текстом и LED-экраном (как vl-frost-bloom на вебе)
+        val a = 0.36f + 0.55f * mag
+        translate(-fx * 0.07f * w * 1.2f, fy * 0.05f * h * 1.2f) {
+            drawVlGlow(Offset(w * 0.74f, h * 0.58f), 0.44f * w, 0.40f * h, rgba(107, 230, 255, 0.38f * a), 0.68f)
+            drawVlGlow(Offset(w * 0.24f, h * 0.84f), 0.32f * w, 0.28f * h, rgba(255, 209, 102, 0.30f * a), 0.7f)
+        }
+        return
+    }
     if (pattern == IdPattern.VL_PRO_AURUM) {
         // .vl-bloom.vl-gold: inset −10%, 40%×36% at 55% 62% и 22%×20% at 84% 80%
         val a = 0.3f + 0.6f * mag
@@ -727,12 +842,7 @@ internal fun DrawScope.drawVlFx(pattern: IdPattern, tilt: CardTiltState, rot: Fl
             }
         }
         IdPattern.VL_FROST -> {
-            // Ледяное и тёплое золотое свечение уходит против наклона + северное сияние по верхней кромке
-            val a = 0.36f + 0.55f * mag
-            translate(-fx * 0.07f * w * 1.2f, fy * 0.05f * h * 1.2f) {
-                drawVlGlow(Offset(w * 0.74f, h * 0.58f), 0.44f * w, 0.40f * h, rgba(107, 230, 255, 0.38f * a), 0.68f)
-                drawVlGlow(Offset(w * 0.24f, h * 0.84f), 0.32f * w, 0.28f * h, rgba(255, 209, 102, 0.30f * a), 0.7f)
-            }
+            // Новогодняя VL Frost: северное сияние по верхней кромке (свечение рисуется в подложке drawVlProBack)
             val edge = (mag * 1.7f - 0.18f).coerceIn(0f, 1f)
             if (edge > 0f) {
                 drawRect(
@@ -746,6 +856,41 @@ internal fun DrawScope.drawVlFx(pattern: IdPattern, tilt: CardTiltState, rot: Fl
                         1f to Color.Transparent,
                     ),
                     topLeft = Offset(0f, 0f), size = Size(w, emPx * 0.16f),
+                )
+            }
+        }
+        IdPattern.VL_WARP -> {
+            // Скоростные лучи от точки схода (70%, 46%), проступающие при наклоне
+            val alpha = 0.14f + 0.5f * mag
+            val vanish = Offset(w * 0.70f, h * 0.46f)
+            val maxR = hypot(w, h)
+            val deg = (PI / 180f).toFloat()
+            val rays = Path()
+            for (i in 0 until 21) {
+                val baseA = i * 17f * deg
+                val a0 = baseA + 4f * deg
+                val a1 = baseA + 5.2f * deg
+                rays.moveTo(vanish.x + maxR * 0.1f * cos(a0), vanish.y + maxR * 0.1f * sin(a0))
+                rays.lineTo(vanish.x + maxR * 0.75f * cos(a0), vanish.y + maxR * 0.75f * sin(a0))
+                rays.lineTo(vanish.x + maxR * 0.75f * cos(a1), vanish.y + maxR * 0.75f * sin(a1))
+                rays.lineTo(vanish.x + maxR * 0.1f * cos(a1), vanish.y + maxR * 0.1f * sin(a1))
+                rays.close()
+            }
+            drawPath(rays, rgba(160, 240, 255, 0.28f * alpha))
+        }
+        IdPattern.VL_FERRO -> {
+            // Тонкая перламутровая плёнка по фарфору
+            val box = Size(w * 2f, h * 2f)
+            val origin = Offset(-w * 0.5f + fx * 0.12f * box.width, -h * 0.5f + fy * 0.1f * box.height)
+            drawRect(cssLinear(120f, IdCardMaterials.Pearl, box, origin), alpha = 0.35f)
+        }
+        IdPattern.VL_VITAL -> {
+            // Лёгкая розовая кромка при наклоне
+            val edge = (mag * 1.6f - 0.15f).coerceIn(0f, 1f)
+            if (edge > 0f) {
+                drawRect(
+                    Brush.verticalGradient(listOf(rgba(255, 61, 120, 0.35f * edge), Color.Transparent), startY = 0f, endY = emPx * 0.7f),
+                    topLeft = Offset(0f, 0f), size = Size(w, (emPx * 0.66f).coerceAtMost(h)),
                 )
             }
         }
@@ -783,7 +928,9 @@ internal fun DrawScope.drawVlFx(pattern: IdPattern, tilt: CardTiltState, rot: Fl
                 radius = 18f * emPx * 1.4142f * k,
             )
             scale(w / ART_W, h / ART_H, pivot = Offset.Zero) {
-                drawPath(LumenMask, spot, alpha = if (idle) 0.5f else 1f)
+                val a = if (idle) 0.5f else 1f
+                drawPath(LumenFillMask, spot, alpha = a)
+                drawPath(LumenStrokeMask, spot, alpha = a, style = Stroke(2.4f, cap = StrokeCap.Round))
             }
         }
         else -> Unit
@@ -833,11 +980,25 @@ private val FanMask: Path by lazy {
     p
 }
 
-/** Скрытая солнечная система Lumen: диск, лучи, пунктирные орбиты, планеты (F _buildLumenMask:742-770). */
-private val LumenMask: Path by lazy {
+/** Скрытая солнечная система Lumen: заливка (диск + планеты), рисуется отдельно от обводки. */
+private val LumenFillMask: Path by lazy {
     val cx = 430f
     val cy = 270f
     val p = Path().apply { addOval(Rect(Offset(cx, cy), 62f)) }
+    val planets = listOf(
+        Triple(0.5f, 210f, 9f), Triple(2.2f, 262f, 6f), Triple(3.9f, 330f, 12f),
+        Triple(5.3f, 410f, 7f), Triple(1.3f, 330f, 4f),
+    )
+    for ((a, r, pr) in planets) {
+        p.addOval(Rect(Offset(cx + r * cos(a), cy + r * sin(a)), pr))
+    }
+    p
+}
+
+/** Скрытая солнечная система Lumen: 48 лучей и 4 пунктирные орбиты (Stroke без PathMeasure/strokeToFill). */
+private val LumenStrokeMask: Path by lazy {
+    val cx = 430f
+    val cy = 270f
     val stroke = Path()
     for (i in 0 until 48) {
         val a = i / 48f * PI.toFloat() * 2f
@@ -861,40 +1022,7 @@ private val LumenMask: Path by lazy {
             pos += on + off
         }
     }
-    val stroked = strokeToFill(stroke, 2.2f)
-    val planets = listOf(
-        Triple(0.5f, 210f, 9f), Triple(2.2f, 262f, 6f), Triple(3.9f, 330f, 12f),
-        Triple(5.3f, 410f, 7f), Triple(1.3f, 330f, 4f),
-    )
-    for ((a, r, pr) in planets) {
-        p.addOval(Rect(Offset(cx + r * cos(a), cy + r * sin(a)), pr))
-    }
-    Path().apply { op(p, stroked, PathOperation.Union) }
-}
-
-/** Контур обводки как заливка: тонкие пути → «капсулы» нужной толщины (F _strokeToFill:773-786). */
-private fun strokeToFill(src: Path, width: Float): Path {
-    val out = Path()
-    val measure = PathMeasure().apply { setPath(src, false) }
-    val len = measure.length
-    val step = 4f
-    var d = 0f
-    while (d < len) {
-        val p = measure.getPosition(d)
-        val tangent = measure.getTangent(d)
-        val p2 = measure.getPosition(min(len, d + step))
-        if (tangent != Offset.Unspecified) {
-            val nx = -tangent.y * (width / 2f)
-            val ny = tangent.x * (width / 2f)
-            out.moveTo(p.x + nx, p.y + ny)
-            out.lineTo(p2.x + nx, p2.y + ny)
-            out.lineTo(p2.x - nx, p2.y - ny)
-            out.lineTo(p.x - nx, p.y - ny)
-            out.close()
-        }
-        d += step
-    }
-    return out
+    stroke
 }
 
 // ── Голограммы серии VL ──
@@ -929,6 +1057,12 @@ internal fun vlHoloMask(pattern: IdPattern): Path = when (pattern) {
     IdPattern.VL_PRO_NOIR -> Path().apply {
         // Diamond
         moveTo(50f, 2f); lineTo(98f, 50f); lineTo(50f, 98f); lineTo(2f, 50f); close()
+    }
+    IdPattern.VL_WARP -> Path().apply {
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(3f, 14f, 97f, 86f), androidx.compose.ui.geometry.CornerRadius(12f)))
+    }
+    IdPattern.VL_VITAL -> Path().apply {
+        moveTo(50f, 2f); lineTo(92f, 26f); lineTo(92f, 74f); lineTo(50f, 98f); lineTo(8f, 74f); lineTo(8f, 26f); close()
     }
     IdPattern.VL_FROST -> Path().apply {
         // 6-угольный кристалл льда
@@ -974,6 +1108,22 @@ internal fun vlEmblem(pattern: IdPattern): Path = when (pattern) {
     IdPattern.VL_BUDDY -> svgPath("M24 46H34M66 46H76M38 64Q50 74 62 64")
     IdPattern.VL_PRO_AURUM -> svgPath("M22 66L18 34L36 50L50 26L64 50L82 34L78 66ZM22 76H78M50 40V44")
     IdPattern.VL_PRO_NOIR -> svgPath("M50 14L86 50L50 86L14 50ZM50 30L70 50L50 70L30 50ZM50 42V58M42 50H58")
+    IdPattern.VL_WARP -> svgPath("M10 22H90V78H10ZM24 32H76V68H24ZM35 40H65V60H35ZM43 46H57V54H43Z")
+    IdPattern.VL_FERRO -> Path().apply {
+        val tau = PI.toFloat() * 2f
+        for (i in 0 until 16) {
+            val a = (i.toFloat() / 16f) * tau
+            val b = a + tau / 32f
+            val r = if (i % 2 == 1) 30f else 40f
+            val x1 = 50f + 18f * cos(a - 0.12f)
+            val y1 = 50f + 18f * sin(a - 0.12f)
+            if (i == 0) moveTo(x1, y1) else lineTo(x1, y1)
+            lineTo(50f + r * cos(b), 50f + r * sin(b))
+        }
+        close()
+        addOval(Rect(Offset(50f, 50f), 12f))
+    }
+    IdPattern.VL_VITAL -> svgPath("M50 76C30 62 20 52 20 40C20 31 27 25 35 25C42 25 47 30 50 35C53 30 58 25 65 25C73 25 80 31 80 40C80 52 70 62 50 76ZM24 48H38L43 38L50 60L56 44L60 48H76")
     IdPattern.VL_FROST -> buildSnowflakePath(50f, 50f, 34f)
     IdPattern.VL_LUMEN -> Path().apply {
         addOval(Rect(Offset(50f, 50f), 14f))
@@ -1039,6 +1189,21 @@ internal fun vlHoloStyle(pattern: IdPattern): VlHoloStyle = when (pattern) {
         rainbow = listOf(0f to Color(0xFFFFB23D), 0.05f to Color(0xFFFFE9A8), 0.10f to Color(0xFFFF4F6B), 0.16f to Color(0xFFFFB23D)),
         rainbowAlpha = 0.8f, light = rgba(255, 244, 214, 0.95f), darkAlpha = 0.5f
     )
+    IdPattern.VL_WARP -> VlHoloStyle(
+        base = listOf(0f to Color(0xFF2A2450), 0.55f to Color(0xFF0C0A1C), 1f to Color(0xFF221C44)),
+        rainbow = listOf(0f to Color(0xFF3DF2FF), 0.06f to Color(0xFF8A6BFF), 0.11f to Color(0xFFFF3D9A), 0.17f to Color(0xFF3DF2FF)),
+        rainbowAlpha = 0.85f, light = rgba(230, 240, 255, 0.95f), darkAlpha = 0.55f
+    )
+    IdPattern.VL_FERRO -> VlHoloStyle(
+        base = listOf(0f to Color(0xFF2B2730), 0.5f to Color(0xFF0B0A0D), 1f to Color(0xFF26212A)),
+        rainbow = listOf(0f to Color(0xFFFF3D9A), 0.05f to Color(0xFFFFB4DB), 0.10f to Color(0xFF3DF2FF), 0.14f to Color(0xFFB58CFF), 0.19f to Color(0xFFFF3D9A)),
+        rainbowAlpha = 0.8f, light = rgba(255, 240, 248, 0.95f), darkAlpha = 0.55f
+    )
+    IdPattern.VL_VITAL -> VlHoloStyle(
+        base = listOf(0f to Color(0xFF3A1C28), 0.55f to Color(0xFF12080D), 1f to Color(0xFF2C1620)),
+        rainbow = listOf(0f to Color(0xFFFF3D78), 0.05f to Color(0xFFFFB0C8), 0.10f to Color(0xFF3DF2FF), 0.16f to Color(0xFFFF3D78)),
+        rainbowAlpha = 0.8f, light = rgba(255, 236, 242, 0.95f), darkAlpha = 0.55f
+    )
     IdPattern.VL_FROST -> VlHoloStyle(
         base = listOf(0f to Color(0xFF1F3952), 0.52f to Color(0xFF09131F), 1f to Color(0xFF18324A)),
         rainbow = listOf(
@@ -1058,7 +1223,8 @@ internal fun DrawScope.paintVlHolo(
     pattern: IdPattern,
     tilt: CardTiltState,
     sweep: Float,
-    alpha: Float
+    alpha: Float,
+    hdrEnabled: Boolean = true,
 ) {
     val st = vlHoloStyle(pattern)
     val s = size.width / 100f
@@ -1079,19 +1245,21 @@ internal fun DrawScope.paintVlHolo(
                 alpha = alpha * st.rainbowAlpha
             )
             // Бегущий блик 115° (F vl_series_art.dart:1059-1062): у Blackout — cyan
-            val glintOrigin = Offset(-100f - fx * 0.34f * box.width, -100f + fy * 0.26f * box.height)
-            val glintColor = if (pattern == IdPattern.VL_BLACKOUT) rgba(160, 255, 255, 0.85f) else Color.White.copy(alpha = 0.8f)
-            drawRect(
-                cssLinear(
-                    115f,
-                    listOf(
-                        0f to Color.Transparent, 0.44f to Color.Transparent, 0.5f to glintColor,
-                        0.56f to Color.Transparent, 1f to Color.Transparent,
+            if (hdrEnabled) {
+                val glintOrigin = Offset(-100f - fx * 0.34f * box.width, -100f + fy * 0.26f * box.height)
+                val glintColor = if (pattern == IdPattern.VL_BLACKOUT) rgba(160, 255, 255, 0.85f) else Color.White.copy(alpha = 0.8f)
+                drawRect(
+                    cssLinear(
+                        115f,
+                        listOf(
+                            0f to Color.Transparent, 0.44f to Color.Transparent, 0.5f to glintColor,
+                            0.56f to Color.Transparent, 1f to Color.Transparent,
+                        ),
+                        box, glintOrigin,
                     ),
-                    box, glintOrigin,
-                ),
-                alpha = alpha,
-            )
+                    alpha = alpha,
+                )
+            }
 
             val emblem = vlEmblem(pattern)
             translate(0.8f, 0.9f) {
@@ -1107,6 +1275,99 @@ internal fun DrawScope.paintVlHolo(
                 st.light,
                 style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 alpha = alpha
+            )
+        }
+    }
+}
+
+/** Фарфоровая чаша с каплей феррожидкости (VL_FERRO): 30 шипов тянутся в сторону наклона. */
+@Composable
+internal fun VlFerroDish(
+    em: Dp,
+    tilt: CardTiltState,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier.size(em * 6.8f)) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val c = Offset(cx, cy)
+        val emPx = em.toPx()
+
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color(0xFFD6CFCC), 0.58f to Color(0xFFECE7E4), 0.72f to Color(0xFFF7F4F2),
+                center = Offset(cx, cy * 0.84f), radius = w * 0.55f,
+            ),
+            radius = w / 2f, center = c,
+        )
+        drawCircle(rgba(60, 40, 50, 0.22f), radius = w * 0.49f, center = c, style = Stroke(emPx * 0.14f))
+
+        val fx = if (tilt.interactive) tilt.fx else 0f
+        val fy = if (tilt.interactive) tilt.fy else 0f
+        val spikePaint = Brush.horizontalGradient(
+            listOf(Color(0xFF050507), Color(0xFF2A2C33), Color(0xFF6B4A60), Color(0xFF050507)),
+        )
+        for (i in 0 until 30) {
+            val angleDeg = (i / 30f) * 360f + ((i * 47) % 9) - 4f
+            val rad = angleDeg * (PI.toFloat() / 180f)
+            val pull = (sin(rad) * fx - cos(rad) * fy).coerceAtLeast(0f)
+            val lenScale = 0.42f + pull * 0.85f
+            val spikeW = emPx * 0.48f
+            val spikeH = emPx * 1.25f * lenScale
+            rotate(angleDeg, pivot = c) {
+                val p = Path().apply {
+                    moveTo(cx, cy - emPx * 1.05f - spikeH)
+                    lineTo(cx + spikeW / 2f, cy - emPx * 1.05f)
+                    lineTo(cx - spikeW / 2f, cy - emPx * 1.05f)
+                    close()
+                }
+                drawPath(p, spikePaint)
+            }
+        }
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color(0xFF3A3D45), 0.42f to Color(0xFF0B0B0E), 0.72f to Color.Black,
+                center = Offset(cx - emPx * 0.4f, cy - emPx * 0.55f), radius = emPx * 1.9f,
+            ),
+            radius = emPx * 1.45f, center = c,
+        )
+        drawCircle(rgba(255, 61, 154, 0.28f), radius = emPx * 1.38f, center = c, style = Stroke(emPx * 0.14f))
+    }
+}
+
+/** Круглый биометрический сенсор (VL_VITAL): розовое кольцо и дуги отпечатка. */
+@Composable
+internal fun VlVitalSensor(
+    em: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier.size(em * 5.7f)) {
+        val w = size.width
+        val c = Offset(w / 2f, w / 2f)
+        val emPx = em.toPx()
+        val r = w / 2f - emPx * 0.35f
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color(0xFF2A1A22), 0.75f to Color(0xFF0E080B),
+                center = Offset(c.x, c.y * 0.8f), radius = r * 1.15f,
+            ),
+            radius = r, center = c,
+        )
+        drawCircle(rgba(255, 61, 120, 0.45f), radius = r, center = c, style = Stroke(emPx * 0.14f))
+        drawCircle(rgba(255, 255, 255, 0.12f), radius = r - emPx * 0.1f, center = c, style = Stroke(emPx * 0.06f))
+        val fpColor = rgba(255, 110, 150, 0.6f)
+        for (i in 1..4) {
+            val ar = r * (0.22f + i * 0.14f)
+            drawArc(
+                color = fpColor,
+                startAngle = -140f + i * 12f,
+                sweepAngle = 220f - i * 14f,
+                useCenter = false,
+                topLeft = Offset(c.x - ar, c.y - ar * 1.08f),
+                size = Size(ar * 2f, ar * 2.16f),
+                style = Stroke(width = emPx * 0.11f, cap = StrokeCap.Round),
             )
         }
     }

@@ -95,7 +95,7 @@ fun MainScreen(
     onOpenIdCard: () -> Unit = {},
     onOpenAegisDebug: () -> Unit = {},
     onOpenFlagFlipper: () -> Unit = {},
-    onOpenAnimationTest: () -> Unit = {},
+    onOpenIdCardGallery: () -> Unit = {},
     onNavigateToAppCheckDiagnostic: () -> Unit = {},
     onOpenPro: () -> Unit = {},
     mainViewModel: MainViewModel = koinViewModel(),
@@ -327,7 +327,7 @@ fun MainScreen(
                                         onOpenIdCard = onOpenIdCard,
                                         onOpenAegisDebug = onOpenAegisDebug,
                                         onOpenFlagFlipper = onOpenFlagFlipper,
-                                        onOpenAnimationTest = onOpenAnimationTest,
+                                        onOpenIdCardGallery = onOpenIdCardGallery,
                                         onNavigateToAppCheckDiagnostic = onNavigateToAppCheckDiagnostic,
                                         onOpenPro = onOpenPro,
                                         onOpenSignal = {

@@ -113,7 +113,7 @@ internal fun ExperimentSettingsContent(
     onOpenStatus: () -> Unit,
     onOpenAegisDebug: () -> Unit,
     onOpenFlagFlipper: () -> Unit,
-    onOpenAnimationTest: () -> Unit,
+    onOpenIdCardGallery: () -> Unit,
     onNavigateToAppCheckDiagnostic: () -> Unit,
     onStealthEnabledChange: (Boolean) -> Unit,
     onStealthBiometricChange: (Boolean) -> Unit,
@@ -869,7 +869,8 @@ internal fun ExperimentSettingsContent(
         if (devSettingsVisible) {
             DevSettingsSection(
                 onNavigateToAppCheckDiagnostic = onNavigateToAppCheckDiagnostic,
-                onOpenAnimationTest = onOpenAnimationTest,
+                onOpenIdCardGallery = onOpenIdCardGallery,
+                showCardGallery = flags.testFlag,
                 onOpenAegisDebug = onOpenAegisDebug,
                 onOpenFlagFlipper = onOpenFlagFlipper,
                 showFlagFlipper = flags.testFlag || BuildConfig.DEBUG,

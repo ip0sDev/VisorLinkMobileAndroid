@@ -451,32 +451,8 @@
     <string name="media_picker_expand">Expand</string>
     <string name="media_picker_collapse">Collapse</string>
 
-    <!-- New Year 2000 Bits Gift (Dec 31) -->
-    <string name="ny_bits_date_badge">December 31 • 2026</string>
-    <string name="ny_bits_banner_title">New Year Gift: +2 000 Bits</string>
-    <string name="ny_bits_banner_subtitle">Tap to open your holiday story</string>
-    <string name="ny_bits_ch0_eyebrow">From the creator of VisorLink</string>
-    <string name="ny_bits_ch0_title">Thank you for being with us</string>
-    <string name="ny_bits_ch0_line1">Thank you for being with us this year! We have come a very long way with VisorLink — from the very first alpha with text messages only to the beta test on Google Play.</string>
-    <string name="ny_bits_ch1_eyebrow">Ahead to 2027</string>
-    <string name="ny_bits_ch1_title">Happy New Year!</string>
-    <string name="ny_bits_ch1_line1">Stay with us in 2027 — I have so many awesome things in store for you!</string>
-    <string name="ny_bits_ch1_line2">Happy New Year! Yours, IposDev.</string>
-    <string name="ny_bits_ch1_line3">And today, December 31 — a holiday gift for every one of you.</string>
-    <string name="ny_bits_ch2_eyebrow">December 31 • New Year\'s Eve</string>
-    <string name="ny_bits_ch2_title">Ignite midnight</string>
-    <string name="ny_bits_hold_label">Hold</string>
-    <string name="ny_bits_hold_hint">Press and hold the capsule for 5 seconds to open your New Year gift.</string>
-    <string name="ny_bits_hold_remaining">Keep holding… %1$d s left</string>
-    <string name="ny_bits_next_cta">Next</string>
-    <string name="ny_bits_ch3_eyebrow">Happy New Year 2027!</string>
-    <string name="ny_bits_wish_quote">Stay with us in 2027 — I have so many awesome things in store for you! Happy New Year! Yours, IposDev.</string>
-    <string name="ny_bits_claimed_desc">2,000 Bits have been added to your balance.</string>
-    <string name="ny_bits_already_desc">This New Year gift has already been claimed on your account.</string>
-    <string name="ny_bits_demo_desc">Demo preview from Developer Tools — your balance was not changed.</string>
-    <string name="ny_bits_done_cta">Accept</string>
-    <string name="settings_dev_ny_bits_title">New Year 2000 Bits Gift (Test)</string>
-    <string name="settings_dev_ny_bits_subtitle">Preview December 31 HDR story and fireworks</string>
+    <string name="settings_card_gallery_title">ID Card Gallery</string>
+    <string name="settings_card_gallery_subtitle">Preview all modes, editions, finishes, foils, custom &amp; VL series cards</string>
     <string name="visual_refresh_final_eyebrow">One last thing</string>
     <string name="visual_refresh_final_title">We upgraded VisorLink</string>
     <string name="visual_refresh_final_desc">As a final touch, we decided to elevate your VisorLink experience — an expressive refreshed design, floating pill header, and smoother interactions are ready to go.</string>
@@ -990,22 +966,6 @@
     <string name="bug_report_success_title">Ticket #%1$d submitted!</string>
     <string name="bug_report_success_desc">Your report has been sent to FaultyWire. The official FaultyWire Bot will notify you in direct messages when status updates.</string>
     
-    <!-- Liquid Glass Animation Test -->
-    <string name="settings_animation_test_title">Liquid Glass Animations</string>
-    <string name="settings_animation_test_subtitle">Apple-style liquid morphing &amp; physics playground</string>
-    <string name="animation_test_title">Liquid Glass</string>
-    <string name="animation_test_toolbar_title">Visor Dynamic Bar</string>
-    <string name="animation_test_toolbar_subtitle">Tap to morph / flow</string>
-    <string name="animation_test_action_pour_card">Flow out Card</string>
-    <string name="animation_test_action_recall_card">Absorb into Bar</string>
-    <string name="animation_test_action_toggle_island">Morph Island / Bar</string>
-    <string name="animation_test_bubbles_title">Liquid Metaballs</string>
-    <string name="animation_test_bubbles_desc">Drag droplets to merge. Tap coalesced drop to split.</string>
-    <string name="animation_test_card_title">Liquid Glass Card</string>
-    <string name="animation_test_card_desc">Viscous connection snaps dynamically. Drag near bar to absorb.</string>
-    <string name="animation_test_controls_viscosity">Surface Tension: %1$.1f</string>
-    <string name="animation_test_controls_bounciness">Jelly Bounciness: %1$.1f</string>
-
     <!-- Regulatory Compliance & Legal Consents (Закон № 99-З) -->
     <string name="legal_consent_checkbox_tos">I have read and agree to the Terms of Service (ToS)</string>
     <string name="legal_consent_checkbox_privacy">I have read and agree to the Privacy Policy</string>
@@ -1523,45 +1483,6 @@
     <string name="block_action_failed">Could not complete. Try again later</string>
     <string name="chat_open_failed">Could not open the chat</string>
     <string name="chat_blocked_unblock">Unblock</string>
-
-    <!-- Личный сюрприз (ui/surprise/SurpriseGate.kt) -->
-    <string name="surprise_delivery_kicker">VisorLink · delivery</string>
-    <string name="surprise_envelope_title">A package for you</string>
-    <string name="surprise_envelope_from">from @%1$s</string>
-    <string name="surprise_open">Open</string>
-    <string name="surprise_next">Next</string>
-    <string name="surprise_tap_hint">Tap to continue</string>
-    <string name="surprise_title_named">Happy birthday, %1$s!</string>
-    <string name="surprise_title_default">Happy birthday!</string>
-    <string name="surprise_signature">— @%1$s</string>
-    <string name="surprise_wishes_kicker">Messages</string>
-    <string name="surprise_wishes_title">A few more people wanted to say something</string>
-    <string name="surprise_final_default">Happy birthday!</string>
-    <string name="surprise_thanks">Thank you!</string>
-    <string name="surprise_gift_kicker">And that is not all</string>
-    <string name="surprise_gift_title">There is something for you</string>
-    <string name="surprise_gift_lead">Open it when you are ready</string>
-    <string name="surprise_gift_open">Open the gift</string>
-    <string name="surprise_gift_opening">Opening…</string>
-    <string name="surprise_gift_card_kicker">Legendary ID card</string>
-    <string name="surprise_gift_edition">1 OF 1 · %1$s</string>
-    <string name="surprise_gift_card_title">The only one like it in VisorLink</string>
-    <string name="surprise_gift_card_equipped">Already on you. Tilt it, someone is hiding there</string>
-    <string name="surprise_gift_card_inventory">Already in your inventory. Tilt it, someone is hiding there</string>
-    <string name="surprise_gift_rewards_kicker">And on top of that</string>
-    <string name="surprise_gift_bits">Bits to your balance</string>
-    <string name="surprise_gift_pro">PRO</string>
-    <string name="surprise_gift_pro_year">PRO for a year</string>
-    <string name="surprise_gift_pro_until">until %1$s</string>
-    <string name="surprise_gift_err_not_yet">The gift opens a little later</string>
-    <string name="surprise_gift_err_no_slot">Your card inventory is full. Free a slot and open it again</string>
-    <string name="surprise_gift_err_generic">Could not open the gift. Check the connection and try again</string>
-    <string name="surprise_retry">Try again</string>
-    <string name="surprise_later">Later</string>
-    <string name="surprise_demo_badge">DEMO</string>
-    <string name="surprise_demo_close">Close the demo</string>
-    <string name="settings_surprise_demo_title">Surprise demo</string>
-    <string name="settings_surprise_demo_subtitle">The whole show on built-in data, no gift is granted</string>
 
     <!-- Signal -->
     <string name="signal_title">Signal</string>

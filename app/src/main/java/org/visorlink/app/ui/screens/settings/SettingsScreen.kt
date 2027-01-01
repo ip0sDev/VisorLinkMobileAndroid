@@ -92,7 +92,7 @@ fun SettingsScreen(
     onOpenIdCard: () -> Unit = {},
     onOpenAegisDebug: () -> Unit = {},
     onOpenFlagFlipper: () -> Unit = {},
-    onOpenAnimationTest: () -> Unit = {},
+    onOpenIdCardGallery: () -> Unit = {},
     onNavigateToAppCheckDiagnostic: () -> Unit = {},
     onOpenPro: () -> Unit = {},
     onOpenSignal: () -> Unit = {},
@@ -292,7 +292,7 @@ fun SettingsScreen(
                     onOpenStatus = onOpenStatus,
                     onOpenAegisDebug = onOpenAegisDebug,
                     onOpenFlagFlipper = onOpenFlagFlipper,
-                    onOpenAnimationTest = onOpenAnimationTest,
+                    onOpenIdCardGallery = onOpenIdCardGallery,
                     onNavigateToAppCheckDiagnostic = onNavigateToAppCheckDiagnostic,
                     onStealthEnabledChange = { isStealthEnabled = it },
                     onStealthBiometricChange = { isStealthBiometricEnabled = it },
@@ -814,7 +814,8 @@ private const val KEY_DEV_SETTINGS = "dev_settings_visible"
 @Composable
 internal fun DevSettingsSection(
     onNavigateToAppCheckDiagnostic: () -> Unit,
-    onOpenAnimationTest: () -> Unit,
+    onOpenIdCardGallery: () -> Unit,
+    showCardGallery: Boolean,
     onOpenAegisDebug: () -> Unit,
     onOpenFlagFlipper: () -> Unit,
     /** Flag Flipper: `test_flag` с сервера или debug-сборка. */
@@ -829,14 +830,6 @@ internal fun DevSettingsSection(
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
-    var showNyBitsDemo by remember { mutableStateOf(false) }
-
-    if (showNyBitsDemo) {
-        org.visorlink.app.ui.gift.NewYearBitsReveal(
-            demoPreview = true,
-            onDismiss = { showNyBitsDemo = false },
-        )
-    }
 
     VlSettingsSection(title = "Настройки разработчика", modifier = modifier) {
 
@@ -850,26 +843,15 @@ internal fun DevSettingsSection(
                 }
             )
 
-            VlSettingsItem(
-                icon = Icons.Rounded.AutoAwesome,
-                iconColor = MaterialTheme.colorScheme.primary,
-                title = stringResource(R.string.settings_animation_test_title),
-                subtitle = stringResource(R.string.settings_animation_test_subtitle),
-                onClick = {
-                    onOpenAnimationTest()
-                }
-            )
-
-            VlSettingsItem(
-                icon = Icons.Rounded.CardGiftcard,
-                iconColor = VlCategoryTint.Amber,
-                title = stringResource(R.string.settings_dev_ny_bits_title),
-                subtitle = stringResource(R.string.settings_dev_ny_bits_subtitle),
-                onClick = {
-                    haptic.perform(HapticType.CLICK, hapticEnabled)
-                    showNyBitsDemo = true
-                }
-            )
+            if (showCardGallery) {
+                VlSettingsItem(
+                    icon = Icons.Rounded.Style,
+                    iconColor = MaterialTheme.colorScheme.primary,
+                    title = stringResource(R.string.settings_card_gallery_title),
+                    subtitle = stringResource(R.string.settings_card_gallery_subtitle),
+                    onClick = onOpenIdCardGallery,
+                )
+            }
 
             VlSettingsItem(
                 icon = Icons.Rounded.Code,
@@ -903,23 +885,6 @@ internal fun DevSettingsSection(
                     onClick = {
                             onOpenFlagFlipper()
                     }
-                )
-            }
-
-            // Демо сюрприза — только debug-сборка и админы: в нём сам подарок, получатель не должен наткнуться
-            val surpriseRepository: org.visorlink.app.data.repository.SurpriseRepository = org.koin.compose.koinInject()
-            val userRepository: org.visorlink.app.data.repository.UserRepository = org.koin.compose.koinInject()
-            val myUid = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
-            val me by remember(myUid) {
-                if (myUid == null) kotlinx.coroutines.flow.flowOf(null) else userRepository.userProfileFlow(myUid)
-            }.collectAsStateWithLifecycle(initialValue = null)
-            if (BuildConfig.DEBUG || me?.isAdmin == true) {
-                VlSettingsItem(
-                    icon = Icons.Rounded.CardGiftcard,
-                    iconColor = VlCategoryTint.Pink,
-                    title = stringResource(R.string.settings_surprise_demo_title),
-                    subtitle = stringResource(R.string.settings_surprise_demo_subtitle),
-                    onClick = { surpriseRepository.startDemo() },
                 )
             }
 

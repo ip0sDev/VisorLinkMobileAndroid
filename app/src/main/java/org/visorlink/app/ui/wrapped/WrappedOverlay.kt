@@ -144,7 +144,6 @@ import org.visorlink.app.ui.components.led.VlLedFace
 import org.visorlink.app.ui.components.led.rememberLedFaceController
 import org.visorlink.app.ui.components.liquidJelly
 import org.visorlink.app.ui.components.rememberLiquidJellyState
-import org.visorlink.app.ui.idcard.FrostGiftReveal
 import org.visorlink.app.ui.theme.VlTheme
 import org.visorlink.app.utils.MaskModeManager
 import java.io.File
@@ -168,7 +167,6 @@ fun WrappedOverlay(
     data: WrappedData,
     uid: String,
     isPreview: Boolean = false,
-    forceFrost: Boolean = false,
     onDismiss: () -> Unit,
     idCardRepo: IdCardRepository = koinInject(),
     userRepo: UserRepository = koinInject(),
@@ -202,9 +200,6 @@ fun WrappedOverlay(
     var holding by remember { mutableStateOf(false) }
     var widgetInteracting by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
-    var frostAvailable by remember { mutableStateOf(false) }
-    var frostClaimed by remember { mutableStateOf(false) }
-    var showFrostReveal by remember { mutableStateOf(false) }
     var booped by remember { mutableStateOf(false) }
 
     // Интерактивная световая рябь для AGSL-шейдера
@@ -228,7 +223,7 @@ fun WrappedOverlay(
     }
 
     val slideDuration = SLIDE_DURATIONS[step.coerceIn(0, TOTAL_SLIDES - 1)]
-    val isClockPaused = paused || holding || widgetInteracting || sharing || showFrostReveal
+    val isClockPaused = paused || holding || widgetInteracting || sharing
 
     LaunchedEffect(isClockPaused) {
         WrappedSoundEngine.setMusicDucked(isClockPaused)
@@ -239,18 +234,6 @@ fun WrappedOverlay(
         animationSpec = tween(180),
         label = "chrome_alpha",
     )
-
-    // Проверка доступности новогодней ID-карты VL Frost
-    LaunchedEffect(uid, isPreview) {
-        if (!isPreview && uid.isNotBlank()) {
-            frostAvailable = try {
-                idCardRepo.frostGiftAvailable()
-            } catch (_: Exception) {
-                false
-            }
-        }
-    }
-    val hasFrostGift = (frostAvailable || forceFrost) && !frostClaimed
 
     // Потоковый аналоговый стерео-саундтрек
     LaunchedEffect(step, muted, reduceMotion) {
@@ -671,7 +654,6 @@ fun WrappedOverlay(
                                 sceneMs = sceneMs,
                                 tilt = deviceTilt,
                                 isPreview = isPreview,
-                                hasFrostGift = hasFrostGift,
                                 sharing = sharing,
                                 compact = compact,
                                 hazeState = hazeState,
@@ -720,10 +702,6 @@ fun WrappedOverlay(
                                         }
                                     }
                                 },
-                                onClaimFrost = {
-                                    haptics.performActPop()
-                                    showFrostReveal = true
-                                },
                             )
                         }
                     }
@@ -735,7 +713,6 @@ fun WrappedOverlay(
                     val expr = resolveLinkExpr(step, sceneMs, activeMode)
                     val line = when {
                         booped -> stringResource(R.string.wrapped_link_boop)
-                        step == 6 && hasFrostGift -> stringResource(R.string.wrapped_link_frost_ready)
                         else -> linkLineFor(step, activeMode)
                     }
                     var linkCenter by remember { mutableStateOf(Offset.Zero) }
@@ -810,19 +787,6 @@ fun WrappedOverlay(
 
             // ── СЛОЙ 2: Физика фонтанов эмодзи и HDR-искр поверх всей сцены ──
             EmojiSparkBurstLayer(controller = burstController, hdr = hdr)
-
-            // ── СЛОЙ 3: Подарочное раскрытие новогодней ID-карты VL Frost ──
-            if (showFrostReveal) {
-                FrostGiftReveal(
-                    uid = uid,
-                    demoPreview = isPreview || forceFrost,
-                    onDismiss = {
-                        showFrostReveal = false
-                        frostClaimed = true
-                        frostAvailable = false
-                    },
-                )
-            }
         }
     }
 }
@@ -2206,7 +2170,6 @@ private fun ChapterFinale(
     sceneMs: Long,
     tilt: Offset,
     isPreview: Boolean,
-    hasFrostGift: Boolean,
     sharing: Boolean,
     compact: Boolean,
     hazeState: HazeState,
@@ -2216,7 +2179,6 @@ private fun ChapterFinale(
     posterGraphicsLayer: GraphicsLayer,
     onInteractingChanged: (Boolean) -> Unit,
     onShare: () -> Unit,
-    onClaimFrost: () -> Unit,
 ) {
     val reduceMotion = VlTheme.tokens.reduceMotion
     val phase = when {
@@ -2332,34 +2294,6 @@ private fun ChapterFinale(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-
-                        if (hasFrostGift) {
-                            WrappedActionButton(
-                                hazeState = hazeState,
-                                blurReady = blurReady,
-                                hdr = hdr,
-                                primary = false,
-                                accent = Color(0xFF6BE6FF),
-                                gradient = listOf(Color(0xFF0E4D8A), Color(0xFF1A6FA8), Color(0xFF0C3B66)),
-                                onClick = onClaimFrost,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CardGiftcard,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFFD166).hdrBoost(hdr, 1.45f),
-                                    modifier = Modifier.size(19.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.wrapped_claim_frost_btn),
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFF0F9FF),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
                     }
 

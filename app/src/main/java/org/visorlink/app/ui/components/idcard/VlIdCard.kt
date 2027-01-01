@@ -437,55 +437,59 @@ private fun IdCardScene(
     // Статичные миниатюры (!active && issueTime == null) кэшируются в GPU-слой:
     // рисуются один раз в 100% оригинальном качестве (включая блюр, точки, фольгу и печати),
     // а при скролле инвентаря просто блитятся как одна текстура за ~0.05 мс.
+    val hdrEnabled = LocalIdCardHdrEnabled.current
     val cacheStatic = !active && issueTime == null
     val staticLayer = if (cacheStatic) rememberGraphicsLayer() else null
-    var staticRevision by remember(card, person, width, accent, emojis, signature, reduceMotion) { mutableIntStateOf(0) }
-    var recordedRevision by remember(card, person, width, accent, emojis, signature, reduceMotion) { mutableIntStateOf(-1) }
-    val invalidateStatic: (() -> Unit)? = if (cacheStatic) remember { { staticRevision++ } } else null
+    var staticRevision by remember(card, person, width, accent, emojis, signature, reduceMotion, hdrEnabled, tilt.rx, tilt.ry) { mutableIntStateOf(0) }
+    var recordedRevision by remember(card, person, width, accent, emojis, signature, reduceMotion, hdrEnabled, tilt.rx, tilt.ry) { mutableIntStateOf(-1) }
+    val invalidateStatic: (() -> Unit)? = if (cacheStatic) {
+        remember(card, person, width, accent, emojis, signature, reduceMotion, hdrEnabled, tilt.rx, tilt.ry) {
+            { staticRevision++ }
+        }
+    } else null
 
-    val cardSceneContent: @Composable () -> Unit = {
-        Box(
-            modifier
-                .size(width, height)
-                .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
-        ) {
-            // Мягкая реалистичная тень на «столе»: чтение tilt перенесено в graphicsLayer.
-            // При повороте карты тень плавно масштабируется и затухает, не вылезая жёстким прямоугольником.
-            val shadowPaint = remember(em, density) {
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(72, 0, 0, 0)
-                    maskFilter = android.graphics.BlurMaskFilter(
-                        max(1f, with(density) { (em * 1.45f).toPx() }),
-                        android.graphics.BlurMaskFilter.Blur.NORMAL
-                    )
-                }
+    Box(
+        modifier
+            .size(width, height)
+            .then(if (active) Modifier.pointerInput(Unit) { dragTilt(tilt, density.density, reduceMotion, onPress) } else Modifier),
+    ) {
+        // Мягкая реалистичная тень на «столе»: чтение tilt перенесено в graphicsLayer.
+        // При повороте карты тень плавно масштабируется и затухает, не вылезая жёстким прямоугольником.
+        val shadowPaint = remember(em, density) {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(72, 0, 0, 0)
+                maskFilter = android.graphics.BlurMaskFilter(
+                    max(1f, with(density) { (em * 1.45f).toPx() }),
+                    android.graphics.BlurMaskFilter.Blur.NORMAL
+                )
             }
-            Box(
-                Modifier
-                    .offset(x = width * 0.05f, y = height * 0.08f)
-                    .size(width * 0.90f, height * 0.90f)
-                    .graphicsLayer {
-                        val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
-                        val cosX = abs(cos(tilt.rx * PI.toFloat() / 180f))
-                        translationX = -tilt.faceY * 0.16f * density.density
-                        translationY = tilt.rx * -0.22f * density.density
-                        scaleX = 0.25f + 0.75f * cosY
-                        scaleY = 0.85f + 0.15f * cosX
-                        alpha = 0.55f * (0.25f + 0.75f * cosY)
+        }
+        Box(
+            Modifier
+                .offset(x = width * 0.05f, y = height * 0.08f)
+                .size(width * 0.90f, height * 0.90f)
+                .graphicsLayer {
+                    val cosY = abs(cos(tilt.ry * PI.toFloat() / 180f))
+                    val cosX = abs(cos(tilt.rx * PI.toFloat() / 180f))
+                    translationX = -tilt.faceY * 0.16f * density.density
+                    translationY = tilt.rx * -0.22f * density.density
+                    scaleX = 0.25f + 0.75f * cosY
+                    scaleY = 0.85f + 0.15f * cosX
+                    alpha = 0.55f * (0.25f + 0.75f * cosY)
+                }
+                .drawBehind {
+                    val radiusPx = (em * 1.5f).toPx()
+                    drawIntoCanvasCompat { canvas ->
+                        canvas.drawRoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx, shadowPaint)
                     }
-                    .drawBehind {
-                        val radiusPx = (em * 1.5f).toPx()
-                        drawIntoCanvasCompat { canvas ->
-                            canvas.drawRoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx, shadowPaint)
-                        }
-                    },
-            )
-            val thunk = p.thunk
-            val showBack by remember(tilt) { androidx.compose.runtime.derivedStateOf { tilt.showBack } }
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalCardTilt provides tilt,
-                LocalStaticCardInvalidator provides invalidateStatic,
-            ) {
+                },
+        )
+        val thunk = p.thunk
+        val showBack by remember(tilt) { androidx.compose.runtime.derivedStateOf { tilt.showBack } }
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalCardTilt provides tilt,
+            LocalStaticCardInvalidator provides invalidateStatic,
+        ) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -496,7 +500,18 @@ private fun IdCardScene(
                         scaleX = (1f - 0.04f * thunk) * pressScale
                         scaleY = (1f - 0.04f * thunk) * pressScale
                         cameraDistance = 11f * density.density * (width.value / 36f)
-                    },
+                    }
+                    .then(
+                        if (staticLayer != null) {
+                            Modifier.drawWithContent {
+                                if (recordedRevision != staticRevision) {
+                                    staticLayer.record { this@drawWithContent.drawContent() }
+                                    recordedRevision = staticRevision
+                                }
+                                drawLayer(staticLayer)
+                            }
+                        } else Modifier
+                    ),
             ) {
                 val pat = card.pattern
                 val faceShape = when {
@@ -516,26 +531,7 @@ private fun IdCardScene(
                     }
                 }
             }
-            }
         }
-    }
-
-    if (staticLayer != null) {
-        Box(
-            modifier = Modifier
-                .size(width, height)
-                .drawWithContent {
-                    if (recordedRevision != staticRevision) {
-                        staticLayer.record { this@drawWithContent.drawContent() }
-                        recordedRevision = staticRevision
-                    }
-                    drawLayer(staticLayer)
-                }
-        ) {
-            cardSceneContent()
-        }
-    } else {
-        cardSceneContent()
     }
 }
 
@@ -1018,8 +1014,8 @@ private fun BoxScope.FrontContent(
         Canvas(Modifier.matchParentSize()) {
             drawVlBackdrop(pat, vlVariant(card.traits.seed).rot)
         }
-        // PRO-подложка, зависящая от наклона (F _VlFront:931 → _VlProBackPainter)
-        if (pat.isPro) {
+        // PRO- и VL Frost-подложки, зависящие от наклона (под текстом и LED-экраном)
+        if (pat.isPro || pat == IdPattern.VL_FROST) {
             Canvas(Modifier.matchParentSize()) {
                 drawVlProBack(pat, tilt)
             }
@@ -1083,6 +1079,8 @@ private fun BoxScope.FrontContent(
         val pat = card.pattern!!
         val username = person.username ?: "user"
         val text = when {
+            pat == IdPattern.VL_WARP -> "WARP 9.9 * ${card.serial} * $username"
+            pat == IdPattern.VL_VITAL -> "PULSE ID * TAP SENSOR * ${card.serial}"
             pat == IdPattern.VL_FROST -> "HAPPY NEW YEAR * 2027 * $username * ${card.serial}"
             pat.isPro -> "VISORLINK PRO * $username * ${card.serial}"
             else -> "${card.serial} * VISORLINK * $username"
@@ -1090,6 +1088,12 @@ private fun BoxScope.FrontContent(
         val variant = vlVariant(traits.seed)
         val led = vlLedColor(pat, variant)
         val yPos = if (mode == IdMode.STANDARD) 13.0f else if (mode == IdMode.PROTOGEN) 16.2f else 14.7f
+        if (pat == IdPattern.VL_FERRO) {
+            VlFerroDish(em, tilt, Modifier.at(30.4f - 3.4f, 15.2f - 3.4f, em).graphicsLayer { alpha = p.serial })
+        }
+        if (pat == IdPattern.VL_VITAL) {
+            VlVitalSensor(em, Modifier.at(32.3f - 2.85f, 15.3f - 2.85f, em).graphicsLayer { alpha = p.serial })
+        }
         Box(Modifier.at(12.4f, yPos, em).graphicsLayer { alpha = p.serial }) {
             VlDisplay(
                 text = text,
@@ -1099,6 +1103,7 @@ private fun BoxScope.FrontContent(
                 em = em,
                 tilt = tilt,
                 phase = variant.phase,
+                meter = pat == IdPattern.VL_FERRO,
             )
         }
     }
@@ -1145,7 +1150,9 @@ private fun BoxScope.FrontContent(
 
         IdMode.BEAST -> SerialText(card.serial, pal, em, p)
 
-        IdMode.PROTOGEN -> if (!vl) {
+        IdMode.PROTOGEN -> if (vl) {
+            SerialText(card.serial, pal, em, p)
+        } else {
             Text(
                 "SYS.OK ▮▮▮▮▯ // VLK.REG // ${card.serial.drop(3)}",
                 maxLines = 1,
@@ -1170,9 +1177,10 @@ private fun BoxScope.FrontContent(
         Stamp(shape, mode, StampText(ring, stampLabel, registered), pal, d, em, sx, sy, d.stampRot.toFloat(), p, glow = mode == IdMode.PROTOGEN)
     }
 
-    // Голограмма — всегда в правом нижнем углу, никогда поверх фото.
+    // Голограмма — всегда в правом нижнем углу (кроме Ferro/Vital, где она в шапке справа).
     // У VL-карт — всегда 1.3/1.3 и без поворота (F _VlFront:976-986)
     if (traits.foil != IdFoil.NONE) {
+        val holoInHeader = card.pattern == IdPattern.VL_FERRO || card.pattern == IdPattern.VL_VITAL
         val tiltSpot = d.holoSpot == IdCardGenerator.HoloSpot.CORNER_TILT && !vl
         val (right, bottom) = when {
             vl -> 1.3f to 1.3f
@@ -1181,16 +1189,20 @@ private fun BoxScope.FrontContent(
             tiltSpot -> 1.6f to 1.6f
             else -> 1.3f to 1.3f
         }
+        val holoSize = if (holoInHeader) 2.2f else 4.4f
+        val holoPos = if (holoInHeader) {
+            Modifier.at(EM_W - 1.1f - holoSize, 0.35f, em)
+        } else {
+            Modifier.at(EM_W - right - holoSize, EM_H - bottom - holoSize, em)
+        }
         Holo(
-            mode, traits, holoShape, 4.4f,
-            Modifier
-                .at(EM_W - right - 4.4f, EM_H - bottom - 4.4f, em)
-                .graphicsLayer {
-                    rotationZ = if (tiltSpot) -9f else 0f
-                    alpha = p.holo
-                    val s = 1.35f + (1f - 1.35f) * p.holo
-                    scaleX = s; scaleY = s
-                },
+            mode, traits, holoShape, holoSize,
+            holoPos.graphicsLayer {
+                rotationZ = if (tiltSpot) -9f else 0f
+                alpha = p.holo
+                val s = 1.35f + (1f - 1.35f) * p.holo
+                scaleX = s; scaleY = s
+            },
             em, p, tilt = tilt, pattern = card.pattern,
         )
     }
@@ -1306,7 +1318,7 @@ private fun Header(mode: IdMode, pal: CardPalette, em: Dp, p: IssueProgress) {
                 letterSpacing = emSp(em, if (mode == IdMode.PROTOGEN) 0.062f else 0.087f, density),
                 color = if (mode == IdMode.PROTOGEN) pal.muted else color.copy(alpha = color.alpha * 0.85f),
             ),
-            modifier = Modifier.weight(1f, fill = mode == IdMode.STANDARD),
+            modifier = Modifier.weight(1f),
         )
         if (mode != IdMode.STANDARD) {
             val badgeShape = IdCardMaterials.corner(if (mode == IdMode.PROTOGEN) em * 0.2f else em * 99f)
@@ -1368,7 +1380,7 @@ private fun VlHeader(mode: IdMode, pal: CardPalette, em: Dp, p: IssueProgress) {
                 fontFamily = CardInter, fontWeight = FontWeight.SemiBold,
                 fontSize = emSp(em, 0.62f, density), letterSpacing = emSp(em, 0.087f, density), color = pal.muted,
             ),
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
         if (mode != IdMode.STANDARD) {
             val badgeShape = IdCardMaterials.corner(em * 99f)
@@ -1400,18 +1412,17 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
         else -> Triple(1.2f, 3.8f, 9.8f)
     }
     val h = w * 4f / 3f
-    // VL: скругление 3.6em во всех режимах (у Beast арки нет), у Protogen — многоугольник ∩ скругление
-    // (F vl_id_card.dart:1390-1397); обычные карты: Standard 0.35em, Beast — арка, Protogen — полигон
+    // VL: скругление 1.2em во всех режимах (у Beast арки нет), у Protogen — многоугольник ∩ скругление
     val vl = lens != null
     val shape: Shape = when (mode) {
-        IdMode.STANDARD -> IdCardMaterials.corner(em * (if (vl) 3.6f else 0.35f))
+        IdMode.STANDARD -> IdCardMaterials.corner(em * (if (vl) 1.2f else 0.35f))
         IdMode.BEAST -> if (vl) {
-            IdCardMaterials.corner(em * 3.6f)
+            IdCardMaterials.corner(em * 1.2f)
         } else {
             IdCardMaterials.corners(topStart = em * 4.9f, topEnd = em * 4.9f, bottomEnd = em * 0.45f, bottomStart = em * 0.45f)
         }
         IdMode.PROTOGEN -> if (vl) {
-            vlProtogenPhotoShape(em * 3.6f)
+            vlProtogenPhotoShape(em * 1.2f)
         } else {
             GenericShape { s, _ ->
                 moveTo(0f, 0f); lineTo(s.width * 0.84f, 0f); lineTo(s.width, s.height * 0.09f)
@@ -1421,7 +1432,7 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
     }
     Box(Modifier.at(left, top, em).size(em * w, em * h).graphicsLayer { rotationZ = tiltDeg }) {
         if (lens != null) {
-            val ring = 0.48f
+            val ring = 0.16f
             val density = LocalDensity.current
             val lampGlowPaint = remember(em, density, lens) {
                 val emPx = with(density) { em.toPx() }
@@ -1436,13 +1447,13 @@ private fun Photo(mode: IdMode, person: IdCardPerson, name: String, pal: CardPal
             }
             Canvas(Modifier.matchParentSize()) {
                 val emPx = em.toPx()
-                // Кольцо — во всех режимах; у Protogen его срезает полигон фото (F _VlLensPainter:1023-1031)
+                // Кольцо — во всех режимах; у Protogen его срезает полигон фото
                 val ringStroke: DrawScope.() -> Unit = {
                     drawRoundRect(
                         color = lens.copy(alpha = 0.7f * p.develop),
                         topLeft = Offset(-emPx * ring / 2, -emPx * ring / 2),
                         size = Size(size.width + emPx * ring, size.height + emPx * ring),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((em * (3.6f + ring / 2)).toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((em * (1.2f + ring / 2)).toPx()),
                         style = Stroke(width = (em * ring).toPx()),
                     )
                 }
@@ -1766,7 +1777,7 @@ private fun Holo(mode: IdMode, traits: IdCardTraits, shape: IdCardGenerator.Holo
     if (pattern != null && isVlArt(pattern)) {
         val sweep = 1f - p.holoSweep
         Canvas(modifier.size(em * sizeEm)) {
-            paintVlHolo(pattern, tiltState ?: CardTiltState(), sweep, p.holo)
+            paintVlHolo(pattern, tiltState ?: CardTiltState(), sweep, p.holo, hdrEnabled)
         }
         return
     }

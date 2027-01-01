@@ -87,7 +87,7 @@ enum class IdPattern(val id: String, val edition: IdEdition) {
     val isVl: Boolean get() = id.startsWith("vl-")
     val isSingle: Boolean get() = this == ROOT
     val isPro: Boolean get() = this == VL_PRO_AURUM || this == VL_PRO_NOIR
-    val hasArt: Boolean get() = this == NEKO || this == ROOT || isPro || this == VL_FROST || (isVl && edition != IdEdition.EPIC)
+    val hasArt: Boolean get() = this == NEKO || this == ROOT || isVl
 
     companion object {
         fun of(id: Any?): IdPattern? = entries.firstOrNull { it.id == id }

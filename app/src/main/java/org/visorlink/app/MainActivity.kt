@@ -232,7 +232,9 @@ class MainActivity : AppCompatActivity() {
                                         .consumeWindowInsets(WindowInsets.statusBars)
                                 ) {
                                     // Голографический / северного сияния фон под интерфейсом (как на вебе)
-                                    org.visorlink.app.ui.components.WinterHolographicBackdrop(enabled = shownTheme.winterTheme)
+                                    if (shownTheme.winterTheme) {
+                                        org.visorlink.app.ui.components.WinterHolographicBackdrop(enabled = true)
+                                    }
                                     VisorLinkNavGraph(
                                         authViewModel = authViewModel,
                                         themeViewModel = themeViewModel,
@@ -264,13 +266,13 @@ class MainActivity : AppCompatActivity() {
                                             )
                                         }
                                     }
-                                    // Личный сюрприз (surprises/{uid}) — под выдачей карты: сначала карта
-                                    org.visorlink.app.ui.surprise.SurpriseGate()
                                     // Выдача ID-карты: без карты в приложение не пускаем (спека §5)
                                     org.visorlink.app.ui.idcard.IdCardGate()
                                     FlagsOverlay()
                                     // force_update_min_version > versionCode — обновление обязательно
-                                    org.visorlink.app.ui.components.WinterOverlay(enabled = shownTheme.winterTheme)
+                                    if (shownTheme.winterTheme) {
+                                        org.visorlink.app.ui.components.WinterOverlay(enabled = true)
+                                    }
                                     // Приветственный новогодний попап: показывается один раз, пока активен флаг
                                     if (appFlags.winterTheme && myUid != null && !winterPopupSeen) {
                                         org.visorlink.app.ui.components.WinterThemePromoDialog(

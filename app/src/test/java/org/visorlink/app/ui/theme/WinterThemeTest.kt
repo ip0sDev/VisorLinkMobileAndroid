@@ -19,8 +19,16 @@ class WinterThemeTest {
     fun `winterTheme flag respects server and debug override`() {
         assertTrue(AppFlags.WINTER_THEME in AppFlags.KNOWN_FLAGS)
         assertFalse(AppFlags().winterTheme)
-        assertTrue(AppFlags(serverClaims = mapOf(AppFlags.WINTER_THEME to true)).winterTheme)
-        assertTrue(AppFlags(localOverrides = mapOf(AppFlags.WINTER_THEME to true), isDebug = true).winterTheme)
+        assertTrue(AppFlags(serverClaims = mapOf(AppFlags.WINTER_THEME to true)).isEnabled(AppFlags.WINTER_THEME))
+        assertTrue(AppFlags(localOverrides = mapOf(AppFlags.WINTER_THEME to true), isDebug = true).isEnabled(AppFlags.WINTER_THEME))
+        assertEquals(
+            AppFlags.WINTER_THEME_SEASON_ACTIVE,
+            AppFlags(serverClaims = mapOf(AppFlags.WINTER_THEME to true)).winterTheme,
+        )
+        assertEquals(
+            AppFlags.WINTER_THEME_SEASON_ACTIVE,
+            AppFlags(localOverrides = mapOf(AppFlags.WINTER_THEME to true), isDebug = true).winterTheme,
+        )
     }
 
     @Test
@@ -58,5 +66,21 @@ class WinterThemeTest {
     fun `VlLedExpression parses frost and party`() {
         assertEquals(VlLedExpression.FROST, VlLedExpression.fromUrl("led:frost"))
         assertEquals(VlLedExpression.PARTY, VlLedExpression.fromUrl("led:party"))
+    }
+
+    @Test
+    fun `wrapped flag respects season freeze and server override`() {
+        assertTrue(AppFlags.WRAPPED in AppFlags.KNOWN_FLAGS)
+        assertFalse(AppFlags().wrapped)
+        assertTrue(AppFlags(serverClaims = mapOf(AppFlags.WRAPPED to true)).isEnabled(AppFlags.WRAPPED))
+        assertTrue(AppFlags(localOverrides = mapOf(AppFlags.WRAPPED to true), isDebug = true).isEnabled(AppFlags.WRAPPED))
+        assertEquals(
+            AppFlags.WRAPPED_SEASON_ACTIVE,
+            AppFlags(serverClaims = mapOf(AppFlags.WRAPPED to true)).wrapped,
+        )
+        assertEquals(
+            AppFlags.WRAPPED_SEASON_ACTIVE,
+            AppFlags(localOverrides = mapOf(AppFlags.WRAPPED to true), isDebug = true).wrapped,
+        )
     }
 }
