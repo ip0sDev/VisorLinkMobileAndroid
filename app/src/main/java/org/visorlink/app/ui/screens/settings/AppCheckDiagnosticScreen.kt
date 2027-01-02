@@ -98,6 +98,7 @@ fun AppCheckDiagnosticScreen(
     viewModel: AppCheckViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val serverIntegrity by viewModel.serverIntegrity.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val debugSecret = remember { AppCheckManager.getOrCreateDebugSecret(context) }
@@ -237,6 +238,7 @@ fun AppCheckDiagnosticScreen(
             when (selectedTab) {
                 DiagnosticTab.OVERVIEW -> OverviewTab(
                     state = state,
+                    serverIntegrity = serverIntegrity,
                     debugSecret = debugSecret,
                     context = context,
                     onRetryCheck = { viewModel.refresh() }
@@ -260,6 +262,7 @@ fun AppCheckDiagnosticScreen(
 @Composable
 private fun OverviewTab(
     state: AppCheckManager.State,
+    serverIntegrity: AppCheckManager.ServerIntegrityResult?,
     debugSecret: String,
     context: Context,
     onRetryCheck: () -> Unit
@@ -422,6 +425,64 @@ private fun OverviewTab(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+        }
+
+        // 3-слойная серверная проверка целостности (Play Integrity + Key Attestation + Эвристики)
+        if (serverIntegrity != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = cardShape,
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Проверка целостности (сервер)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (serverIntegrity.verified) cs.primary else cs.error
+                    )
+                    DiagInfoRow(
+                        "Режим",
+                        if (serverIntegrity.mode == "light") "Облегчённый (Key Attestation)"
+                        else "Полный (PI + Key Attestation)"
+                    )
+                    DiagInfoRow(
+                        "Итог",
+                        if (serverIntegrity.verified) "Подтверждено" else "Не подтверждено"
+                    )
+                    DiagInfoRow(
+                        "Play Integrity",
+                        when {
+                            serverIntegrity.piSkipped -> "Пропущено (облегчённый режим)"
+                            !serverIntegrity.piAvailable -> "Недоступно"
+                            serverIntegrity.piDevice.isEmpty() -> "NO_INTEGRITY"
+                            else -> serverIntegrity.piDevice.joinToString(", ")
+                        }
+                    )
+                    if (serverIntegrity.piApp != null) {
+                        DiagInfoRow("Приложение PI", serverIntegrity.piApp)
+                    }
+                    DiagInfoRow(
+                        "Key Attestation",
+                        if (!serverIntegrity.kaPresent) "Нет цепочки"
+                        else buildString {
+                            append(serverIntegrity.kaLevel ?: "UNKNOWN")
+                            serverIntegrity.kaLocked?.let { append(if (it) " • Locked" else " • UNLOCKED") }
+                            serverIntegrity.kaBoot?.let { append(" • $it") }
+                        }
+                    )
+                    if (serverIntegrity.anomalies.isNotEmpty()) {
+                        DiagInfoRow("Аномалии", serverIntegrity.anomalies.joinToString(", "))
+                    }
+                    if (serverIntegrity.reasons.isNotEmpty()) {
+                        DiagInfoRow("Причины отказа", serverIntegrity.reasons.joinToString(", "))
+                    }
                 }
             }
         }

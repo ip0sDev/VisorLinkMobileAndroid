@@ -22,6 +22,13 @@ class AppCheckViewModel(application: Application) : AndroidViewModel(application
             AppCheckManager.State.Idle
         )
 
+    val serverIntegrity = AppCheckManager.serverIntegrity
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            null
+        )
+
     init {
         val app = getApplication<Application>()
         val isInitialDone = AppCheckManager.isInitialAttestationDone(app)
@@ -34,22 +41,35 @@ class AppCheckViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun check(forceRefresh: Boolean = false) {
+    fun check(forceRefresh: Boolean = false, forceStrict: Boolean = false) {
         viewModelScope.launch {
             val app = getApplication<Application>()
+            // Жёсткую проверку с Play Integrity API запускаем только на первом запуске версии,
+            // при обновлении или ручном ретрае. В обычные запуски — дешёвый Key Attestation + обычный App Check.
+            val mode = if (forceStrict || forceRefresh || AppCheckManager.needsFirstLaunchStrictCheck(app)) {
+                AppCheckManager.IntegrityMode.STRICT
+            } else {
+                AppCheckManager.IntegrityMode.LIGHT
+            }
             AppCheckManager.validate(app, forceRefresh = forceRefresh)
-            if (AppCheckManager.state.value is AppCheckManager.State.Valid) {
+            val integrity = AppCheckManager.runIntegrityCheck(
+                context = app,
+                functions = functions,
+                mode = mode,
+                force = forceStrict || forceRefresh,
+            )
+            if (AppCheckManager.state.value is AppCheckManager.State.Valid && (integrity == null || integrity.verified)) {
                 AppCheckManager.verifyOfficialClientIfNeeded(app, functions)
             }
         }
     }
 
     fun refresh() {
-        check(forceRefresh = true)
+        check(forceRefresh = true, forceStrict = true)
     }
 
     fun retry() {
-        check(forceRefresh = true)
+        check(forceRefresh = true, forceStrict = true)
     }
 
     fun proceedAnyway() {

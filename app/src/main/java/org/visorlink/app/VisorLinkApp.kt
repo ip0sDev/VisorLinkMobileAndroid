@@ -225,6 +225,18 @@ class VisorLinkApp : Application(), ImageLoaderFactory {
                     MainScope().launch {
                         try {
                             sessions.ensureRegistered()
+                            val sessionId = sessions.currentSessionId()
+                            val functions = GlobalContext.getOrNull()?.get<com.google.firebase.functions.FirebaseFunctions>()
+                            if (sessionId != null && functions != null) {
+                                // При новом входе (новая сессия) прогоняем жёсткую 3-слойную проверку;
+                                // при повторных запусках с той же сессией вызов сразу пропускается.
+                                org.visorlink.app.utils.AppCheckManager.runLoginStrictCheckIfNeeded(
+                                    context = this@VisorLinkApp,
+                                    functions = functions,
+                                    uid = uid,
+                                    sessionId = sessionId,
+                                )
+                            }
                         } catch (e: Exception) {
                             Log.w("VisorLinkApp", "ensureRegistered failed: ${e.message}")
                         }
