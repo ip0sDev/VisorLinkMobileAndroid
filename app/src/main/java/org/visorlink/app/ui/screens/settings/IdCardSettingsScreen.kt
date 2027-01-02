@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -252,7 +254,7 @@ fun IdCardSettingsScreen(
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // ── 3D-барабан ID-карт (в памяти только текущая + 2 соседние карты) ──
+                // ── 3D Cover-Flow барабан ID-карт (в памяти до 5 карт в 3D-дуге) ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -260,51 +262,106 @@ fun IdCardSettingsScreen(
                             drawRect(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        drumGlowColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                        drumGlowColor.copy(alpha = if (isDark) 0.24f else 0.14f),
                                         Color.Transparent,
                                     ),
-                                    center = Offset(size.width / 2f, size.height * 0.36f),
-                                    radius = size.width * 0.72f,
+                                    center = Offset(size.width / 2f, size.height * 0.34f),
+                                    radius = size.width * 0.78f,
                                 )
                             )
                         }
-                        .padding(top = 10.dp),
+                        .padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        contentPadding = PaddingValues(horizontal = 36.dp),
-                        pageSpacing = 10.dp,
-                        beyondViewportPageCount = 1,
+                        contentPadding = PaddingValues(horizontal = if (totalPages > 1) 46.dp else 28.dp),
+                        pageSpacing = if (totalPages > 1) (-30).dp else 0.dp,
+                        beyondViewportPageCount = 2,
                         key = { page -> inventoryItems.getOrNull(page)?.id ?: "default_card" },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
                     ) { page ->
-                        // Карты остаются с постоянным interactive = (page == settledPage),
-                        // а гироскоп автоматически засыпает на время скролла — без пересоздания слоёв
                         val isSettledCenter = page == settledPage
+                        val pageZ by remember(pagerState, page) {
+                            derivedStateOf {
+                                val off = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                                10f - off.coerceAtMost(2.5f) * 3.5f
+                            }
+                        }
+                        val skin = inventoryItems.getOrNull(page)
+                        val pageGlow = remember(skin, cs.primary) {
+                            skin?.let { IdCardMaterials.edition(it.edition) } ?: cs.primary
+                        }
 
                         CompositionLocalProvider(LocalIdCardHdrEnabled provides hdrEnabled) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .zIndex(pageZ)
+                                    .then(
+                                        if (!isSettledCenter) {
+                                            Modifier.clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                            ) {
+                                                haptic.perform(HapticType.CLICK)
+                                                scope.launch { pagerState.animateScrollToPage(page) }
+                                            }
+                                        } else Modifier
+                                    )
                                     .graphicsLayer {
-                                        // Чтение offset СТРОГО в фазе отрисовки — ноль рекомпозиций при вращении барабана
-                                        val signedOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1.5f, 1.5f)
-                                        val absOffset = signedOffset.absoluteValue.coerceIn(0f, 1f)
-                                        val scale = lerp(1f, 0.84f, absOffset)
+                                        // Чтение offset СТРОГО в фазе отрисовки — ноль лишних рекомпозиций при 3D-вращении
+                                        val signedOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                            .coerceIn(-2f, 2f)
+                                        val absOffset = signedOffset.absoluteValue
+                                        val nearT = absOffset.coerceAtMost(1f)
+                                        val farT = (absOffset - 1f).coerceIn(0f, 1f)
+                                        val scale = lerp(1f, 0.80f, nearT) * lerp(1f, 0.84f, farT)
                                         scaleX = scale
                                         scaleY = scale
-                                        alpha = lerp(1f, 0.50f, absOffset)
+                                        alpha = lerp(1f, 0.78f, nearT) * lerp(1f, 0.45f, farT)
+                                        clip = false
                                         if (!reduceMotion) {
-                                            rotationY = signedOffset * 22f
-                                            translationY = absOffset * 16.dp.toPx()
-                                            cameraDistance = 14f * density
+                                            // Вогнутый 3D Cover-Flow: боковые карты повёрнуты лицом к зрителю
+                                            rotationY = -signedOffset.coerceIn(-1.5f, 1.5f) * 34f
+                                            rotationX = absOffset.coerceAtMost(1.2f) * 5.5f
+                                            rotationZ = -signedOffset.coerceIn(-1.5f, 1.5f) * 2.4f
+                                            translationY = (absOffset * 12.dp.toPx()) + (absOffset * absOffset * 5.dp.toPx())
+                                            translationX = -signedOffset * 10.dp.toPx()
+                                            cameraDistance = 12f * density
+                                        }
+                                    }
+                                    .padding(bottom = 18.dp)
+                                    .drawBehind {
+                                        // Парящая 3D-тень / светящийся подиум под картой
+                                        val off = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                            .absoluteValue.coerceAtMost(1.2f)
+                                        val shadowAlpha = (1f - off * 0.75f).coerceIn(0f, 1f)
+                                        if (shadowAlpha > 0.02f) {
+                                            val w = size.width * 0.78f * (1f - off * 0.18f)
+                                            val h = 18.dp.toPx()
+                                            val left = (size.width - w) / 2f
+                                            val top = size.height - h * 0.85f
+                                            drawOval(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        pageGlow.copy(alpha = (if (isDark) 0.34f else 0.22f) * shadowAlpha),
+                                                        Color.Black.copy(alpha = (if (isDark) 0.42f else 0.16f) * shadowAlpha),
+                                                        Color.Transparent,
+                                                    ),
+                                                    center = Offset(size.width / 2f, top + h / 2f),
+                                                    radius = w * 0.55f,
+                                                ),
+                                                topLeft = Offset(left, top),
+                                                size = Size(w, h),
+                                            )
                                         }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                val skin = inventoryItems.getOrNull(page)
                                 if (skin != null) {
                                     IdSkinThumb(
                                         look = skin.look,
@@ -313,13 +370,13 @@ fun IdCardSettingsScreen(
                                         mintedAt = skin.mintedAt,
                                         interactive = isSettledCenter,
                                         gyroEnabled = isSettledCenter && !isDrumScrolling,
-                                        width = 304.dp,
+                                        width = 296.dp,
                                     )
                                 } else {
                                     VlIdCard(
                                         card = card,
                                         person = person,
-                                        width = 304.dp,
+                                        width = 296.dp,
                                         accent = me.idCardAccent(),
                                         emojis = me.idCardEmojis(),
                                         interactive = isSettledCenter,

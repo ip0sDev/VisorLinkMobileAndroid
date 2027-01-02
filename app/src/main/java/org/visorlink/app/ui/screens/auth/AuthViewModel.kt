@@ -44,6 +44,12 @@ data class GoogleSignupUiState(
     val error: UiText? = null,
 )
 
+/** Отложенное действие входа, ожидающее прохождения Cloudflare Turnstile на standalone-сборке. */
+sealed class PendingTurnstileAction {
+    data class EmailLogin(val email: String, val password: String) : PendingTurnstileAction()
+    data class GoogleLogin(val idToken: String, val username: String?, val inviteCode: String?) : PendingTurnstileAction()
+}
+
 // ─── ViewModel ────────────────────────────────────────────────────────────────
 
 class AuthViewModel(
@@ -221,14 +227,62 @@ class AuthViewModel(
      * экране регистрации и аккаунт новый — профиль создаётся сразу, без второго шага.
      * [context] — Activity для окна выбора аккаунта.
      */
+    private val _pendingTurnstile = MutableStateFlow<PendingTurnstileAction?>(null)
+    val pendingTurnstile: StateFlow<PendingTurnstileAction?> = _pendingTurnstile.asStateFlow()
+
+    fun cancelTurnstile() {
+        _pendingTurnstile.value = null
+    }
+
+    fun submitTurnstileToken(token: String) {
+        val action = _pendingTurnstile.value ?: return
+        _pendingTurnstile.value = null
+        when (action) {
+            is PendingTurnstileAction.EmailLogin -> loginWithTurnstile(action.email, action.password, token)
+            is PendingTurnstileAction.GoogleLogin -> completeGoogleLoginWithToken(action, token)
+        }
+    }
+
+    private fun loginWithTurnstile(email: String, password: String, turnstileToken: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, errorRes = null) }
+            kotlinx.coroutines.withTimeoutOrNull(REVOKE_TIMEOUT_MS) { fcmManager.revokeToken() }
+            runCatching { authRepository.loginWithTurnstile(email.trim(), password, turnstileToken) }
+                .onSuccess { _uiState.update { it.copy(isLoading = false, success = true) } }
+                .onFailure { error -> _uiState.update { it.copy(isLoading = false, error = friendlyMessage(error)) } }
+        }
+    }
+
+    private fun completeGoogleLoginWithToken(action: PendingTurnstileAction.GoogleLogin, turnstileToken: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, errorRes = null) }
+            try {
+                val isNew = authRepository.signInWithGoogleWithTurnstile(action.idToken, turnstileToken)
+                val name = action.username?.trim().orEmpty()
+                val code = (action.inviteCode?.trim()?.ifBlank { null } ?: _pendingInviteCode.value?.trim()).orEmpty()
+                if (isNew && name.length >= 3 && code.isNotBlank()) {
+                    runCatching { authRepository.completeGoogleProfile(name, code) }
+                        .onFailure { e -> _googleSignup.update { it.copy(error = signupError(e)) } }
+                }
+                _uiState.update { it.copy(isLoading = false, success = true) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (BuildConfig.DEBUG) android.util.Log.w("AuthViewModel", "Google sign-in with Turnstile failed", e)
+                _uiState.update { it.copy(isLoading = false, errorRes = GoogleAuthErrors.messageRes(e)) }
+            } finally {
+                if (_uiState.value.isLoading) _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
     fun signInWithGoogle(context: android.content.Context, username: String? = null, inviteCode: String? = null) {
         if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, errorRes = null) }
+            var idToken: String? = null
             try {
-                val idToken = requestGoogleIdToken(context)
-                // Как при входе по паролю: старый FCM-токен отзываем до входа. Ограничено по
-                // времени — офлайн-запись в Firestore не должна вешать вход
+                idToken = requestGoogleIdToken(context)
                 kotlinx.coroutines.withTimeoutOrNull(REVOKE_TIMEOUT_MS) { fcmManager.revokeToken() }
                 val isNew = authRepository.signInWithGoogle(idToken)
                 val name = username?.trim().orEmpty()
@@ -240,11 +294,15 @@ class AuthViewModel(
                 _uiState.update { it.copy(isLoading = false, success = true) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (_: org.visorlink.app.data.repository.TurnstileRequiredException) {
+                _uiState.update { it.copy(isLoading = false) }
+                if (idToken != null) {
+                    _pendingTurnstile.value = PendingTurnstileAction.GoogleLogin(idToken, username, inviteCode)
+                }
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) android.util.Log.w("AuthViewModel", "Google sign-in failed", e)
                 _uiState.update { it.copy(isLoading = false, errorRes = GoogleAuthErrors.messageRes(e)) }
             } finally {
-                // Отмена, сбой, что угодно — кнопка не должна остаться в «загрузке»
                 if (_uiState.value.isLoading) _uiState.update { it.copy(isLoading = false) }
             }
         }
@@ -319,12 +377,17 @@ class AuthViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, errorRes = null) }
-            // Перед логином убеждаемся, что старый FCM токен отозван,
-            // чтобы 2FA код не пришёл в пуше на ещё не аутентифицированное устройство
             kotlinx.coroutines.withTimeoutOrNull(REVOKE_TIMEOUT_MS) { fcmManager.revokeToken() }
             runCatching { authRepository.login(email.trim(), password) }
                 .onSuccess { _uiState.update { it.copy(isLoading = false, success = true) } }
-                .onFailure { error -> _uiState.update { it.copy(isLoading = false, error = friendlyMessage(error)) } }
+                .onFailure { error ->
+                    if (error is org.visorlink.app.data.repository.TurnstileRequiredException) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        _pendingTurnstile.value = PendingTurnstileAction.EmailLogin(email.trim(), password)
+                    } else {
+                        _uiState.update { it.copy(isLoading = false, error = friendlyMessage(error)) }
+                    }
+                }
         }
     }
 

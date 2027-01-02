@@ -42,6 +42,10 @@ data class UserProfile(
     val telegramId: Any? = null,
     val telegramUsername: String? = null,
     val registeredViaOfficialClient: Boolean = true,
+    /** Активная неподтверждённая сессия (без App Check). Пишет только сервер. */
+    val hasUnverifiedSession: Boolean = false,
+    /** Момент появления активной неподтверждённой сессии (для сброса скрытия баннера в чате). */
+    val unverifiedSince: Timestamp? = null,
 
     // ДОБАВЛЕНО:
     val ignoreCustomizations: Boolean = false,

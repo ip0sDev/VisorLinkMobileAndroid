@@ -1,6 +1,11 @@
 package org.visorlink.app.ui.screens.auth
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalContext
+import org.visorlink.app.BuildConfig
+import org.visorlink.app.utils.AppCheckManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +44,9 @@ import org.visorlink.app.ui.components.VlTextField
 fun GoogleSignupScreen(viewModel: AuthViewModel) {
     val state by viewModel.googleSignup.collectAsStateWithLifecycle()
     val pendingInvite by viewModel.pendingInviteCode.collectAsStateWithLifecycle()
+    val appCheckState by AppCheckManager.state.collectAsStateWithLifecycle()
+    val isStandaloneUnverified = BuildConfig.FLAVOR != "play" && !BuildConfig.DEBUG && appCheckState !is AppCheckManager.State.Valid
+    val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val email = viewModel.currentEmail.orEmpty()
 
@@ -65,6 +73,27 @@ fun GoogleSignupScreen(viewModel: AuthViewModel) {
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
+            if (isStandaloneUnverified) {
+                Text(
+                    stringResource(R.string.auth_standalone_register_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                VlButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://visorlink.org/auth")))
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.auth_standalone_open_web), fontWeight = FontWeight.Bold)
+                }
+                VlDialogButton(onClick = { viewModel.cancelGoogleSignup() }, enabled = !state.isLoading, isDestructive = true) {
+                    Text(stringResource(R.string.auth_google_cancel))
+                }
+                return@Column
+            }
             Text(
                 stringResource(R.string.auth_google_complete_lead, email),
                 style = MaterialTheme.typography.bodyMedium,

@@ -95,7 +95,7 @@ val appModule = module {
     single { org.visorlink.app.utils.GoogleDriveAuthManager(androidContext()) }
     single { org.visorlink.app.data.remote.GoogleDriveMediaService(get()) }
 
-    single { SessionRepository(get(), get(), get()) }
+    single { SessionRepository(get(), get(), get(), androidContext()) }
     single { AuthRepository(get(), get(), get(), get()) }
     // Ключи контента (CK) + обёртки PIN/биометрии/recovery (TODO §14.3)
     single { org.visorlink.app.utils.ContentKeyManager(androidContext(), get()) }

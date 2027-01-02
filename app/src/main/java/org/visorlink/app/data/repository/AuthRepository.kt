@@ -33,6 +33,9 @@ sealed class AuthState {
     data class Verified(val user: FirebaseUser) : AuthState()
 }
 
+/** Сигнал UI (standalone): App Check не прошёл — нужно пройти Cloudflare Turnstile для входа. */
+class TurnstileRequiredException : Exception("Turnstile verification required")
+
 class AuthRepository(
     private val auth: FirebaseAuth,
     private val functions: FirebaseFunctions,          // inject via Koin
@@ -136,6 +139,23 @@ class AuthRepository(
         try {
             functions.getHttpsCallable("requestMobileLoginTicket").call().await()
         } catch (e: Exception) {
+            if (BuildConfig.FLAVOR != "play") {
+                throw TurnstileRequiredException()
+            }
+            throw mapFunctionsError(e)
+        }
+    }
+
+    /**
+     * Фоллбэк для standalone APK без App Check: подтверждает токен Cloudflare Turnstile на сервере
+     * и получает одноразовый тикет `turnstile_mobile` (помечает сессию как неподтверждённую).
+     */
+    private suspend fun verifyTurnstileMobile(turnstileToken: String) {
+        try {
+            functions.getHttpsCallable("verifyTurnstile")
+                .call(mapOf("turnstileToken" to turnstileToken, "source" to "turnstile_mobile"))
+                .await()
+        } catch (e: Exception) {
             throw mapFunctionsError(e)
         }
     }
@@ -152,6 +172,15 @@ class AuthRepository(
     suspend fun login(email: String, password: String) {
         requestMobileLoginTicket()
         auth.signInWithEmailAndPassword(email, password).await()
+        // Сразу регистрируем сессию, чтобы firestore.rules открыли доступ для requireSessionReg=true
+        runCatching { sessions?.register() }
+    }
+
+    /** Вход на standalone APK без App Check после прохождения Cloudflare Turnstile. */
+    suspend fun loginWithTurnstile(email: String, password: String, turnstileToken: String) {
+        verifyTurnstileMobile(turnstileToken)
+        auth.signInWithEmailAndPassword(email, password).await()
+        runCatching { sessions?.register() }
     }
 
     // ── Способы входа ─────────────────────────────────────────────────────────
@@ -175,7 +204,22 @@ class AuthRepository(
     suspend fun signInWithGoogle(idToken: String): Boolean {
         requestMobileLoginTicket()
         val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
-        return result.additionalUserInfo?.isNewUser == true
+        val isNew = result.additionalUserInfo?.isNewUser == true
+        if (!isNew) {
+            runCatching { sessions?.register() }
+        }
+        return isNew
+    }
+
+    /** Вход через Google на standalone APK без App Check после прохождения Cloudflare Turnstile. */
+    suspend fun signInWithGoogleWithTurnstile(idToken: String, turnstileToken: String): Boolean {
+        verifyTurnstileMobile(turnstileToken)
+        val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+        val isNew = result.additionalUserInfo?.isNewUser == true
+        if (!isNew) {
+            runCatching { sessions?.register() }
+        }
+        return isNew
     }
 
     /**

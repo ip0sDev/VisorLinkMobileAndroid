@@ -21,14 +21,18 @@ data class SessionInfo(
     val userAgent: String,
     val createdAt: Long,
     val lastSeenAt: Long,
-    /** Сессия прошла 2FA (есть tfaVerifiedAt). Иначе — «ожидает 2FA». */
+    /** Сессия прошла 2FA (есть tfaVerifiedAt). Иначе — «Вход не завершён». */
     val tfaVerified: Boolean,
     val isCurrent: Boolean,
-    /** `android` | `ios` | `web` — сервер ставит по App Check; у старых сессий нет. */
+    /** `android` | `ios` | `web`. */
     val client: String? = null,
     /** App Check подтвердил официальное приложение. */
     val appVerified: Boolean = false,
-    /** Только у Android: «Google Pixel 8», «14», «4.3.00». */
+    /** Явное значение поля appVerified из Firestore (`null` у старых сессий до обновления). */
+    val appVerifiedExplicit: Boolean? = null,
+    /** Источник установки: `play` | `ipos_store` | `apk` | `web`. */
+    val installSource: String? = null,
+    /** Модель устройства («Galaxy S25 Ultra», «Pixel 7»). */
     val deviceModel: String? = null,
     val osVersion: String? = null,
     val appVersion: String? = null,
@@ -46,6 +50,7 @@ class SessionRepository(
     private val auth: FirebaseAuth,
     private val functions: FirebaseFunctions,
     private val db: FirebaseFirestore,
+    private val context: android.content.Context? = null,
 ) {
     private val _revoked = MutableStateFlow(false)
     /** true, когда текущую сессию завершили с другого устройства: подписчик показывает причину и выходит. */
@@ -67,7 +72,7 @@ class SessionRepository(
 
     /** Регистрирует вход (при каждом запуске). Возвращает id сессии; при отзыве поднимает [revoked]. */
     suspend fun register(): String? = try {
-        val res = functions.getHttpsCallable("registerSession").call(deviceInfo()).await()
+        val res = functions.getHttpsCallable("registerSession").call(deviceInfo(context)).await()
         (res.data as? Map<*, *>)?.get("sessionId")?.toString()
             .also { registeredId = it ?: currentSessionId() }
     } catch (e: Exception) {
@@ -118,6 +123,7 @@ class SessionRepository(
             .addSnapshotListener { snap, err ->
                 if (err != null) { if (BuildConfig.DEBUG) Log.w(TAG, "sessions listen: ${err.message}"); return@addSnapshotListener }
                 trySend(snap?.documents?.map { d ->
+                    val rawVerified = d.getBoolean("appVerified")
                     SessionInfo(
                         id = d.id,
                         userAgent = d.getString("userAgent").orEmpty(),
@@ -126,7 +132,9 @@ class SessionRepository(
                         tfaVerified = d.get("tfaVerifiedAt") != null,
                         isCurrent = d.id == current,
                         client = d.getString("client"),
-                        appVerified = d.getBoolean("appVerified") == true,
+                        appVerified = rawVerified == true,
+                        appVerifiedExplicit = rawVerified,
+                        installSource = d.getString("installSource"),
                         deviceModel = d.getString("deviceModel"),
                         osVersion = d.getString("osVersion"),
                         appVersion = d.getString("appVersion"),
@@ -190,13 +198,15 @@ class SessionRepository(
         const val REASON_TFA_REQUIRED = "tfa-required"
 
         /**
-         * Сведения об устройстве для `registerSession` (сервер обрезает их до 60 / 20 / 20 символов
-         * и принимает только при подтверждённом App Check).
+         * Сведения об устройстве для `registerSession` (сервер обрезает их до 60 / 20 / 20 символов;
+         * источник 'play' доверяется только при подтверждённом App Check).
          */
-        fun deviceInfo(): Map<String, String> = mapOf(
-            "deviceModel" to deviceModel(android.os.Build.MANUFACTURER, android.os.Build.MODEL),
+        fun deviceInfo(context: android.content.Context? = null): Map<String, String> = mapOf(
+            "clientHint" to "android",
+            "deviceModel" to org.visorlink.app.utils.DeviceDisplayNames.currentDeviceDisplayName(context),
             "osVersion" to android.os.Build.VERSION.RELEASE.orEmpty().take(20),
             "appVersion" to BuildConfig.VERSION_NAME.take(20),
+            "installSource" to org.visorlink.app.utils.DeviceDisplayNames.detectInstallSource(context),
         )
 
         /** «Google Pixel 8»; производитель не повторяется, если модель уже с него начинается. */

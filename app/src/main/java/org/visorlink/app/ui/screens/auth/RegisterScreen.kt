@@ -1,6 +1,12 @@
 package org.visorlink.app.ui.screens.auth
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import org.visorlink.app.BuildConfig
+import org.visorlink.app.ui.components.VlButton
 import org.visorlink.app.ui.components.VlTopAppBar
+import org.visorlink.app.utils.AppCheckManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +41,9 @@ fun RegisterScreen(
     viewModel: AuthViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val appCheckState by AppCheckManager.state.collectAsStateWithLifecycle()
+    val isStandaloneUnverified = BuildConfig.FLAVOR != "play" && !BuildConfig.DEBUG && appCheckState !is AppCheckManager.State.Valid
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
     val pendingCode by viewModel.pendingInviteCode.collectAsStateWithLifecycle()
@@ -107,6 +116,46 @@ fun RegisterScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (isStandaloneUnverified) {
+                Spacer(Modifier.height(48.dp))
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = stringResource(R.string.auth_standalone_register_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.auth_standalone_register_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                VlButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://visorlink.org/auth")))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.auth_standalone_open_web))
+                }
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = onNavigateBack) {
+                    Text(stringResource(R.string.auth_standalone_switch_to_login))
+                }
+                return@Column
+            }
             Spacer(Modifier.height(16.dp))
 
             // ── Username ──────────────────────────────────────────────────────

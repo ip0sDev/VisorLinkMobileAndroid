@@ -2,6 +2,7 @@ package org.visorlink.app.ui.screens.chat
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 
 import org.visorlink.app.ui.components.VlDialogButton
@@ -409,6 +410,47 @@ fun ChatScreen(
                             onAegisClick = { aegisViewModel.onInteract() }, isAegisEnabled = isAegisEnabled,
                             onOpenTopicList = if (onOpenTopicList != null) { { onOpenTopicList(chatId) } } else null
                         )
+                        if (uiState.showUnofficialClientWarning && isDirectChat) {
+                            val warnColor = Color(0xFFF59E0B)
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, warnColor.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.GppMaybe,
+                                        contentDescription = null,
+                                        tint = warnColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.unverified_chat_warning),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = { viewModel.dismissUnofficialWarning() },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.unverified_chat_dismiss),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = warnColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         AudioPlaybackDockBar(
                             musicPlayback = uiState.musicPlayback,
                             onTogglePlayPause = { viewModel.toggleAudioPlayback() },

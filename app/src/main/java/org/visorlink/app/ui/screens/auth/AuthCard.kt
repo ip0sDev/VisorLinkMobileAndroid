@@ -1,6 +1,10 @@
 package org.visorlink.app.ui.screens.auth
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
+import org.visorlink.app.BuildConfig
+import org.visorlink.app.utils.AppCheckManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
@@ -64,6 +68,9 @@ fun AuthCard(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingTurnstile by viewModel.pendingTurnstile.collectAsStateWithLifecycle()
+    val appCheckState by AppCheckManager.state.collectAsStateWithLifecycle()
+    val isStandaloneUnverified = BuildConfig.FLAVOR != "play" && !BuildConfig.DEBUG && appCheckState !is AppCheckManager.State.Valid
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val tokens = VlTheme.tokens
@@ -237,6 +244,35 @@ fun AuthCard(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
+                            if (isStandaloneUnverified) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = VlTheme.tokens.status.warning.copy(alpha = 0.12f),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        VlTheme.tokens.status.warning.copy(alpha = 0.35f)
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Warning,
+                                            contentDescription = null,
+                                            tint = VlTheme.tokens.status.warning,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.auth_standalone_login_warning),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurface
+                                        )
+                                    }
+                                }
+                            }
                             VlTextField(
                                 value = loginEmail,
                                 onValueChange = { loginEmail = it; viewModel.clearError() },
@@ -366,6 +402,55 @@ fun AuthCard(
                                     viewModel.signInWithGoogle(context)
                                 },
                             )
+                        }
+                    } else if (isStandaloneUnverified) {
+                        // ── РЕГИСТРАЦИЯ ЗАКРЫТА В STANDALONE БЕЗ APP CHECK ──────
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            color = cs.surfaceContainerLow,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.4f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Language,
+                                    contentDescription = null,
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.auth_standalone_register_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    color = cs.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.auth_standalone_register_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                    color = cs.onSurfaceVariant
+                                )
+                                VlButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://visorlink.org/auth")))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.auth_standalone_open_web), fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(onClick = { selectedTab = 0 }) {
+                                    Text(stringResource(R.string.auth_standalone_switch_to_login))
+                                }
+                            }
                         }
                     } else {
                         // ── ФОРМА РЕГИСТРАЦИИ ───────────────────────────────────
@@ -652,6 +737,14 @@ fun AuthCard(
                     Text("Отправить")
                 }
             }
+        )
+    }
+
+    // ── ДИАЛОГ CLOUDFLARE TURNSTILE (standalone без App Check) ──────────────────
+    if (pendingTurnstile != null) {
+        TurnstileChallengeDialog(
+            onToken = { token -> viewModel.submitTurnstileToken(token) },
+            onDismiss = { viewModel.cancelTurnstile() }
         )
     }
 }

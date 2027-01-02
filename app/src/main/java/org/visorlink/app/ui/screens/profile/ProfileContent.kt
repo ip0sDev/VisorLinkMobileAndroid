@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GppMaybe
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -221,6 +225,45 @@ internal fun ProfileDetails(user: UserProfile, isMe: Boolean, viewer: UserProfil
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         DebugUidBadge(uid = user.uid)
+        if (user.hasUnverifiedSession && !user.isBot) {
+            val warnColor = Color(0xFFF59E0B)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = warnColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, warnColor.copy(alpha = 0.38f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GppMaybe,
+                            contentDescription = null,
+                            tint = warnColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.unverified_profile_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = warnColor
+                        )
+                    }
+                    Text(
+                        text = stringResource(if (isMe) R.string.unverified_profile_self_desc else R.string.unverified_profile_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurface
+                    )
+                }
+            }
+        }
         if (VlTheme.tokens.terminal != null) {
             TerminalProfileDetails(user)
             if (idCardSlot) ProfileIdCard(user, isMe = isMe, slot = IdCardPosition.BOTTOM, viewer = viewer)

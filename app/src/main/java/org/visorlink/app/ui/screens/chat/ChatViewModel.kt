@@ -182,16 +182,30 @@ class ChatViewModel(
 
             launch {
                 userRepository.userProfileFlow(targetUid).collect { profile ->
-                    _uiState.update { it.copy(otherUser = profile) }
+                    val unverified = profile?.hasUnverifiedSession == true && profile.isBot != true
+                    val sinceMs = profile?.unverifiedSince?.toDate()?.time ?: 1L
+                    val dismissedVal = context.getSharedPreferences("visorlink_unverified_dismiss", android.content.Context.MODE_PRIVATE)
+                        .getLong("dismissed_$targetUid", -1L)
+                    val dismissedForCurrent = dismissedVal == sinceMs
+                    _uiState.update { state ->
+                        state.copy(
+                            otherUser = profile,
+                            showUnofficialClientWarning = unverified && !dismissedForCurrent && !state.hasDismissedUnofficialWarning,
+                            hasDismissedUnofficialWarning = if (!unverified) false else dismissedForCurrent,
+                        )
+                    }
                 }
             }
 
             launch {
                 userRepository.clientStatusFlow(targetUid).collect { isOfficial ->
                     val state = _uiState.value
-                    if (!isOfficial && !state.hasDismissedUnofficialWarning) {
+                    val other = state.otherUser
+                    // Если у профиля уже есть явный флаг hasUnverifiedSession (новая схема), RTDB его не перебивает
+                    if (other != null && other.hasUnverifiedSession) return@collect
+                    if (!isOfficial && other?.isBot != true && !state.hasDismissedUnofficialWarning) {
                         _uiState.update { it.copy(showUnofficialClientWarning = true) }
-                    } else if (isOfficial) {
+                    } else if (isOfficial && other?.hasUnverifiedSession != true) {
                         _uiState.update { it.copy(showUnofficialClientWarning = false) }
                     }
                 }
@@ -1470,6 +1484,14 @@ class ChatViewModel(
 
     private fun Message.toReplyData() = ReplyData(id, type, text, url, senderUsername)
     fun dismissUnofficialWarning() {
+        val targetUid = effectiveOtherUid
+        val sinceMs = _uiState.value.otherUser?.unverifiedSince?.toDate()?.time ?: 1L
+        if (targetUid.isNotBlank()) {
+            context.getSharedPreferences("visorlink_unverified_dismiss", android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putLong("dismissed_$targetUid", sinceMs)
+                .apply()
+        }
         _uiState.update {
             it.copy(
                 showUnofficialClientWarning = false,
